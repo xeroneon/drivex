@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** draft v0.2 — **decisions locked 2026-12-25** (Q1–Q4 answered; native Android added as a first-class client)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -24,6 +24,11 @@ TanStack Start web app — talk to one versioned API through one origin.
 | D3 | Docs/Sheets/Slides | **OnlyOffice DocumentServer integration** (already on Tower) — editor open/save-as-version; hooks in the model from day 1. |
 | D4 | Product framing | **Open source from day 1**: Forgejo `xeroneon/drivex` + public GitHub mirror, **AGPL-3.0**, self-host compose + docs first-class. |
 | D5 | Clients | **Native Android app is a first-class client from the start** (primary daily driver), web UI ships alongside. Not a Capacitor wrapper, not web-first-then-mobile. |
+
+### Build status
+
+- **M0 — shipped 2026-12-25.** Monorepo (`apps/api`, `apps/web`, placeholder `apps/android`; `packages/{core,contract,db,ui}`), SQLite schema + repos, cookie + bearer sessions (`/api/v1/auth/*`), contract with JSON fixtures, web shell (login / signup / My Drive), one-origin Docker stack, Forgejo `xeroneon/drivex` + public GitHub mirror (AGPL-3.0). Live on Tower at `https://drive.xeroneon.dev`; deployment notes in [DEPLOY.md](DEPLOY.md).
+- **Next:** M1 — files core (API + web): managed blob store, tree, uploads, preview, trash.
 
 ---
 

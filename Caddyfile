@@ -1,7 +1,3 @@
-{
-  "auto_https off"
-}
-
 :80 {
   @api path /api/* /dav/*
   handle @api {
