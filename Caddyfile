@@ -1,0 +1,17 @@
+{
+  "auto_https off"
+}
+
+:80 {
+  @api path /api/* /dav/*
+  handle @api {
+    reverse_proxy api:3201 {
+      header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+    }
+  }
+  handle {
+    reverse_proxy web:3200 {
+      header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+    }
+  }
+}

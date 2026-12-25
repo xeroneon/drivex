@@ -1,0 +1,141 @@
+/*
+ * DriveX design tokens — Linear-ish near-black surfaces with one restrained
+ * indigo-violet accent (the CalendarX / Orb family look). Dark is the primary
+ * scheme; light is used when the OS asks for it.
+ *
+ * Prefix: --dx-*. Only these files define colors; components consume tokens.
+ */
+
+:root {
+  color-scheme: dark light;
+
+  /* ── Accent ramp (indigo-violet) ─────────────────────────────────────── */
+  --dx-accent-50: #eef0ff;
+  --dx-accent-100: #e0e4ff;
+  --dx-accent-200: #c7cdff;
+  --dx-accent-300: #a5abfb;
+  --dx-accent-400: #818cf8;
+  --dx-accent-500: #6366f1;
+  --dx-accent-600: #4f46e5;
+  --dx-accent-700: #4338ca;
+  --dx-accent-800: #3730a3;
+  --dx-accent-900: #312e81;
+
+  /* ── Neutral ramp ────────────────────────────────────────────────────── */
+  --dx-neutral-0: #ffffff;
+  --dx-neutral-50: #fafafa;
+  --dx-neutral-100: #f4f4f5;
+  --dx-neutral-200: #e4e4e7;
+  --dx-neutral-300: #d4d4d8;
+  --dx-neutral-400: #a1a1aa;
+  --dx-neutral-500: #71717a;
+  --dx-neutral-600: #52525b;
+  --dx-neutral-700: #3f3f46;
+  --dx-neutral-800: #27272a;
+  --dx-neutral-900: #18181b;
+  --dx-neutral-950: #0b0b0f;
+
+  /* ── Semantic surfaces (dark) ────────────────────────────────────────── */
+  --dx-bg: #09090d;
+  --dx-bg-glow: rgba(99, 102, 241, 0.16);
+  --dx-bg-glow-2: rgba(129, 140, 248, 0.07);
+  --dx-surface: #101017;
+  --dx-surface-raised: #15151e;
+  --dx-surface-hover: #1b1b26;
+  --dx-surface-active: #22222f;
+  --dx-sidebar-bg: rgba(13, 13, 19, 0.86);
+  --dx-topbar-bg: rgba(9, 9, 13, 0.72);
+  --dx-overlay: rgba(3, 3, 6, 0.62);
+  --dx-card-bg: rgba(18, 18, 27, 0.78);
+  --dx-card-bg-strong: #13131c;
+  --dx-input-bg: rgba(10, 10, 15, 0.72);
+  --dx-border: rgba(255, 255, 255, 0.075);
+  --dx-border-strong: rgba(255, 255, 255, 0.14);
+  --dx-border-focus: rgba(129, 140, 248, 0.65);
+
+  /* ── Text ────────────────────────────────────────────────────────────── */
+  --dx-text: #f4f4f6;
+  --dx-text-muted: #a5a5b4;
+  --dx-text-subtle: #8b8b9a;
+  --dx-text-on-accent: #ffffff;
+
+  /* ── Status ──────────────────────────────────────────────────────────── */
+  --dx-accent: var(--dx-accent-600);
+  --dx-accent-hover: var(--dx-accent-700);
+  --dx-accent-strong: var(--dx-accent-400);
+  --dx-accent-soft: rgba(99, 102, 241, 0.16);
+  --dx-accent-soft-hover: rgba(99, 102, 241, 0.24);
+  --dx-accent-gradient: linear-gradient(135deg, #818cf8 0%, #6366f1 55%, #4f46e5 100%);
+  --dx-danger: #f87171;
+  --dx-danger-soft: rgba(248, 113, 113, 0.12);
+  --dx-danger-border: rgba(248, 113, 113, 0.28);
+  --dx-success: #34d399;
+  --dx-success-soft: rgba(52, 211, 153, 0.12);
+  --dx-focus: #a5b4fc;
+
+  /* ── Geometry ────────────────────────────────────────────────────────── */
+  --dx-radius-xs: 6px;
+  --dx-radius-sm: 8px;
+  --dx-radius-md: 12px;
+  --dx-radius-lg: 16px;
+  --dx-radius-xl: 20px;
+  --dx-radius-full: 999px;
+  --dx-sidebar-width: 268px;
+  --dx-topbar-height: 58px;
+
+  /* ── Elevation ───────────────────────────────────────────────────────── */
+  --dx-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --dx-shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  --dx-shadow-lg: 0 32px 80px -24px rgba(0, 0, 0, 0.7);
+  --dx-ring: 0 0 0 3px rgba(129, 140, 248, 0.32);
+
+  /* ── Motion ──────────────────────────────────────────────────────────── */
+  --dx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dx-fast: 140ms;
+  --dx-medium: 220ms;
+
+  /* ── Type ────────────────────────────────────────────────────────────── */
+  --dx-font:
+    'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --dx-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --dx-bg: #f7f7fa;
+    --dx-bg-glow: rgba(99, 102, 241, 0.1);
+    --dx-bg-glow-2: rgba(99, 102, 241, 0.05);
+    --dx-surface: #ffffff;
+    --dx-surface-raised: #ffffff;
+    --dx-surface-hover: #f1f1f5;
+    --dx-surface-active: #e8e8ef;
+    --dx-sidebar-bg: rgba(255, 255, 255, 0.88);
+    --dx-topbar-bg: rgba(247, 247, 250, 0.78);
+    --dx-overlay: rgba(17, 17, 30, 0.36);
+    --dx-card-bg: rgba(255, 255, 255, 0.9);
+    --dx-card-bg-strong: #ffffff;
+    --dx-input-bg: #ffffff;
+    --dx-border: rgba(15, 15, 30, 0.085);
+    --dx-border-strong: rgba(15, 15, 30, 0.16);
+    --dx-border-focus: rgba(79, 70, 229, 0.55);
+    --dx-text: #111115;
+    --dx-text-muted: #55555f;
+    --dx-text-subtle: #6b6b76;
+    --dx-accent: var(--dx-accent-600);
+    --dx-accent-hover: var(--dx-accent-700);
+    --dx-accent-strong: var(--dx-accent-600);
+    --dx-accent-soft: rgba(79, 70, 229, 0.09);
+    --dx-accent-soft-hover: rgba(79, 70, 229, 0.15);
+    --dx-accent-gradient: linear-gradient(135deg, #6366f1 0%, #4f46e5 60%, #4338ca 100%);
+    --dx-danger: #dc2626;
+    --dx-danger-soft: rgba(220, 38, 38, 0.07);
+    --dx-danger-border: rgba(220, 38, 38, 0.22);
+    --dx-success: #059669;
+    --dx-focus: #4f46e5;
+    --dx-shadow-sm: 0 1px 2px rgba(15, 15, 30, 0.06);
+    --dx-shadow-md: 0 12px 32px -14px rgba(15, 15, 30, 0.18);
+    --dx-shadow-lg: 0 32px 80px -28px rgba(15, 15, 30, 0.28);
+    --dx-ring: 0 0 0 3px rgba(79, 70, 229, 0.22);
+  }
+}

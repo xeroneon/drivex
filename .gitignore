@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.hermes/
+.vite/
+.turbo/
+.data/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+apps/web/.output/
+apps/web/.vite/
+data/

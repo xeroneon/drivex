@@ -1,0 +1,99 @@
+import { resolve } from 'node:path'
+
+export const DRIVEX_VERSION = '0.1.0'
+export const DEFAULT_SESSION_TTL_DAYS = 30
+
+export type ApiConfig = {
+  port: number
+  host: string
+  dataDir: string
+  publicUrl: string
+  allowedOrigins: string[]
+  allowSignup: boolean
+  sessionTtlMs: number
+  logLevel: string
+  version: string
+}
+
+function intFromEnv(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback
+  const parsed = Number.parseInt(raw, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
+  const publicUrl = (env.DRIVEX_PUBLIC_URL?.trim() || 'http://localhost:3200').replace(/\/+$/, '')
+  const extraOrigins = (env.DRIVEX_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  let publicOrigin: string | null = null
+  try {
+    publicOrigin = new URL(publicUrl).origin
+  } catch {
+    publicOrigin = null
+  }
+  const ttlDays = Number(env.DRIVEX_SESSION_TTL_DAYS)
+  return {
+    port: intFromEnv(env.DRIVEX_PORT, 3201),
+    host: env.DRIVEX_HOST?.trim() || '127.0.0.1',
+    dataDir: resolve(env.DRIVEX_DATA_DIR?.trim() || '.data'),
+    publicUrl,
+    allowedOrigins: extraOrigins.length > 0 ? extraOrigins : publicOrigin ? [publicOrigin] : [],
+    allowSignup: (env.DRIVEX_ALLOW_SIGNUP ?? 'true').trim().toLowerCase() !== 'false',
+    sessionTtlMs:
+      (Number.isFinite(ttlDays) && ttlDays > 0 ? ttlDays : DEFAULT_SESSION_TTL_DAYS) *
+      24 *
+      60 *
+      60 *
+      1000,
+    logLevel: env.DRIVEX_LOG_LEVEL?.trim() || 'info',
+    version: env.DRIVEX_VERSION?.trim() || DRIVEX_VERSION,
+  }
+}
+
+/**
+ * True when a browser Origin is allowed to make a cookie-authenticated
+ * mutating request: either explicitly allowed in config, or same-host as the
+ * request itself (LAN access through the same reverse proxy).
+ */
+export function isOriginAllowed(
+  origin: string | undefined,
+  hostHeader: string | undefined,
+  allowedOrigins: string[],
+): boolean {
+  if (!origin) return false
+  let parsed: URL
+  try {
+    parsed = new URL(origin)
+  } catch {
+    return false
+  }
+  if (parsed.origin === 'null') return false
+  if (allowedOrigins.includes(parsed.origin)) return true
+  if (hostHeader) {
+    const host = hostHeader.trim().toLowerCase()
+    if (parsed.host.toLowerCase() === host) return true
+  }
+  return false
+}
+
+/**
+ * Whether the session cookie should carry the `Secure` attribute for this
+ * request. Honors X-Forwarded-Proto (tunnel/Caddy); falls back to the public
+ * URL for public hostnames and plain HTTP for loopback/LAN addresses.
+ */
+export function cookieShouldBeSecure(
+  headers: Record<string, string | string[] | undefined>,
+  publicUrl: string,
+): boolean {
+  const raw = headers['x-forwarded-proto']
+  const first = (Array.isArray(raw) ? raw[0] : raw)?.split(',')[0]?.trim().toLowerCase()
+  if (first === 'https') return true
+  if (first === 'http') return false
+  const hostHeader = Array.isArray(headers.host) ? headers.host[0] : headers.host
+  const host = (hostHeader ?? '').split(':')[0]?.toLowerCase() ?? ''
+  if (host === 'localhost' || host === '127.0.0.1' || /^[0-9.]+$/.test(host)) return false
+  if (host.endsWith('.local') || host.endsWith('.lan')) return false
+  return publicUrl.startsWith('https://')
+}

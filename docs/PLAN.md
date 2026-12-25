@@ -1,0 +1,674 @@
+# DriveX — Initial Logic & Architecture Plan
+
+**Status:** draft v0.2 — **decisions locked 2026-12-25** (Q1–Q4 answered; native Android added as a first-class client)
+**Date:** 2026-12-25
+**Working name:** DriveX (project dir `~/.t3/projects/drivex`)
+
+**Goal:** a self-hosted, open-source file drive with Google Drive's mental model and as much of its
+feature set as we can hillclimb to — files live on the user's own server, accessed through a
+native Android app (primary client) and a fast, modern web app (Linear-ish like CalendarX,
+rounded/floating like Orb), plus API and WebDAV.
+
+**Architecture in one line:** DriveX owns an index + metadata (SQLite) and a content-addressed
+blob store for files it manages, and can additionally *mount* existing server directories as
+read-only volumes; one Fastify API process does auth, ACL, streaming file I/O, uploads and a
+small job loop; two first-class clients — a native Android app (Kotlin/Compose) and a
+TanStack Start web app — talk to one versioned API through one origin.
+
+### Decisions locked (2026-12-25)
+
+| # | Decision | Answer |
+|---|---|---|
+| D1 | Deployment & bytes | **Runs on Tower** (Docker compose on the Unraid box). Managed store goes on the array in a new `drivex` share; **free/add storage before real uploads** (array was ~95% full). Mounts (`/mnt/user/...`) cost no copy. |
+| D2 | Storage model | **Hybrid**: managed content-addressed blob store is the spine; read-only mounted volumes of existing server folders (M7, or earlier on request). |
+| D3 | Docs/Sheets/Slides | **OnlyOffice DocumentServer integration** (already on Tower) — editor open/save-as-version; hooks in the model from day 1. |
+| D4 | Product framing | **Open source from day 1**: Forgejo `xeroneon/drivex` + public GitHub mirror, **AGPL-3.0**, self-host compose + docs first-class. |
+| D5 | Clients | **Native Android app is a first-class client from the start** (primary daily driver), web UI ships alongside. Not a Capacitor wrapper, not web-first-then-mobile. |
+
+---
+
+## 1. What "Google Drive parity" actually decomposes into
+
+Google Drive is a stack of layers. We hit them in this order (each is a milestone in §8):
+
+| Layer | Drive capability | DriveX equivalent |
+|---|---|---|
+| L1 File manager | My Drive, folders, upload/download, preview, rename, move, trash/restore, multi-select, grid/list, details | **M1** managed store + tree + streaming I/O (API + web) |
+| L2 On the phone | the same core in a native Android app | **M2** Kotlin/Compose v1 client |
+| L3 Discovery | Starred, Recent, Trash, search (name → content), sort/filter, type icons | **M3** views + FTS5 + versions/activity (web + Android) |
+| L4 Sharing | users/groups, viewer/commenter/editor/owner, link sharing + expiry/password/download toggle, Shared with me | **M4** grants + inheritance + share links (web + Android) |
+| L5 Collaboration | comments + replies + resolve, version history, activity, real-time doc editing | **M5** comments/versions + OnlyOffice + push (web + Android) |
+| L6 Access from elsewhere | WebDAV/sync client, API tokens, PWA | **M6** WebDAV gateway, app passwords, PWA |
+| L7 Server-wide storage | files across the machine(s), shared drives | **M7** mounted volumes, remote agent, shared drives |
+| L8 Long tail | AI search, approvals, Google import, 2FA, encryption, offline sync | **M8** opt-in |
+
+**Explicit non-goals for v1** (say so and stop re-litigating):
+- Writing our own Docs/Sheets/Slides engine. Parity there = **embed OnlyOffice DocumentServer**
+  (already running on Tower) through a save callback that creates DriveX versions. The data model
+  (mime + versions + callbacks) is built from day 1 so this drops in at M5.
+- Google-specific SaaS glue (Gmail attachments, Meet, Workspace admin, Google Photos).
+- True desktop sync client. Substitute = WebDAV gateway (Finder/Explorer/rclone) at M6;
+  a native sync client is a "maybe never" (rclone bisync covers it).
+- Capacitor/WebView wrap for the phone app — the Android client is native Compose (D5).
+
+---
+
+## 2. Architecture at a glance
+
+```
+      Native Android app (Kotlin/Compose)          Browser (TanStack Start UI)
+         Bearer /api/v1/*  (primary)               cookie /api/v1/* + SSR pages
+                    │                                        │
+                    └──────────► https://drive.xeroneon.dev ◄┘    (one origin)
+                                       ▼
+                              Reverse proxy (Caddy)
+                 /api/*  /dav/*  ──────────────►  apps/api  (Fastify 5, :3201)
+                 everything else ──────────────►  apps/web  (TanStack Start SSR, :3200)
+                                                        │ server-fns / SSR fetch over loopback
+                                                        ▼
+┌──────────────────────────────── apps/api ────────────────────────────────┐
+│  auth & sessions   │  ACL engine (grants + ancestor walk)                 │
+│  nodes / drives    │  uploads (stream → tmp → sha256 → blob)               │
+│  shares / links    │  content streaming (Range, ETag, safe inline policy) │
+│  search (FTS5)     │  job loop (thumbnails, gc, trash purge, scans)       │
+│  webdav gateway    │  onlyoffice callback + signed editor config          │
+└───────────────┬───────────────────────────────┬──────────────────────────┘
+                │                               │
+     DRIVEX_DATA_DIR (on the storage host)     StorageDriver adapters
+     ├─ drivex.db      SQLite WAL + FTS5       ├─ managed  (blob store, default)
+     ├─ blobs/aa/bb/<sha256>  immutable        ├─ local    (bind-mounted dirs, RO)
+     ├─ tmp/           upload staging          └─ agent    (M7: remote host dirs)
+     └─ thumbs/        generated previews
+```
+
+**Why two apps (same split as CalendarX, different reason):** file streaming (Range requests,
+chunked uploads, WebDAV) is plain streaming HTTP — Fastify does it well and it should not sit
+behind the SSR framework. The web tier does UI + SSR and only needs JSON from the API.
+
+**One origin, one versioned API, two first-class clients.** The API and web sit behind one
+reverse proxy: the web app uses the first-party `dx_session` cookie and fetches `/api/v1/...`
+directly (no cookie relay like CalendarX needed); the **native Android app** calls the same
+`/api/v1/...` routes with a Bearer device session (§5.1, §7.1). In dev, Vite proxies `/api` →
+`:3201`.
+
+**Runtime shape:** `drivex-api` (one Node process: routes + in-process job ticker on a `jobs`
+table), `drivex-web` (srvx prod server), Caddy. One `docker compose up` = the whole app.
+Job loop can be split into a separate worker process later without changing the model.
+
+---
+
+## 3. Storage logic — the one big design decision
+
+Two ways bytes can be "in DriveX". We support both as **volumes**, but only one is the product's
+spine:
+
+### 3.1 Managed volume (recommended spine) — DriveX owns the bytes
+- Google Drive semantics: files live in an opaque, content-addressed blob store owned by DriveX;
+  the *tree* (names, folders, ownership, shares, trash, versions) lives in SQLite.
+- `blobs/ab/cd/<sha256>` — immutable, deduplicated by content hash, written tmp→fsync→rename.
+- Every node has an id; renames/moves are metadata-only and atomic. Trash is a flag, not a move.
+  Versions are extra references to old blobs. Copy is a new node pointing at the same blob (free).
+- The DB is the source of truth; blobs are pure content. Mark-and-sweep GC deletes blobs no node
+  or version references (with a grace window for in-flight uploads).
+- Trade-off: files are not directly visible in a file manager. Accepted — it is what buys Drive
+  parity. A CLI export/restore tool is trivial (tree walk).
+
+### 3.2 Mounted volume (the "files across my server" bridge) — filesystem is truth
+- A volume is a directory on the server (e.g. `/mnt/user/media`) exposed as a read-only DriveX
+  "drive" (e.g. "Media"). A scanner + watcher mirrors the directory into the nodes table
+  keyed by `(volume_id, rel_path)`; the index is a cache, rebuildable at any time.
+- Read-only in v1: browse, preview, download, search, and you can share a mounted folder with
+  other accounts (grants attach to the indexed node). No uploads/writes/versions on mounts.
+- Why read-only: the FS has no versioning, unique-name constraints, external renames break
+  path-keyed metadata, and symlink/escape handling is a security surface. Writes to mounts, if
+  ever, come much later.
+- The Unraid shares (`/mnt/user/media`, `backups`, `immich`, ...) are exactly this use case. So
+  are arbitrary folders on the VM/LXC via a local bind mount or the M7 agent.
+
+### 3.3 Volumes & the driver interface
+```
+volumes(id, name, driver 'managed'|'local'|'agent', driver_config JSON,
+        read_only, status 'online'|'scanning'|'offline', last_scan_at)
+```
+Drivers implement a small interface (only the parts a volume needs):
+```
+stat(relPath) / readdir(relPath)
+openRead(relPath, {start,end})        // Range
+createDir / writeStream / move / delete   // writable drivers only
+statfs()                              // capacity + free for the admin storage meter
+```
+- `managed`: implemented directly by the blob store; `rel_path` unused (nodes carry `blob_id`).
+- `local`: Node `fs` under a configured root; every path is normalized and containment-checked
+  (`realpath` inside root) — no `..`, no absolute, no symlink escape.
+- `agent` (M7): `apps/agent` on another host exposes the same ops over an authenticated HTTP
+  RPC; the server treats it as a driver. That's how DriveX reaches a directory on a host where
+  it cannot bind-mount (e.g. hub on the LXC, files on the VM/Tower).
+
+### 3.4 Where the bytes physically go (decided: Tower)
+**Locked (D1):** DriveX runs **on Tower** via Docker compose (same box as the data, no NFS hop;
+Tower has no NFS exports anyway). `DRIVEX_DATA_DIR` binds to the array so the managed store is
+parity-protected — target a new Unraid share at `/mnt/user/drivex` (the appdata share is
+cache-only).
+
+**Capacity is a known gap:** the array was ~95% full (~70 GB free); cache ~335 GB free. The user
+is freeing/adding storage. Until that's done, M0/M1 development runs against a local/dev data dir
+and the deployed instance starts with metadata only; real uploads wait for space. The admin/storage
+meter reads `statfs` on each volume and warns below 10% free. Mounts (D2) cost zero copy.
+
+**Hybrid confirmed (D2):** managed blob store is the spine; read-only mounted volumes land at M7
+(or earlier if asked).
+
+---
+
+## 4. Domain model (SQLite)
+
+One database file (`drivex.db`, WAL, `PRAGMA foreign_keys=ON`). IDs are opaque strings
+(`usr_`, `drv_`, `nd_`, `grt_` … prefixes + UUIDv7). Timestamps are unix ms integers.
+
+### 4.1 Identity & sessions (web cookie + Android bearer)
+```sql
+users(id PK, email UNIQUE, display_name, password_hash, role 'admin'|'user',
+      quota_bytes, status 'active'|'disabled', created_at)
+sessions(id PK, token_hash UNIQUE, user_id, kind 'browser'|'device',
+         device_name NULL, created_at, last_used_at, expires_at, revoked_at NULL)
+api_tokens(id PK, user_id, name, token_hash UNIQUE, scopes, last_used_at, revoked_at)  -- M6 WebDAV/scripts
+```
+First registered user becomes admin; `DRIVEX_ALLOW_SIGNUP=false` closes registration
+(admin can still create users). scrypt password hashing. **One session table, two transports:**
+the web gets an HttpOnly `dx_session` cookie (SameSite=Lax, Secure on https, 30-day sliding
+expiry); the native app gets the raw token once in the login response body and sends
+`Authorization: Bearer <token>` on every call. Only the SHA-256 of the token is stored. Tokens
+are per-device (`kind='device'`, `device_name` from the client) and revocable in Settings →
+Signed-in devices. `api_tokens` (app passwords for WebDAV / scripts) are separate and never
+valid for interactive API sessions unless explicitly scoped so.
+
+### 4.2 Storage & the node tree
+```sql
+volumes(id PK, name, driver, driver_config_json, read_only, status, last_scan_at)
+
+drives(id PK, kind 'personal'|'shared'|'mount', name,
+       owner_id NULL, volume_id, root_path DEFAULT '', created_at)
+drive_members(drive_id, user_id, role 'organizer'|'editor'|'commenter'|'viewer', added_at)
+
+nodes(
+  id PK, drive_id, parent_id NULL,            -- NULL = drive root
+  kind 'folder'|'file', name,
+  volume_id,                                   -- where bytes live (managed vol or mount vol)
+  blob_id NULL,                                -- managed files: sha256 content hash
+  rel_path NULL,                               -- mount-backed nodes: path relative to volume root
+  mime, size_bytes,
+  version INTEGER DEFAULT 1,                   -- content version counter (managed files)
+  owner_id, created_by, modified_by,
+  created_at, modified_at,
+  trashed_at NULL, trashed_by NULL, in_trash INTEGER DEFAULT 0,
+  present INTEGER DEFAULT 1                    -- mount scan: 0 = row missing on disk (hidden)
+)
+-- indexes: (parent_id, in_trash, name), (drive_id, in_trash, trashed_at),
+--          (blob_id), unique(volume_id, rel_path) WHERE rel_path IS NOT NULL
+```
+Rules:
+- Every drive has one root node (`parent_id IS NULL`, `kind='folder'`). A personal drive is
+  created with each user (root name "My Drive").
+- **Duplicate names are allowed** in managed drives (real Drive behaviour; identity is the id).
+  Clients may ask for `replace` / `keep-both` on upload. Mounted volumes auto-unique by the FS.
+- **Trash:** trashing sets `trashed_at`/`trashed_by` on the top node only and recomputes
+  `in_trash` for its subtree (recursive CTE). Trash view lists `trashed_at IS NOT NULL`.
+  Normal listing never shows `in_trash = 1`. Restore clears `trashed_at` and recomputes.
+- Moving is only allowed **within a drive** (like Drive: cross-drive is copy + delete). Target
+  parent must not be the node itself or a descendant (cycle check) and the actor needs editor
+  on both the node (via its current parent chain) and the target parent.
+- Folders carry `size_bytes NULL`; UI computes folder size lazily/optional.
+
+### 4.3 Content & versions (managed only)
+```sql
+blobs(sha256 PK, size_bytes, created_at)                    -- file at blobs/aa/bb/<sha256>
+
+node_versions(id PK, node_id, version, blob_id, size_bytes, mime,
+              created_by, created_at, note NULL, UNIQUE(node_id, version))
+```
+- Version 1 is created with the node; `nodes.blob_id` always equals the newest version's blob.
+- Old versions kept up to `DRIVEX_VERSIONS_KEEP` (default 30) or all until quota/disk pressure;
+  restore = copy that blob ref as the new newest version.
+- **GC (job):** delete blob files not referenced by any `nodes.blob_id` or
+  `node_versions.blob_id` and older than a 24 h grace window. Mark-and-sweep, no refcount columns
+  to drift. `drivex doctor` re-verifies hashes / rebuilds indexes.
+
+### 4.4 Grants (sharing & permissions)
+```sql
+grants(id PK, node_id,
+       grantee_type 'user'|'group'|'link', grantee_id NULL,   -- user/group id; NULL for link
+       role 'viewer'|'commenter'|'editor',
+       link_token UNIQUE NULL, link_password_hash NULL, link_allow_download INTEGER DEFAULT 1,
+       expires_at NULL, created_by, created_at)
+groups(id PK, name), group_members(group_id, user_id)
+```
+- Grants attach to a node and **inherit down its subtree** (Google Drive semantics: sharing a
+  folder shares everything inside; moving a node into a shared folder inherits its grants).
+- Link grants are rows on the shared node (`grantee_type='link'`, role + token + optional
+  password/expiry/download flag). The link exposes that node's subtree read-only-ish by role.
+- No deny rules. Effective role = strongest of all matching grants up the ancestor chain +
+  drive-level role.
+
+### 4.5 Per-user views, collaboration, plumbing
+```sql
+stars(user_id, node_id, created_at, PK(user_id, node_id))
+recent(user_id, node_id, accessed_at, PK(user_id, node_id))        -- "Recent" = last accessed
+uploads(id PK, user_id, drive_id, parent_id, name, size_bytes, mime,
+        chunk_size, received_bytes, temp_path, status, node_id NULL, created_at, expires_at)
+comment_threads(id PK, node_id, created_by, body, resolved_at NULL, resolved_by NULL, created_at)
+comments(id PK, thread_id, author_id, body, created_at)
+activity(id INTEGER PK AUTOINCREMENT, node_id, actor_id, action, detail_json, created_at)
+jobs(id INTEGER PK AUTOINCREMENT, kind, payload_json, status 'queued'|'running'|'done'|'failed',
+     attempts, run_after, started_at, finished_at, error)
+settings(key PK, value)
+node_fts USING fts5(node_id UNINDEXED, name, text)   -- kept in sync by triggers + app
+```
+
+---
+
+## 5. Core logic flows
+
+### 5.1 Auth transports & authorization — `effectiveRole(user, node)`
+**Transports (same handlers, both clients):** the web browser calls `/api/v1/*` with the session
+cookie (SSR server-fns forward the cookie over loopback; mutating cookie requests also check
+`Origin` against `DRIVEX_PUBLIC_URL`). Native Android calls the same routes with
+`Authorization: Bearer <device session token>` — no cookie, no CSRF surface. The auth hook
+resolves either into `request.user` + `request.sessionId`; every route below is transport-
+agnostic. `POST /api/v1/auth/login` sets the cookie for `kind='browser'` and returns
+`{token, user}` in the body for `kind='device'`.
+
+Pure ranking in `packages/core` (`owner > organizer > editor > commenter > viewer`), data lookup
+in the API:
+
+```
+role = null
+if drive.kind == 'personal' and drive.owner_id == user:            return 'owner'
+if drive_member(drive, user) exists:                               role = max(role, member.role)
+for n in [node, parent(node), parent(parent(node)), ... drive root]:
+    for grant in grants(node_id = n):
+        if grant.expires_at && expired: continue
+        if grant.grantee_type == 'user'  and grant.grantee_id == user:      role = max(role, grant.role)
+        if grant.grantee_type == 'group' and user ∈ grant.group members:    role = max(role, grant.role)
+        # 'link' grants only apply when the request carries the link token (public routes)
+return role  # null = no access (404, never 403, to avoid existence leaks)
+```
+Action map: `read` → viewer+; `comment` → commenter+; `write` (name/move/content/trash) → editor+;
+`share` → drive owner/organizer, or editor on the node; `delete forever` → owner/organizer (or
+editor on a trashed node they can access); `manage members` → organizer/admin. Admins are **not**
+implicitly omniscient inside users' drives (admin panel can manage users/volumes, not read files).
+
+Every route resolves `node` from the URL and calls `requireRole(user, node, action)` — never
+trusts a `parent_id` from the client for the child's permission.
+
+### 5.2 Upload pipeline (resumable, streaming)
+1. `POST /api/uploads {driveId, parentId, name, size, mime}` → editor check on parent, name
+   validation, quota pre-check (`used + size <= quota_bytes`, `size <= DRIVEX_MAX_UPLOAD_BYTES`),
+   insert `uploads` row → `{uploadId, chunkSize}`.
+2. Data transfer: single streaming `PUT /api/uploads/:id` for small files; for big files
+   `PATCH /api/uploads/:id` with `Content-Range: bytes s-e/total` appends to
+   `tmp/<uploadId>.part` (server tracks `received_bytes`; `GET /api/uploads/:id` reports offset
+   for resume). Streams straight to disk — never buffered in memory.
+3. `POST /api/uploads/:id/complete`:
+   ```
+   assert received == size
+   sha = sha256(tmp file)                                 # one streaming pass
+   blob = blobs/<sha[0:2]>/<sha[2:4]>/<sha>
+   if !exists(blob): fsync(tmp); rename(tmp, blob); chmod(0444)   # atomic on same fs
+   else: unlink(tmp)                                      # dedupe: content already stored
+   tx: upsert blobs; insert node(kind=file, blob_id=sha, version=1);
+       insert node_versions(1); insert activity('uploaded');
+       fts upsert; enqueue job('thumbnail')
+   ```
+4. Cancel/expire: abandoned uploads cleaned by job after `DRIVEX_UPLOAD_TTL` (24 h).
+5. Uploading a **new version** of an existing file uses the same upload session with
+   `replaceNodeId` → completes into `addVersion` (§5.6) instead of a new node.
+
+### 5.3 Content serving & preview
+- `GET /api/nodes/:id/content?disposition=inline|attachment` → ACL `read` →
+  managed: `sendFile`-style stream from blob; mounts: driver `openRead`.
+  Supports `Range`, `ETag` (= blob sha or `node.version`+mtime for mounts), `HEAD`.
+- **Active content safety:** HTML/SVG/XML/JS and unknown types are *never* served inline with
+  main-origin privileges. Inline responses carry
+  `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:`,
+  `X-Content-Type-Options: nosniff`, and `Content-Disposition` filename in the right
+  disposition. Text previews are fetched and rendered as escaped text, not via iframe. Share
+  links get the same policy (plus password gate). Treat `Content-Type` as advisory only.
+- Thumbnails: job `thumbnail` → `thumbs/<sha>/<size>.webp` (sharp for images; PDF first page via
+  pdfium/poppler; video frame via ffmpeg in the container). `GET /api/nodes/:id/thumbnail` returns
+  404 when none → UI falls back to a type icon.
+- Preview kinds in v1: image, PDF, video/audio (native `<video>`/`<audio>` with Range), text/code
+  (escaped, syntax optional), markdown (rendered safe), fallback "download to view".
+
+### 5.4 Views, listing, search
+- `GET /api/nodes?parent=<id>&sort=name|modified|size|type&order=asc|desc&cursor=`
+  → folders first, natural name sort (registered SQLite collation), cursor pagination.
+  Each row includes `kind, name, mime, size, modified_at, owner, version, has_thumbnail`,
+  `starred(me)`, `in_trash`. Listing a folder requires `read` on it.
+- **Breadcrumb**: recursive CTE up the parent chain; stops at the highest ancestor the user can
+  read (a folder shared to you shows as its own root — exactly like Drive's "Shared with me").
+- **Search (M3):** `GET /api/search?q=...` → FTS5 over names (and extracted text later), filter
+  by access, cap + cursor. Drive-style operators parsed in a pure helper: `type:image`,
+  `owner:me`, `is:starred`, `is:trashed`, `modified:>2026-01-01`. Fast path: scope=my-drive (all
+  owned). Global search filters candidates through `effectiveRole`.
+  Content text extraction (text files, PDF, office docs from OnlyOffice) is a job enqueued on
+  upload in a later slice; OCR is optional/horizon.
+- **Starred** = `stars` rows; **Recent** = `recent` rows updated (throttled) whenever the user
+  opens/previews a file; **Trash** = `trashed_at NOT NULL` for drives the user owns/can edit.
+  Trash retention job purges after `DRIVEX_TRASH_RETENTION_DAYS` (default 30), hard-deleting rows
+  and cascading; GC reclaims blobs.
+
+### 5.5 Trash, restore, permanent delete — exact semantics
+- Trash: editor+ on the node. Sets `trashed_at`, `trashed_by` on the node; recursive CTE sets
+  `in_trash=1` on the whole subtree (children keep their own `trashed_at` untouched).
+- Restore: editor+ on the trashed node and editor+ on the original parent (if the original parent
+  is gone → restore into drive root). Clears the flag on the root and recomputes `in_trash` for
+  the subtree (any inner node that was independently trashed stays trashed).
+- Delete forever / empty trash: drive owner or admin; hard-delete rows (subtree), enqueue GC.
+  A node shared by link disappears for link visitors immediately (grants cascade-deleted).
+- Node currently opened in OnlyOffice when trashed: callback for a missing node is a no-op 404.
+
+### 5.6 Versions & the conflict rule
+- **Content is never silently overwritten.** Any new bytes for an existing file create a new
+  `node_versions` row and move `nodes.blob_id` forward. Clients may send
+  `If-Match: <node.version>`; mismatch → `409 conflict` with the current version (UI offers
+  "save as copy"). Metadata edits (rename/move/star) are last-write-wins.
+- `GET /api/nodes/:id/versions` (metadata + who/when), `.../versions/:v/content` (download),
+  `POST /api/nodes/:id/versions` (upload new version → same pipeline as §5.2 step 5),
+  `POST /api/nodes/:id/versions/:v/restore` (creates a new newest version from an old blob).
+- Activity row per version change; node `modified_at`/`modified_by` updated.
+
+### 5.7 Sharing
+- Share dialog on any node (folder or file): add **people** (users by email → role) or
+  **groups**, or create a **link** (role + optional password + expiry + allow-download toggle).
+  All are rows in `grants` on that node.
+- Link URLs: `https://drive.xeroneon.dev/s/<token>` → web page renders the shared node
+  (list/preview/download) from public API `GET /api/links/:token[/nodes/:id/content]`; 404 after
+  revoke/expiry; password → unlock endpoint sets a short-lived link cookie; brute-force throttle
+  on unlock. `allow_download=0` hides download buttons and forces attachment-disposition off
+  (not DRM — inline bytes are still bytes; say so in UI copy).
+- "Shared with me" = nodes with a direct user/group grant to me that are not in a drive I own,
+  grouped by sharing owner; opening one shows its subtree read-only/role-based.
+- Drive membership roles cover shared/mount drives; a personal drive has no members — only
+  grants. `shared` badge on any node where an ancestor or self carries a grant.
+
+### 5.8 Collaborative editors (OnlyOffice, M5)
+- OnlyOffice DocumentServer is already on Tower. On "open in editor": API builds a signed
+  (JWT) OnlyOffice config pointing at a short-lived internal file URL
+  (`/api/onlyoffice/files/:nodeId?token=...`) + callback URL; the web UI renders the editor
+  iframe. On `status 2/6` callback the API downloads the edited file (with JWT), runs the
+  normal finalize path as a new version. "New" menu gains Document / Spreadsheet / Presentation
+  (copy an empty template into a new managed file).
+- Gives Google Docs/Sheets/Slides-like editing + real-time multi-cursor collaboration inside
+  DriveX with zero editor code. Mime stays standard (`docx/xlsx/pptx`), so files remain portable.
+- OnlyOffice reachability (browser → DS public URL, API → DS internal URL) is the one ops item;
+  config via env (`DRIVEX_ONLYOFFICE_URL`, `DRIVEX_ONLYOFFICE_JWT_SECRET`, public URL).
+
+### 5.9 Mounted-volume scan (M7, driver logic is simple from day 1)
+```
+scan(volume):
+  walk root → entries (skip ignore list: .DS_Store, Thumbs.db, lost+found)
+  diff by (volume_id, rel_path) against nodes:
+    new on disk        → insert nodes (ensuring folder ancestors)
+    mtime/size changed → update size/mime/modified_at (no versions on mounts)
+    missing on disk    → present=0 (hidden; revives if the path returns); purge job deletes
+                         rows older than retention, cascading grants/comments
+  update volume.last_scan_at; enqueue(follow-up) if watcher fired mid-scan
+```
+Triggered by: admin "Rescan", boot, a debounced watcher (`fs.watch` recursive) per volume, and a
+periodic sweep. Scanner is idempotent and safe to interrupt (SQLite tx per batch). Grants on
+mount nodes survive rescans because node ids are stable once created.
+
+### 5.10 WebDAV gateway + tokens (M6)
+- `/dav/` on the same origin, HTTP Basic with **app passwords** (`api_tokens`; `dx_` prefix,
+  hashed at rest, revocable). Space layout: `/dav/My Drive/...`, `/dav/<shared drive>/...`, with
+  node-id lookup by path walk. Methods: OPTIONS, PROPFIND (depth 0/1), GET/HEAD (Range), PUT
+  (→ new version), MKCOL, MOVE (rename/move), COPY, DELETE (→ trash), LOCK/UNLOCK accepted as
+  no-ops (single-writer assumption). This is the "mount it in Finder/Explorer/rclone" substitute
+  for a desktop sync client.
+- REST API tokens for scripts (`/api/tokens`), documented with a generated OpenAPI-ish doc page.
+
+---
+
+## 6. Security model (rules, not afterthoughts)
+
+- Deny-by-default ACL helper on every node route; unknown/unauthorized node → **404**.
+- Path safety on all drivers: reject absolute/`..`/NUL; after `realpath` the target must stay
+  under the volume root; symlinks are not followed out of a mount.
+- Storage XSS: sandbox CSP + nosniff on all user content; HTML/SVG never inline-equivalent to app
+  origin; share pages are a separate lightweight shell with the same policy.
+- Auth: scrypt; hashed session tokens and app passwords; login + link-unlock throttling; cookie
+  `HttpOnly`/`SameSite=Lax`/`Secure`; mutating requests check `Origin` (plus SameSite).
+- Uploads: size caps, per-user concurrent upload limit, temp-dir cleanup, declared mime
+  re-derived from extension + magic bytes (sniff header) — never trust the client.
+- Secrets: OnlyOffice JWT, agent tokens in env/0600 files; never logged or returned by APIs.
+- No admin-omniscience: admins manage users/volumes/settings; they cannot read other users'
+  files. (Admin can disable a user and delete their data explicitly.)
+- Everything in a Docker container runs unprivileged; `/data` is the only writable mount
+  besides configured RO volumes.
+
+---
+
+## 7. Stack, repo layout, deployment
+
+- **Monorepo:** pnpm + Turborepo (same as CalendarX/life-dash). TS 6, Node ≥ 24 (host 26).
+- **apps/web** — TanStack Start (React 19 + Router + Query), srvx prod server, Vite 8,
+  Vitest, `--dx-*` Linear-style tokens from `packages/ui`; adopt `@ui-sdk/react` parts where
+  they earn their keep (assess per component — dialogs/menus focus mgmt, not calendar parts).
+  Orb/CalendarX aesthetic: near-black + indigo-violet accent, hairline borders, floating
+  translucent panels, spring motion, keyboard-first (Cmd/Ctrl-K palette, grid selection keys,
+  context menus, drag-drop upload overlay, multi-select action bar, right-side details panel).
+- **apps/api** — Fastify 5, better-sqlite3 (WAL), streaming I/O, in-process job ticker over the
+  `jobs` table, `/api/v1` JSON with cookie/bearer auth. Vitest route tests via
+  `fastify.inject()` against a temp DB/data dir.
+- **apps/android** — native Android client (see §7.1).
+- **apps/agent** (M7) — the same driver interface, served for one host.
+- **packages/core** — pure logic, unit-tested: ACL ranking, action matrix, name/path validation,
+  natural sort, mime/type classification + icons, search-operator parsing, trash/retention &
+  quota math, safe-Range parsing.
+- **packages/db** — schema bootstrap + migrations (additive, idempotent, per the
+  sqlite-schema-migrations rules), repository functions.
+- **packages/storage** — driver interface, managed blob store, local fs driver, agent client.
+- **packages/contract** — shared API types + zod schemas.
+- **packages/ui** — tokens, shell (Sidebar, Topbar, Dialog, Menu, Toast), icons.
+- **Deploy shape (locked: Tower):** `docker compose` (api + web + caddy) on **Tower**,
+  `DRIVEX_DATA_DIR` on the array (target `/mnt/user/drivex` share; RO bind mounts for any local
+  volumes), tunnel host `drive.xeroneon.dev → :3200` via the consolidated ingress.
+  Env: `DRIVEX_DATA_DIR`, `DRIVEX_PUBLIC_URL`, `DRIVEX_ALLOW_SIGNUP`, `DRIVEX_MAX_UPLOAD_BYTES`,
+  `DRIVEX_TRASH_RETENTION_DAYS`, `DRIVEX_VERSIONS_KEEP`, `DRIVEX_API_URL` (web),
+  `DRIVEX_ONLYOFFICE_*`.
+- **Repo/license (locked):** Forgejo `xeroneon/drivex` + public GitHub `xeroneon/drivex`,
+  **AGPL-3.0**; APK releases go to Forgejo `xeroneon/drivex-releases`.
+
+### 7.1 Native Android client (`apps/android`) — first-class (scoped at M0, shipped M2)
+- **Stack:** Kotlin + Jetpack Compose, Material 3 themed with DriveX tokens (indigo-violet accent,
+  near-black surfaces — not stock M3 purple), minSdk 26, compile/target 36, toolchain pinned to
+  the Orb / CalendarX-native known-good set (Kotlin/Gradle/AGP/Compose BOM). OkHttp +
+  kotlinx.serialization, Coil thumbnails, Room (offline index), WorkManager (uploads), token in
+  EncryptedSharedPreferences/DataStore backed by Android Keystore. Builds serialized with
+  `flock /tmp/orb-gradle.lock`, `ANDROID_HOME=~/android-sdk`.
+- **First run:** server URL (prefilled `https://drive.xeroneon.dev`; `GET /api/v1/health`
+  returns `{name:"drivex"}`) → email/password login → bearer token stored → My Drive. One
+  instance per install (instance-agnostic, so self-hosters can point it at their own DriveX).
+- **M2 surface:** My Drive grid/list with thumbnails, breadcrumbs, folder create, preview
+  (images, text, video/audio in-app; PDF/Office via system handler or OnlyOffice web URL),
+  upload from SAF picker + **share-target "Save to DriveX"** (receive files from any app),
+  background resumable uploads with progress notification (WorkManager; foreground service for
+  large files), download/save/share-out via FileProvider, rename/move/trash/restore, storage
+  meter, Settings → signed-in devices (revoke).
+- **Offline (basic at M2, grows later):** Room caches listings of visited folders; opened/
+  downloaded files are pinned in app cache; writes need network until an offline queue exists.
+- **Notifications (M5):** UnifiedPush through the self-hosted ntfy gateway (no Google/FCM — same
+  stack as CalendarX) for shares, comments and upload events.
+- **UI craft:** Orb/CalendarX Android bar — floating translucent pills, spring motion, custom
+  Canvas glyphs or one strict icon set, custom dialogs/pickers, ≥48 dp targets, dark-first.
+  App icon: 3 concepts, user picks (`android-app-icon-design`).
+- **Distribution:** signed release APK on Forgejo `xeroneon/drivex-releases`
+  (`android-v<semver>` tags, Obtainium-compatible); signing env in `~/.secrets/` like CalendarX;
+  verify per `calendarx-app` release procedure (cert, sha256, anonymous download).
+- **Contract discipline:** `packages/contract` is the source of truth; Kotlin DTOs are checked
+  against exported JSON fixtures in both test suites so API/client drift fails CI.
+
+**Suggested first vertical slice:** M0 + M1 core — login → My Drive → make folder → upload
+(small + chunked) → list grid/list → preview → rename/move → trash/restore → download, with the
+API already shaped for the native client (bearer sessions, chunked upload, thumbnails,
+`/api/v1`). M2 then brings the same core to Android as a first-class client.
+
+---
+
+## 8. Milestone ladder (hillclimb)
+
+Each milestone ships alone and is demoable. **From M2 on, a milestone isn't done until its
+surface exists in both web and Android** (unless listed as web/admin-only). "Done" = acceptance
+line verified live (API tests + browser + where relevant APK/device checks), not just built.
+
+**M0 — Foundations.** Forgejo repo `xeroneon/drivex` (AGPL-3.0, dual-origin) + scaffold; DB
+bootstrap/migrations; auth with **cookie + bearer sessions** (`/api/v1`); `packages/contract` +
+OpenAPI; web app shell; Docker compose on **Tower** + Caddy route `drive.xeroneon.dev`; CI check
+(`pnpm check`: lint+typecheck+test+build).
+*Accept: fresh compose boots on Tower; sign up creates user + My Drive; cookie session (web) and
+bearer session (curl `Authorization: Bearer`) both work; logout/revoke kills both; `/api/v1/health`
+200; unauth API → 401.*
+
+**M1 — Files core (API + web).** Managed drive tree, listing (grid/list, natural sort, cursor),
+breadcrumbs, folder create, rename, move (dialog + drag), upload (button/drag-drop/paste, chunked
++ resumable, streaming to disk, progress tray), download, preview (image/PDF/text/video/audio with
+Range, safe inline policy), thumbnails, trash → restore, multi-select + bulk actions, context
+menus, keyboard shortcuts, details panel, quota meter.
+*Accept: upload a 1 GB file and resume an interrupted upload; preview all kinds with Range; move
+a folder (cycle refused); trash→restore; quota reflects usage; keyboard-only workflow.*
+
+**M2 — Native Android v1 (primary client).** Kotlin/Compose app per §7.1: first-run server probe
++ login (bearer), My Drive grid/list with thumbnails, breadcrumbs, folder create, preview
+(images/video/audio/text in-app; PDF/Office open path), upload from SAF + share-target "Save to
+DriveX", background resumable uploads, download/save/share-out, rename/move/trash/restore,
+storage meter, signed-in devices settings; Room cache for visited folders + pinned files.
+Signed APK to `xeroneon/drivex-releases` (Obtainium).
+*Accept: install APK, log in to the live Tower instance, browse/upload/preview/download a file
+end-to-end; kill + resume a large upload; share a file into DriveX from another app; APK sha256 +
+version verified; JVM unit tests green.*
+
+**M3 — Discovery & views (API + web + Android).** Trash view with countdown + delete-forever (and
+purge job), Starred, Recent, FTS search with operators/filters, copy ("make a copy"), version
+history (new version, restore, download), activity panel, storage overview.
+*Accept: search only returns permitted nodes; version restore creates v(n+1); copy shares the
+blob; all four views exist on Android too.*
+
+**M4 — Sharing & permissions (API + web + Android).** Share dialog (people, groups-lite, link w/
+expiry+password+download toggle), inheritance, revoke, Shared-with-me, shared badges, admin users
++ quotas, public `/s/:token` page (web route; Android opens it in the browser).
+*Accept: automated ACL matrix over every endpoint (owner/editor/commenter/viewer/link/stranger)
+green; revoking a link 404s immediately; moving into a shared folder inherits access; Android
+"Shared with me" respects the same roles.*
+
+**M5 — Collaboration (API + web + Android).** Comments (threads/replies/resolve), OnlyOffice
+open/save-as-version for docx/xlsx/pptx, new doc/sheet/slide templates, activity feed,
+UnifiedPush notifications on Android (ntfy) + in-app centre.
+*Accept: edit a .docx in OnlyOffice → callback creates v2 and node size/hash update; comment
+thread resolves and persists; viewer reads comments but can't post; Android gets a push for a
+new share/comment.*
+
+**M6 — Web access anywhere.** WebDAV gateway + app passwords, API tokens + API docs page, PWA
+(installable, offline shell).
+*Accept: mount `/dav` in rclone/Finder; PUT creates a node/version; PWA installs.*
+
+**M7 — Server-wide storage.** Local mounted volumes (admin adds root, scan/watcher, RO browse/
+search/preview + grants on mount nodes), `drivex-agent` for other hosts, shared drives (members
++ roles, drive-level trash).
+*Accept: mount `/mnt/user/media` read-only, browse/search it; grants on a mounted folder work for
+another account; agent serves a directory from a second host.*
+
+**M8 — Long tail (pick per appetite).** Admin audit log + retention/quota/limits settings, 2FA +
+session/device list, share-link throttling hardening, content-text search extraction (PDF/
+office/text), optional AI "ask your drive" on own inference, Google Takeout import, offline
+write queue, camera auto-upload, drag-drop folder upload.
+
+---
+
+## 9. Validation strategy
+
+- **Pure logic** (`packages/core`): vitest unit tests — ACL ranking + action matrix, name/
+  path safety, natural sort, mime/type mapping, search operators, quota/retention math.
+- **API**: vitest + `fastify.inject()` against a temp `DRIVEX_DATA_DIR` (real SQLite + blob
+  files): upload→preview round trips, Range, bearer + cookie auth equivalently, permission matrix
+  (the M4 acceptance), trash/restore/purge, GC refs, share-link expiry/password, scan idempotency.
+- **Contract:** `packages/contract` exports JSON fixtures; a TS test and a Kotlin unit test both
+  parse them so API↔DTO drift fails before either client ships.
+- **Web**: SSR smoke (build + srvx boot + 200), typecheck/build in `pnpm check`; interactive
+  flows (drag-drop upload, keyboard shortcuts, context menus, multi-select) verified in a real
+  browser over CDP/preview, not jsdom (same rule as CalendarX).
+- **Android** (`apps/android`): `./gradlew testDebugUnitTest` for pure Kotlin/ViewModel logic
+  (contract fixtures, upload queue state machine, path formatting, MIME/icon mapping, token store
+  round-trip); `assembleDebug` + signed `assembleRelease`, then `aapt2 dump badging` /
+  `apksigner verify` for version/cert; touch, upload-resume and share-sheet flows on emulator
+  where the host allows it — some device flows remain manual QA (listed honestly). One Gradle
+  build at a time, `flock /tmp/orb-gradle.lock`, `ANDROID_HOME=~/android-sdk`.
+- **Deploy verification**: per `webapp-deploy-verification` — served bundle matches disk, API
+  proxied, cookie flow, real upload/download on the live origin; APK release verified per
+  `calendarx-app` release procedure (anonymous download, sha256, cert).
+
+---
+
+## 10. Risks / limits (honest list)
+
+- **Disk:** managed storage needs real capacity (D1 — the user is freeing/adding storage). Tower
+  array is ~95% full (70 GB free). The app surfaces volume free space and warns below 10%; trash
+  retention/versions default to modest values.
+- **Single SQLite writer:** fine for one API process and a personal/family scale (100k–1M nodes).
+  If multi-process/multi-host ever happens, move to Postgres — repository layer keeps that open.
+- **Blob store is opaque on disk:** accepted trade-off; export CLI + integrity doctor cover ops.
+- **Mounts are read-only and path-keyed:** external renames show as delete+add (grants on the
+  old path are lost after purge). Documented; fine for "show me my server folders".
+- **OnlyOffice dependency** for Docs parity: it's an existing Tower service, not bundled; if it
+  is down, editing is unavailable but files still download/preview.
+- **Not building sync:** WebDAV/rclone is the story; a native sync client is out of scope.
+- **Share-link anti-download** is a UX flag, not DRM.
+- **Backups:** `drivex.db` + `blobs/` must be backed up (DB via `.backup`, blobs via rsync);
+  document it in the self-host guide. No built-in backup product in v1.
+- **Two clients = two surfaces to verify.** Android is the user's daily driver and web is the
+  full admin/desktop surface; from M2 every milestone ships both, so UI scope roughly doubles.
+  Keep business logic on the server / `packages/core` so both clients stay thin.
+- **Device-only QA:** this VM has no physical phone; Android is proven by JVM tests, APK
+  build/inspect (`aapt2`/`apksigner`), contract fixtures and as much emulator QA as the host
+  allows — some touch/battery/share-sheet flows stay manual on the device. Gradle builds are slow
+  here and serialized with `flock /tmp/orb-gradle.lock`.
+
+---
+
+## 11. Locked decisions & folded assumptions
+
+Locked 2026-12-25 (see table at top): **D1** Tower deployment + managed store on the array after
+freeing space; **D2** hybrid storage (managed spine first, read-only mounts later); **D3**
+OnlyOffice integration; **D4** open source (Forgejo + public GitHub, AGPL-3.0); **D5** native
+Android first-class client.
+
+**Folded in with D5 unless vetoed (all reversible):**
+- Native stack = **Kotlin + Jetpack Compose**, Material 3 with DriveX tokens (same toolchain
+  family as Orb / CalendarX native), minSdk 26, compile/target 36; signed APKs on Forgejo
+  `xeroneon/drivex-releases` (Obtainium-compatible).
+- **Bearer device sessions from day 1**; web keeps HttpOnly cookie sessions; one session store,
+  revocable per device. `/api/v1` versioned JSON; contract fixtures tested in TS and Kotlin.
+- **Ladder order:** M0 foundations → M1 files core (API+web) → **M2 native Android v1** → M3
+  discovery → M4 sharing → M5 collaboration → M7 WebDAV/tokens/PWA → M7 mounts/agent/shared
+  drives → M8 long tail. Every milestone from M2 ships both web and Android surfaces.
+- Native app is **instance-agnostic**: first-run server URL (prefilled
+  `https://drive.xeroneon.dev`) + login, so self-hosters can point it at their own DriveX.
+- **Notifications = UnifiedPush** via the self-hosted ntfy gateway (no Google/FCM), landing M5.
+  **No Capacitor wrapper** for DriveX.
+
+**Standing assumptions** (already true of the draft): accounts from day 1; duplicate filenames
+allowed in managed drives; admins can't read users' files; Linux + Docker deployment.
+
+**Operational to-do that isn't a design question:** free (or add) space on the Tower array before
+real uploads; pick the final bind path then (intended: new share `/mnt/user/drivex`). Until then,
+M0/M1 dev/test uses a local data dir and the live deploy holds metadata only.
+
+---
+
+## 12. Next step
+
+1. Promote this doc to `docs/PLAN.md` in the repo (decisions now locked).
+2. M0 build: create the Forgejo repo + dual origin, scaffold the monorepo (`apps/api` fastify +
+   `apps/web` tanstack-start + `apps/android` placeholder + `packages/*`), DB schema, cookie+bearer
+   auth, `/api/v1` contract, web shell, compose on Tower + Caddy route `drive.xeroneon.dev`.
+3. M1 build: tree + uploads + preview + trash (API + web), live on Tower.
+4. M2 build: `apps/android` scaffold with the Orb-pinned toolchain, then the client per §7.1.
