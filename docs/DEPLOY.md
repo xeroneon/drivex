@@ -9,6 +9,8 @@
   now; move to a `/mnt/user/drivex` array share — and free/add storage — before real uploads)
 - **Public route:** Cloudflare tunnel `xeroneon-apps` ingress
   `drive.xeroneon.dev → http://127.0.0.1:3200` + proxied CNAME to the tunnel; TLS at the edge.
+  Alias hostname `files.xeroneon.dev` points at the same ingress (useful while a LAN resolver
+  is still holding a negative DNS cache entry for `drive` — see the DNS cache note below).
 
 ### Containers
 
@@ -77,6 +79,17 @@ curl -s --resolve drive.xeroneon.dev:443:172.67.132.28 -w '%{http_code}\n' \
 - Public responses carry CSP/HSTS because Cloudflare sets `X-Forwarded-Proto: https` and Caddy
   forwards it to the API (cookie `Secure` flag depends on it) and the web server (HSTS + http→https
   redirect).
+
+### DNS cache note (newly created hostnames)
+
+The LAN router resolver (`192.168.1.254`) — which both the Hermes VM's Tailscale MagicDNS and
+LAN clients (Mac/phone on Wi-Fi) forward to — caches **NXDOMAIN** for a freshly created subdomain
+for up to the zone SOA minimum (1800 s). `dig @192.168.1.254 drive.xeroneon.dev` returns NXDOMAIN
+with the SOA TTL counting down, while public DNS (`@1.1.1.1`, `@8.8.8.8`, DoH) already resolves
+it. Result: browsers on the LAN show nothing / "can't resolve" for up to ~30 min even though the
+public URL works from any other network. Check with `dig @192.168.1.254 <host>`; either wait out
+the SOA TTL or add/use an alias hostname the resolver hasn't negatively cached (e.g.
+`files.xeroneon.dev`). From the VM, `curl --resolve <host>:443:<edge-ip>` bypasses it.
 
 ## Self-hosting with Docker Compose
 
