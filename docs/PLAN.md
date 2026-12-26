@@ -421,8 +421,10 @@ TanStack Start web app — talk to one versioned API through one origin.
   Android models/ApiClient/controller + `AskScreen` + drawer item. Tests: mock OpenAI server
   verifies bearer/model/excerpts, citation list, isolation between users (Bob's file never
   sent to Alice's query), no-match no upstream call, unconfigured 503, upstream 500 → 502,
-  validation. Live Tower: no production inference env configured, so status false + 503
-  verified live; configured flow covered by integration test only until env is set.
+  validation. Live Tower (2026-12-26): configured with OpenCode Go (`deepseek-v4.1-flash`)
+  after adding `DRIVEX_AI_SESSION_ID` support for the required `x-opencode-session` header
+  (60s timeout); live QA: `/ai/status` configured true and `/ai/ask` answered from an
+  uploaded text file in ~2s with citation `[1]`; QA account removed.
 - **M8.9 — Android offline write queue (2026-12-26).** New `data/OfflineQueue.kt`
   (`OfflineMutation` + JSON file `offline-mutations.json`), Room DAO optimistic queries
   (rename/rename folder/move/trash/star/delete placeholder), repository helpers including

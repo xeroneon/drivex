@@ -58,6 +58,7 @@ beforeEach(async () => {
     DRIVEX_AI_BASE_URL: `http://127.0.0.1:${mockPort}/v1`,
     DRIVEX_AI_API_KEY: 'test-key',
     DRIVEX_AI_MODEL: 'own-model',
+    DRIVEX_AI_SESSION_ID: 'test-session',
   })
   app = buildApp({ config, db, now: () => T0, logger: false })
 })
@@ -160,6 +161,7 @@ describe('Ask DriveX (own inference)', () => {
 
     expect(lastRequest?.url).toBe('/v1/chat/completions')
     expect(lastRequest?.headers.authorization).toBe('Bearer test-key')
+    expect(lastRequest?.headers['x-opencode-session']).toBe('test-session')
     const upstreamBody = JSON.parse(lastRequest?.body ?? '{}') as {
       model: string
       messages: Array<{ role: string; content: string }>

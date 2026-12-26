@@ -20,6 +20,8 @@ export type AiSettings = {
   apiKey: string
   model: string
   timeoutMs: number
+  /** Stable relay-affinity session header (needed by OpenCode Go). */
+  sessionId: string
 }
 
 export type ApiConfig = {
@@ -95,6 +97,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
           apiKey: env.DRIVEX_AI_API_KEY?.trim() || '',
           model: aiModel,
           timeoutMs: Math.min(120_000, Math.max(5_000, intFromEnv(env.DRIVEX_AI_TIMEOUT_MS, 30_000))),
+          sessionId: env.DRIVEX_AI_SESSION_ID?.trim() || '',
         }
       : null
   return {

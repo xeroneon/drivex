@@ -140,6 +140,7 @@ export function registerAiRoutes(app: FastifyInstance, deps: RouteDeps): void {
         headers: {
           'content-type': 'application/json',
           ...(ai.apiKey ? { authorization: `Bearer ${ai.apiKey}` } : {}),
+          ...(ai.sessionId ? { 'x-opencode-session': ai.sessionId } : {}),
         },
         body: JSON.stringify({
           model: ai.model,
