@@ -5,10 +5,13 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M1 (files core).** Auth (web cookie + Android bearer sessions), file tree, resumable
-uploads, streaming download with Range, safe previews, rename/move, trash/restore, and a full
-grid/list web UI with multi-select, drag-drop upload, and a preview modal. The native Android
-client arrives in M2 (see the milestone ladder in [docs/PLAN.md](docs/PLAN.md)).
+**Status: M2 (native Android v1).** Web + API files core (file tree, resumable uploads,
+streaming Range downloads, safe previews, rename/move, trash/restore, full grid/list web UI)
+plus the first-class native Android app (Kotlin/Compose): login, browse, preview, resumable
+background uploads + share target, download, manage, offline folder cache. Signed APK:
+[`drivex-native-v1.0.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
+[docs/PLAN.md](docs/PLAN.md).
 
 ## What's here
 
@@ -20,20 +23,25 @@ client arrives in M2 (see the milestone ladder in [docs/PLAN.md](docs/PLAN.md)).
   `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, content with Range/ETag),
   `/api/v1/uploads/*` (chunked resumable uploads + completion), `/api/v1/trash`. Cookie sessions
   for the web, Bearer device sessions for the Android app.
+- **Android** — native Kotlin + Jetpack Compose client (`apps/android`, `dev.xeroneon.drivex`):
+  instance-agnostic server setup, device bearer auth, My Drive grid/list + thumbnails,
+  in-app previews, SAF upload + share target, resumable foreground uploads with progress
+  notification, rename/move/trash/restore, signed-in devices, Room offline cache.
 - **Contract** — `@drivex/contract` (zod schemas + JSON fixtures validated in tests, shared by
-  TS clients and the future Kotlin client).
+  the TS clients and the Kotlin client — `ContractFixturesTest.kt`).
 - **Storage** — SQLite metadata + content-addressed blob store (`blobs/aa/bb/<sha256>`), atomic
   temp→rename writes, sha256 dedupe, shared blobs across nodes.
 - **Deploy** — one Docker image (API + web) behind Caddy on one origin; `docker-compose.yml` and
-  `.env.example` included.
+  `.env.example` included. Android build + release runbook: [docs/build-apk.md](docs/build-apk.md);
+  brand/logo rules: [docs/LOGO.md](docs/LOGO.md).
 
 ## Layout
 
 ```
 apps/
-  api/       Fastify API (/api/v1) — auth, sessions, future nodes/uploads
-  web/       TanStack Start web app (SSR shell + auth + app shell)
-  android/   Native Android client (placeholder — built in M2)
+  api/       Fastify API (/api/v1) — auth, nodes, uploads, content
+  web/       TanStack Start web app (SSR shell + file browser)
+  android/   Native Android client (Kotlin + Jetpack Compose)
 packages/
   core/      pure logic: roles/action matrix, input validation, scrypt + token helpers
   contract/  zod schemas, types, JSON fixtures for the /api/v1 surface

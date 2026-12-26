@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="plate" x1="10" y1="8" x2="98" y2="100" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A5ABFB"/>
+      <stop offset=".55" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#4F46E5"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="30" cy="24" r="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloudFill" x1="54" y1="30" x2="54" y2="72" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E2E5FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="108" height="108" rx="27" fill="url(#plate)"/>
+  <rect x="0" y="0" width="108" height="108" rx="27" fill="url(#glow)"/>
+  <g transform="translate(54 54) scale(0.9) translate(-54 -54)">
+  <path d="M41.4,48.6 h25.2 a9,9 0 0 1 9,9 v0 a9,9 0 0 1 -9,9 h-25.2 a9,9 0 0 1 -9,-9 v0 a9,9 0 0 1 9,-9 z" fill="url(#cloudFill)"/>
+  <path d="M46.8,46.8 a13.5,13.5 0 1 0 27,0 a13.5,13.5 0 1 0 -27,0 z" fill="url(#cloudFill)"/>
+  <path d="M35.1,51.3 a9.45,9.45 0 1 0 18.9,0 a9.45,9.45 0 1 0 -18.9,0 z" fill="url(#cloudFill)"/>
+  </g>
+</svg>

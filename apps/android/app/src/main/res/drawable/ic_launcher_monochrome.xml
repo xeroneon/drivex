@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DriveX themed-icon layer: single-colour cloud silhouette (the launcher tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" />
+</vector>

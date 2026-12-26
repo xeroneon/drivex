@@ -1,0 +1,56 @@
+package dev.xeroneon.drivex.auth
+
+import android.content.SharedPreferences
+import android.content.Context
+
+/**
+ * Non-secret UI state: the verified server origin, last email typed, appearance
+ * mode and the last signed-in session snapshot (used for offline start-up).
+ * The bearer token itself lives in [TokenStore] (EncryptedSharedPreferences).
+ */
+class AppPrefs(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences("drivex_prefs", Context.MODE_PRIVATE)
+
+    fun origin(): String? = prefs.getString(KEY_ORIGIN, null)?.takeIf { it.isNotBlank() }
+
+    fun saveOrigin(origin: String) {
+        prefs.edit().putString(KEY_ORIGIN, origin).apply()
+    }
+
+    fun email(): String? = prefs.getString(KEY_EMAIL, null)?.takeIf { it.isNotBlank() }
+
+    fun saveEmail(email: String) {
+        prefs.edit().putString(KEY_EMAIL, email).apply()
+    }
+
+    fun themeMode(): String = prefs.getString(KEY_THEME, "system") ?: "system"
+
+    fun saveThemeMode(mode: String) {
+        prefs.edit().putString(KEY_THEME, mode).apply()
+    }
+
+    fun sessionJson(): String? = prefs.getString(KEY_SESSION, null)?.takeIf { it.isNotBlank() }
+
+    fun saveSessionJson(json: String) {
+        prefs.edit().putString(KEY_SESSION, json).apply()
+    }
+
+    fun clearSessionJson() {
+        prefs.edit().remove(KEY_SESSION).apply()
+    }
+
+    fun askedNotifications(): Boolean = prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)
+
+    fun markAskedNotifications() {
+        prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
+    }
+
+    private companion object {
+        const val KEY_ORIGIN = "server_origin"
+        const val KEY_EMAIL = "account_email"
+        const val KEY_THEME = "theme_mode"
+        const val KEY_SESSION = "session_snapshot"
+        const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+    }
+}

@@ -1,0 +1,262 @@
+package dev.xeroneon.drivex.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.xeroneon.drivex.BuildConfig
+import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.data.SessionListItem
+import dev.xeroneon.drivex.domain.Format
+import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.ui.components.DangerButton
+import dev.xeroneon.drivex.ui.components.DxTopBar
+import dev.xeroneon.drivex.ui.components.MonogramAvatar
+import dev.xeroneon.drivex.ui.components.PillButton
+import dev.xeroneon.drivex.ui.components.SettingsCard
+import dev.xeroneon.drivex.ui.components.StatusPill
+import dev.xeroneon.drivex.ui.components.StorageMeter
+import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(controller: DriveXController) {
+    val colors = LocalDx.current
+    val session = controller.session ?: return
+    val scope = rememberCoroutineScope()
+    var sessions by remember { mutableStateOf<List<SessionListItem>?>(null) }
+    var sessionsError by remember { mutableStateOf<String?>(null) }
+    var busyId by remember { mutableStateOf<String?>(null) }
+
+    fun loadSessions() {
+        sessionsError = null
+        scope.launch {
+            when (val res = controller.loadSessions()) {
+                is ApiResult.Ok -> sessions = res.value
+                is ApiResult.Err -> sessionsError = res.message
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { loadSessions() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .statusBarsPadding(),
+    ) {
+        DxTopBar(title = "Settings", onBack = { controller.back() })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MonogramAvatar(session.me.user.displayName.ifBlank { session.me.user.email }, 44.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(
+                            session.me.user.displayName,
+                            color = colors.text,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            session.me.user.email,
+                            color = colors.textMuted,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    StatusPill(session.me.user.role.replaceFirstChar { it.uppercase() }, colors.accentStrong)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    session.origin,
+                    color = colors.textSubtle,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            SettingsCard {
+                Text("Storage", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                StorageMeter(used = session.storage.usedBytes, quota = session.storage.quotaBytes)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "${Format.bytes(session.storage.usedBytes)} used of ${Format.bytes(session.storage.quotaBytes)}",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${Format.bytes((session.storage.quotaBytes - session.storage.usedBytes).coerceAtLeast(0))} free",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+
+            SettingsCard {
+                Text("Appearance", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEach { mode ->
+                        val selected = controller.themeMode == mode
+                        PillButton(
+                            label = when (mode) {
+                                ThemeMode.SYSTEM -> "System"
+                                ThemeMode.LIGHT -> "Light"
+                                ThemeMode.DARK -> "Dark"
+                            },
+                            onClick = { controller.updateThemeMode(mode) },
+                            primary = selected,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Signed-in devices",
+                        color = colors.textMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { loadSessions() }) {
+                        Text("Refresh", color = colors.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                when {
+                    sessions == null && sessionsError == null -> Text(
+                        "Loading sessions…",
+                        color = colors.textSubtle,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
+                    sessionsError != null -> Text(
+                        sessionsError!!,
+                        color = colors.danger,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
+                    else -> sessions.orEmpty().forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    item.deviceName?.takeIf { it.isNotBlank() }
+                                        ?: if (item.kind == "browser") "Browser session" else "Android device",
+                                    color = colors.text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "${item.kind} · last used ${Format.dateTime(item.lastUsedAt)}" +
+                                        if (item.current) " · this device" else "",
+                                    color = colors.textSubtle,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (item.current) {
+                                StatusPill("Current", colors.success)
+                            } else {
+                                TextButton(
+                                    onClick = {
+                                        if (busyId != null) return@TextButton
+                                        busyId = item.id
+                                        scope.launch {
+                                            when (val res = controller.revokeSession(item.id)) {
+                                                is ApiResult.Ok -> {
+                                                    controller.showNotice("Session revoked")
+                                                    loadSessions()
+                                                }
+                                                is ApiResult.Err -> sessionsError = res.message
+                                            }
+                                            busyId = null
+                                        }
+                                    },
+                                    enabled = busyId != item.id,
+                                ) {
+                                    Text(
+                                        if (busyId == item.id) "Revoking…" else "Revoke",
+                                        color = colors.danger,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsCard {
+                Text(
+                    "DriveX for Android ${BuildConfig.VERSION_NAME}",
+                    color = colors.textMuted,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Native Kotlin/Compose client · talks to your DriveX server's /api/v1 with a revocable device token.",
+                    color = colors.textSubtle,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+
+            DangerButton(
+                label = "Sign out",
+                onClick = { controller.signOut() },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}

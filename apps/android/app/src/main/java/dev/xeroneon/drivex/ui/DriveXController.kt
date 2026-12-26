@@ -1,0 +1,572 @@
+package dev.xeroneon.drivex.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import dev.xeroneon.drivex.DriveXApplication
+import dev.xeroneon.drivex.data.ApiJson
+import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.data.MeData
+import dev.xeroneon.drivex.data.NodeSummary
+import dev.xeroneon.drivex.data.SessionListItem
+import dev.xeroneon.drivex.data.Storage
+import dev.xeroneon.drivex.domain.Format
+import dev.xeroneon.drivex.domain.NavState
+import dev.xeroneon.drivex.domain.OriginRules
+import dev.xeroneon.drivex.domain.Screen
+import dev.xeroneon.drivex.ui.theme.ThemeMode
+import dev.xeroneon.drivex.upload.IncomingUpload
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+
+sealed interface BootState {
+    data object Checking : BootState
+    data object Setup : BootState
+    data object Login : BootState
+    data object Ready : BootState
+}
+
+data class Session(val origin: String, val token: String, val me: MeData) {
+    val rootId: String
+        get() = (me.drives.firstOrNull { it.kind == "personal" } ?: me.drives.firstOrNull())?.rootNodeId ?: ""
+    val driveName: String
+        get() = (me.drives.firstOrNull { it.kind == "personal" } ?: me.drives.firstOrNull())?.name ?: "My Drive"
+    val storage: Storage get() = me.storage
+}
+
+const val TEXT_PREVIEW_LIMIT = 256 * 1024
+
+/**
+ * App state holder: session, navigation stack, Room-backed folder data and
+ * all API mutations. Compose screens read the snapshot state properties and
+ * call the suspend actions; lists stream from Room so offline works.
+ */
+class DriveXController(private val app: DriveXApplication) {
+    private val api = app.api
+    private val prefs = app.prefs
+    private val tokens = app.tokens
+    private val repo = app.repo
+    private val uploads = app.uploads
+    private val inbox = app.inbox
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    var bootState by mutableStateOf<BootState>(BootState.Checking)
+        private set
+    var session by mutableStateOf<Session?>(null)
+        private set
+    var offline by mutableStateOf(false)
+        private set
+    var nav by mutableStateOf<NavState?>(null)
+        private set
+    var folderSyncing by mutableStateOf(false)
+        private set
+    var folderError by mutableStateOf<String?>(null)
+        private set
+    var themeMode by mutableStateOf(ThemeMode.fromPref(prefs.themeMode()))
+        private set
+    var notice by mutableStateOf<String?>(null)
+        private set
+    var noticeTick by mutableIntStateOf(0)
+        private set
+
+    val repoRef: dev.xeroneon.drivex.data.NodesRepository get() = repo
+    val uploadsRef: dev.xeroneon.drivex.upload.UploadManager get() = uploads
+    val apiRef: dev.xeroneon.drivex.data.ApiClient get() = api
+
+    private var started = false
+
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            val origin = prefs.origin()
+            if (origin.isNullOrBlank()) {
+                bootState = BootState.Setup
+                return@launch
+            }
+            val token = tokens.readToken()
+            val cached = prefs.sessionJson()?.let { raw ->
+                runCatching { ApiJson.decodeFromString(MeData.serializer(), raw) }.getOrNull()
+            }
+            if (token == null || cached == null) {
+                bootState = BootState.Login
+                return@launch
+            }
+            enterSession(origin, token, cached)
+            bootState = BootState.Ready
+            refreshMe()
+            drainInbox()
+            uploads.resumePending()
+        }
+    }
+
+    // ── Server setup & auth ──────────────────────────────────────────────────
+
+    fun deviceLabel(): String {
+        val manufacturer = android.os.Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: ""
+        val model = android.os.Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android device"
+        val label = "$manufacturer $model".trim()
+        return if (label.lowercase().startsWith(model.lowercase())) model else label
+    }
+
+    suspend fun probeAndSaveOrigin(raw: String): ApiResult<String> {
+        val origin = OriginRules.normalize(raw)
+        if (origin.isEmpty()) {
+            return ApiResult.Err("Enter your DriveX server URL (for example https://drive.xeroneon.dev).")
+        }
+        return when (val health = api.probeHealth(origin)) {
+            is ApiResult.Ok -> {
+                val failure = OriginRules.healthFailure(health.value.name)
+                if (failure != null) {
+                    ApiResult.Err(failure)
+                } else {
+                    prefs.saveOrigin(origin)
+                    ApiResult.Ok(origin)
+                }
+            }
+            is ApiResult.Err -> ApiResult.Err(health.message, health.code)
+        }
+    }
+
+    fun continueFromSetup() {
+        bootState = if (tokens.readToken() != null && prefs.sessionJson() != null) BootState.Checking else BootState.Login
+        if (bootState == BootState.Checking) {
+            started = false
+            start()
+        }
+    }
+
+    fun changeServer() {
+        tokens.clear()
+        prefs.clearSessionJson()
+        session = null
+        nav = null
+        offline = false
+        bootState = BootState.Setup
+    }
+
+    suspend fun login(email: String, password: String): ApiResult<Unit> {
+        val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
+        val res = api.login(origin, email, password, deviceLabel())
+        return completeAuth(origin, email, res)
+    }
+
+    suspend fun signup(email: String, password: String, displayName: String): ApiResult<Unit> {
+        val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
+        val res = api.signup(origin, email, password, displayName.ifBlank { null }, deviceLabel())
+        return completeAuth(origin, email, res)
+    }
+
+    private suspend fun completeAuth(origin: String, email: String, res: ApiResult<dev.xeroneon.drivex.data.AuthData>): ApiResult<Unit> {
+        return when (res) {
+            is ApiResult.Ok -> {
+                val data = res.value
+                val token = data.token
+                if (token == null) return ApiResult.Err("The server did not return a device token.")
+                val me = MeData(data.user, data.drives, data.storage, data.session)
+                tokens.saveToken(token)
+                prefs.saveEmail(email)
+                prefs.saveSessionJson(ApiJson.encodeToString(MeData.serializer(), me))
+                enterSession(origin, token, me)
+                offline = false
+                folderError = null
+                bootState = BootState.Ready
+                scope.launch {
+                    refreshMe()
+                    drainInbox()
+                    uploads.resumePending()
+                }
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    fun signOut() {
+        val current = session
+        scope.launch {
+            if (current != null) runCatching { api.logout(current.origin, current.token) }
+            tokens.clear()
+            prefs.clearSessionJson()
+            runCatching { repo.clearAll() }
+            session = null
+            nav = null
+            offline = false
+            folderError = null
+            bootState = BootState.Login
+            showNotice("Signed out")
+        }
+    }
+
+    suspend fun loadSessions(): ApiResult<List<SessionListItem>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.sessions(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.sessions)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun revokeSession(id: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.revokeSession(s.origin, s.token, id)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Err -> res
+        }
+    }
+
+    fun updateThemeMode(mode: ThemeMode) {
+        themeMode = mode
+        prefs.saveThemeMode(mode.pref)
+    }
+
+    // ── Session helpers ──────────────────────────────────────────────────────
+
+    private fun enterSession(origin: String, token: String, me: MeData) {
+        val s = Session(origin, token, me)
+        session = s
+        nav = NavState.root(s.rootId)
+    }
+
+    private fun rootId(): String = session?.rootId ?: ""
+
+    private suspend fun refreshMe(): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.me(s.origin, s.token)) {
+            is ApiResult.Ok -> {
+                applyMe(res.value)
+                offline = false
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> {
+                if (res.code == "auth_required") {
+                    toLogin()
+                } else if (res.code == "network_error") {
+                    offline = true
+                }
+                res
+            }
+        }
+    }
+
+    private suspend fun refreshMeQuiet() {
+        val s = session ?: return
+        val res = api.me(s.origin, s.token)
+        if (res is ApiResult.Ok) {
+            applyMe(res.value)
+            offline = false
+        }
+    }
+
+    private fun applyMe(me: MeData) {
+        val s = session ?: return
+        session = s.copy(me = me)
+        prefs.saveSessionJson(ApiJson.encodeToString(MeData.serializer(), me))
+    }
+
+    private fun toLogin() {
+        tokens.clear()
+        prefs.clearSessionJson()
+        session = null
+        nav = null
+        offline = false
+        bootState = BootState.Login
+    }
+
+    // ── Folder data ──────────────────────────────────────────────────────────
+
+    suspend fun refreshFolder(folderId: String, showError: Boolean = true): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        if (showError) {
+            folderSyncing = true
+            if (nav?.currentFolderId() == folderId) folderError = null
+        }
+        val res = repo.refreshChildren(api, s.origin, s.token, folderId)
+        if (showError) folderSyncing = false
+        return when (res) {
+            is ApiResult.Ok -> {
+                offline = false
+                if (nav?.currentFolderId() == folderId) folderError = null
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> {
+                if (res.code == "auth_required") {
+                    toLogin()
+                } else {
+                    if (res.code == "network_error") offline = true
+                    if (showError && nav?.currentFolderId() == folderId) {
+                        folderError = if (res.code == "not_found") "This folder doesn't exist or was moved to the trash." else res.message
+                    }
+                }
+                res
+            }
+        }
+    }
+
+    suspend fun refreshCurrentFolder() {
+        nav?.currentFolderId()?.let { refreshFolder(it, showError = true) }
+    }
+
+    // ── Navigation ───────────────────────────────────────────────────────────
+
+    fun openFolder(folderId: String) {
+        val next = nav ?: return
+        nav = next.openFolder(folderId)
+        folderError = null
+        // DriveScreen's LaunchedEffect(folderId) triggers the network refresh.
+    }
+
+    fun openPreview(node: NodeSummary) {
+        nav = nav?.push(Screen.Preview(node))
+    }
+
+    fun openMove(node: NodeSummary) {
+        val currentFolder = nav?.currentFolderId() ?: rootId()
+        nav = nav?.push(Screen.Move(listOf(node.id), currentFolder))
+    }
+
+    fun openTrash() {
+        nav = nav?.push(Screen.Trash)
+    }
+
+    fun openSettings() {
+        nav = nav?.push(Screen.Settings)
+    }
+
+    fun back(): Boolean {
+        val current = nav ?: return false
+        val previous = current.back() ?: return false
+        nav = previous
+        return true
+    }
+
+    fun popToFolder(folderId: String) {
+        val current = nav ?: return
+        nav = current.openFolder(folderId)
+        folderError = null
+        scope.launch { refreshFolder(folderId, showError = false) }
+    }
+
+    fun savedEmail(): String? = prefs.email()
+
+    fun currentOrigin(): String = prefs.origin() ?: OriginRules.DEFAULT_ORIGIN
+
+    fun refreshStorage() {
+        scope.launch { refreshMeQuiet() }
+    }
+
+    // ── Mutations ────────────────────────────────────────────────────────────
+
+    suspend fun createFolder(folderId: String, name: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return ApiResult.Err("Enter a folder name.")
+        return when (val res = api.createFolder(s.origin, s.token, folderId, trimmed)) {
+            is ApiResult.Ok -> {
+                refreshFolder(folderId, showError = false)
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun renameNode(node: NodeSummary, newName: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return ApiResult.Err("Enter a name.")
+        return when (val res = api.updateNode(s.origin, s.token, node.id, name = trimmed)) {
+            is ApiResult.Ok -> {
+                val parent = node.parentId ?: rootId()
+                refreshFolder(parent, showError = false)
+                if (parent != rootId()) refreshFolder(rootId(), showError = false)
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun trashNode(node: NodeSummary): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.trashNode(s.origin, s.token, node.id)) {
+            is ApiResult.Ok -> {
+                val parent = node.parentId ?: rootId()
+                refreshFolder(parent, showError = false)
+                refreshMeQuiet()
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun moveNodes(nodeIds: List<String>, targetFolderId: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        for (id in nodeIds) {
+            when (val res = api.updateNode(s.origin, s.token, id, parentId = targetFolderId)) {
+                is ApiResult.Ok -> Unit
+                is ApiResult.Err -> return res
+            }
+        }
+        return ApiResult.Ok(Unit)
+    }
+
+    suspend fun restoreNode(node: NodeSummary): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.restoreNode(s.origin, s.token, node.id)) {
+            is ApiResult.Ok -> {
+                refreshFolder(rootId(), showError = false)
+                refreshMeQuiet()
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadTrash(): ApiResult<List<NodeSummary>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.trash(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
+            is ApiResult.Err -> res
+        }
+    }
+
+    // ── Previews / downloads / share ─────────────────────────────────────────
+
+    suspend fun fetchImage(node: NodeSummary): ApiResult<ByteArray> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.fetchBytes(s.origin, s.token, node.id)
+    }
+
+    suspend fun fetchPreviewText(node: NodeSummary): ApiResult<String> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val range = if ((node.sizeBytes ?: 0) > TEXT_PREVIEW_LIMIT) "bytes=0-${TEXT_PREVIEW_LIMIT - 1}" else null
+        return when (val res = api.fetchBytes(s.origin, s.token, node.id, range)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.toString(Charsets.UTF_8))
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun downloadToCache(node: NodeSummary): ApiResult<File> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val dir = File(app.cacheDir, "previews").apply { mkdirs() }
+        val out = File(dir, "${node.id}-${safeFileName(node.name)}")
+        return try {
+            out.outputStream().use { stream ->
+                when (val res = api.saveContentTo(s.origin, s.token, node.id, stream, "attachment")) {
+                    is ApiResult.Ok -> ApiResult.Ok(out)
+                    is ApiResult.Err -> ApiResult.Err(res.message, res.code)
+                }
+            }
+        } catch (e: Exception) {
+            ApiResult.Err(e.message ?: "Could not save the file.")
+        }
+    }
+
+    suspend fun saveNodeToUri(node: NodeSummary, uri: Uri): ApiResult<Long> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return try {
+            val stream = app.contentResolver.openOutputStream(uri)
+                ?: return ApiResult.Err("Could not open the destination.")
+            stream.use { out -> api.saveContentTo(s.origin, s.token, node.id, out, "attachment") }
+        } catch (e: Exception) {
+            ApiResult.Err(e.message ?: "Could not save the file.")
+        }
+    }
+
+    fun shareFile(context: Context, file: File, mime: String?): Boolean = try {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType(mime ?: "*/*")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Share ${file.name}").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    fun openWith(context: Context, file: File, mime: String?): Boolean = try {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, mime ?: "*/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Open with").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    // ── Uploads ──────────────────────────────────────────────────────────────
+
+    suspend fun enqueueUris(uris: List<Uri>, folderId: String): Int {
+        if (uris.isEmpty()) return 0
+        val existing = mutableSetOf<String>()
+        existing.addAll(runCatching { repo.childrenOnce(folderId).map { it.name } }.getOrDefault(emptyList()))
+        existing.addAll(uploads.activeNames(folderId))
+        val dir = File(app.filesDir, "upload-src")
+        val incoming = mutableListOf<IncomingUpload>()
+        for (uri in uris) {
+            val raw = dev.xeroneon.drivex.upload.FileIntake.intake(app, uri, dir) ?: continue
+            val unique = Format.dedupeName(raw.name, existing)
+            existing.add(unique)
+            incoming.add(raw.copy(name = unique))
+        }
+        return uploads.enqueue(incoming, folderId)
+    }
+
+    suspend fun drainInbox() {
+        val s = session ?: return
+        val waiting = inbox.peek()
+        if (waiting.isEmpty()) return
+        val folderId = s.rootId
+        val existing = mutableSetOf<String>()
+        existing.addAll(runCatching { repo.childrenOnce(folderId).map { it.name } }.getOrDefault(emptyList()))
+        existing.addAll(uploads.activeNames(folderId))
+        val incoming = mutableListOf<IncomingUpload>()
+        for (file in waiting) {
+            if (!File(file.localPath).exists()) continue
+            val unique = Format.dedupeName(file.name, existing)
+            existing.add(unique)
+            incoming.add(IncomingUpload(file.id, file.localPath, unique, file.mime, file.sizeBytes))
+        }
+        inbox.clear()
+        if (incoming.isNotEmpty()) {
+            val count = uploads.enqueue(incoming, folderId)
+            if (count > 0) {
+                showNotice("Uploading $count shared ${if (count == 1) "file" else "files"} to ${s.driveName}")
+            }
+        }
+    }
+
+    fun onIncomingShared(count: Int) {
+        if (bootState == BootState.Ready) {
+            scope.launch { drainInbox() }
+        } else {
+            showNotice("$count shared ${if (count == 1) "file" else "files"} will upload after sign-in")
+        }
+    }
+
+    fun showNotice(message: String) {
+        notice = message
+        noticeTick += 1
+        val stamp = noticeTick
+        scope.launch {
+            delay(3800)
+            if (noticeTick == stamp) notice = null
+        }
+    }
+
+    companion object {
+        fun safeFileName(name: String): String {
+            val cleaned = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+            return cleaned.ifEmpty { "file" }
+        }
+    }
+}

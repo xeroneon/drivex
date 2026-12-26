@@ -13,3 +13,8 @@ coverage/
 apps/web/.output/
 apps/web/.vite/
 data/
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/local.properties
+apps/android/**/build/
+*.iml

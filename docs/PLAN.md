@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.0.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -43,8 +43,32 @@ TanStack Start web app — talk to one versioned API through one origin.
   error), dedupe "(1)" names, keyboard shortcuts (Enter, Space, arrows, F2, Delete/Backspace,
   Escape). Contract fixtures extended (`nodes-children`, `upload-created`, `upload-complete`).
   Tests: **101 passing** (`pnpm check` green).
-- **Next:** M2 — native Android v1 (Kotlin/Compose): login, browse, preview, upload +
-  share-target, download, manage, signed APK.
+- **M2 — shipped 2026-12-25.** Native Android v1 (`apps/android`, `dev.xeroneon.drivex`,
+  Kotlin + Compose, Material 3 with DriveX tokens, minSdk 26 / target 36, Kotlin 2.0.21 /
+  AGP 8.13.0 / Compose BOM 1.7.6 — same proven toolchain as Orb/CalendarX): first-run server
+  probe + login/signup with a device bearer token (EncryptedSharedPreferences), My Drive
+  grid/list with Coil thumbnails + breadcrumbs + natural sort + folder create + storage
+  meter, previews (images, SVG/text/code, MediaPlayer audio, VideoView video; PDF/Office/open
+  with via FileProvider; Save via SAF), upload from SAF picker + share-target "Save to
+  DriveX", resumable chunked uploads persisted across app kills with a foreground `dataSync`
+  service + progress notification (channel `drivex_uploads`, icon `ic_stat_drivex`), download
+  via SAF save, share-out, rename/move/trash/restore, Settings → signed-in devices revoke,
+  Room cache of visited folders with offline banner, dark/light/system theme. JVM tests:
+  15 (contract fixtures + domain logic). Signed release `drivex-native-v1.0.0.apk` (cert
+  SHA-256 `b49b6a10…`) published non-draft on Forgejo `xeroneon/drivex-releases`
+  (`android-v1.0.0`, Obtainium-compatible, anonymous download sha256-verified); build/release
+  runbook in [build-apk.md](build-apk.md). Implementation notes: uploads use a foreground
+  service + persisted queue instead of WorkManager; thumbnails are Coil-loaded from the
+  content endpoint (no server thumbnail jobs yet); device touch/share-sheet flows remain
+  manual QA (no emulator/phone on the build host).
+- **Cloud logo (2026-12-25).** Replaced the box/D monogram with the cloud mark (indigo
+  gradient plate + white cloud): web `Logo.tsx`, favicon, `assets/icon.svg`, Android adaptive
+  icon (gradient background + foreground + monochrome layers), 24dp status-bar glyph. One
+  geometry source (`docs/icon-concepts/generate.py`) + preview sheet; rules in
+  [LOGO.md](LOGO.md).
+- **Next:** M3 — discovery & views (API + web + Android): Trash view with countdown +
+  delete-forever/purge job, Starred, Recent, FTS search with operators/filters, copy, version
+  history, activity panel, storage overview.
 
 ---
 

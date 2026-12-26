@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DriveX" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/drivex_window</item>
+        <item name="android:statusBarColor">@color/drivex_window</item>
+        <item name="android:navigationBarColor">@color/drivex_window</item>
+    </style>
+</resources>

@@ -1,0 +1,108 @@
+package dev.xeroneon.drivex.ui
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.xeroneon.drivex.DriveXApplication
+import dev.xeroneon.drivex.domain.Screen
+import dev.xeroneon.drivex.ui.screens.AuthScreen
+import dev.xeroneon.drivex.ui.screens.DriveScreen
+import dev.xeroneon.drivex.ui.screens.MoveScreen
+import dev.xeroneon.drivex.ui.screens.PreviewScreen
+import dev.xeroneon.drivex.ui.screens.SettingsScreen
+import dev.xeroneon.drivex.ui.screens.SetupScreen
+import dev.xeroneon.drivex.ui.screens.SplashBox
+import dev.xeroneon.drivex.ui.screens.TrashScreen
+import dev.xeroneon.drivex.ui.theme.DriveXTheme
+import dev.xeroneon.drivex.ui.theme.LocalDx
+
+@Composable
+fun DriveXApp(controller: DriveXController) {
+    LaunchedEffect(Unit) { controller.start() }
+    DriveXTheme(mode = controller.themeMode) {
+        val colors = LocalDx.current
+        val context = LocalContext.current
+        val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+        // Ask for notification permission once, when the user first reaches their drive
+        // (upload progress notifications need it on Android 13+).
+        LaunchedEffect(controller.bootState) {
+            if (controller.bootState == BootState.Ready && Build.VERSION.SDK_INT >= 33) {
+                val app = context.applicationContext as? DriveXApplication ?: return@LaunchedEffect
+                if (!app.prefs.askedNotifications()) {
+                    app.prefs.markAskedNotifications()
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.bg) {
+            Box(Modifier.fillMaxSize()) {
+                when (controller.bootState) {
+                    BootState.Checking -> SplashBox("Loading your drive…")
+                    BootState.Setup -> SetupScreen(controller)
+                    BootState.Login -> AuthScreen(controller)
+                    BootState.Ready -> {
+                        val nav = controller.nav
+                        if (nav == null || controller.session == null) {
+                            SplashBox("Loading your drive…")
+                        } else {
+                            BackHandler(enabled = nav.canGoBack) { controller.back() }
+                            when (val screen = nav.current) {
+                                is Screen.Folder -> DriveScreen(controller, screen.id)
+                                is Screen.Preview -> PreviewScreen(controller, screen.node)
+                                is Screen.Move -> MoveScreen(controller, screen.nodeIds, screen.sourceFolderId)
+                                Screen.Trash -> TrashScreen(controller)
+                                Screen.Settings -> SettingsScreen(controller)
+                            }
+                        }
+                    }
+                }
+
+                val notice = controller.notice
+                if (notice != null) {
+                    val pill = RoundedCornerShape(999.dp)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(start = 24.dp, end = 24.dp, bottom = 88.dp)
+                            .clip(pill)
+                            .background(colors.surfaceRaised)
+                            .border(1.dp, colors.borderStrong, pill)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            notice,
+                            color = colors.text,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

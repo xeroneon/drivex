@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="980" viewBox="0 0 1440 980">
+  <defs>
+    <linearGradient id="plate" x1="10" y1="8" x2="98" y2="100" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A5ABFB"/><stop offset=".55" stop-color="#6366F1"/><stop offset="1" stop-color="#4F46E5"/>
+    </linearGradient>
+    <radialGradient id="plateGlow" cx="30" cy="24" r="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity=".20"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloudFillTile" x1="54" y1="30" x2="54" y2="72" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#E2E5FF"/>
+    </linearGradient>
+    <clipPath id="clipCircle"><circle cx="54" cy="54" r="36"/></clipPath>
+    <clipPath id="clipRound18"><rect x="18" y="18" width="72" height="72" rx="18"/></clipPath>
+    <clipPath id="clipRound12"><rect x="18" y="18" width="72" height="72" rx="12"/></clipPath>
+    <linearGradient id="wallDark" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#0B0B14"/><stop offset="1" stop-color="#1B1B2E"/>
+    </linearGradient>
+    <linearGradient id="wallLight" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#EEF0FA"/><stop offset="1" stop-color="#D9DCEF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="980" fill="#0C0C12"/>
+  <text x="48" y="58" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="30" font-weight="680" fill="#F4F4F6">DriveX cloud mark</text>
+  <text x="48" y="86" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#8B8B9A">One gradient plate, one white cloud. Same geometry in the web logo, favicon, Android adaptive icon and notification mask.</text>
+
+  <g transform="translate(70 130) scale(2.1296)">
+    <rect x="0" y="0" width="108" height="108" rx="25" fill="url(#plate)"/>
+    <rect x="0" y="0" width="108" height="108" rx="25" fill="url(#plateGlow)"/>
+      <path d="M40.84,48.36 h26.32 a9.4,9.4 0 0 1 9.4,9.4 v0 a9.4,9.4 0 0 1 -9.4,9.4 h-26.32 a9.4,9.4 0 0 1 -9.4,-9.4 v0 a9.4,9.4 0 0 1 9.4,-9.4 z" fill="url(#cloudFill)"/>
+  <path d="M46.48,46.48 a14.1,14.1 0 1 0 28.2,0 a14.1,14.1 0 1 0 -28.2,0 z" fill="url(#cloudFill)"/>
+  <path d="M34.26,51.18 a9.87,9.87 0 1 0 19.74,0 a9.87,9.87 0 1 0 -19.74,0 z" fill="url(#cloudFill)"/>
+  </g>
+<text x="70" y="392" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">Hero tile (rounded mask)</text>
+<rect x="360" y="130" width="230" height="230" rx="40" fill="url(#wallDark)"/>
+
+  <g transform="translate(380 150)">
+    <svg width="190" height="190" viewBox="0 0 190 190" overflow="visible">
+      <rect x="0" y="0" width="190" height="190" fill="url(#plate)" clip-path="url(#clipCircle)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="190" height="190" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+<text x="360" y="392" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">Circle mask · dark home</text>
+<rect x="650" y="130" width="230" height="230" rx="40" fill="url(#wallLight)"/>
+
+  <g transform="translate(670 150)">
+    <svg width="190" height="190" viewBox="0 0 190 190" overflow="visible">
+      <rect x="0" y="0" width="190" height="190" fill="url(#plate)" clip-path="url(#clipRound18)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="190" height="190" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+<text x="650" y="392" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">Squircle mask · light home</text>
+<text x="940" y="154" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">96 · 72 · 54 · 40 · 32 px</text>
+
+  <g transform="translate(940 180)">
+    <svg width="96" height="96" viewBox="0 0 96 96" overflow="visible">
+      <rect x="0" y="0" width="96" height="96" fill="url(#plate)" clip-path="url(#clipRound18)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="96" height="96" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+
+  <g transform="translate(1058 180)">
+    <svg width="72" height="72" viewBox="0 0 72 72" overflow="visible">
+      <rect x="0" y="0" width="72" height="72" fill="url(#plate)" clip-path="url(#clipRound18)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="72" height="72" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+
+  <g transform="translate(1152 180)">
+    <svg width="54" height="54" viewBox="0 0 54 54" overflow="visible">
+      <rect x="0" y="0" width="54" height="54" fill="url(#plate)" clip-path="url(#clipRound18)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="54" height="54" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+
+  <g transform="translate(1228 180)">
+    <svg width="40" height="40" viewBox="0 0 40 40" overflow="visible">
+      <rect x="0" y="0" width="40" height="40" fill="url(#plate)" clip-path="url(#clipRound18)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="40" height="40" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+
+  <g transform="translate(1290 180)">
+    <svg width="32" height="32" viewBox="0 0 32 32" overflow="visible">
+      <rect x="0" y="0" width="32" height="32" fill="url(#plate)" clip-path="url(#clipRound18)"/>
+      <svg x="0" y="0" viewBox="18 18 72 72" width="32" height="32" overflow="visible">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="url(#cloudFillTile)"/>
+  <path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="url(#cloudFillTile)"/>
+  <path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="url(#cloudFillTile)"/>
+      </svg>
+    </svg>
+  </g>
+<text x="940" y="320" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">Web mark 48 px + favicon 16 px</text>
+  <svg x="940" y="340" width="72" height="72" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#plate)"/>
+    <rect x="1.6" y="1.6" width="28.8" height="28.8" rx="8.4" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" fill="none"/>
+  <path d="M9.58,15.31 h12.83 a4.58,4.58 0 0 1 4.58,4.58 v0 a4.58,4.58 0 0 1 -4.58,4.58 h-12.83 a4.58,4.58 0 0 1 -4.58,-4.58 v0 a4.58,4.58 0 0 1 4.58,-4.58 z" fill="url(#cloudFill)"/>
+  <path d="M12.33,14.4 a6.88,6.88 0 1 0 13.75,0 a6.88,6.88 0 1 0 -13.75,0 z" fill="url(#cloudFill)"/>
+  <path d="M6.38,16.69 a4.81,4.81 0 1 0 9.62,0 a4.81,4.81 0 1 0 -9.62,0 z" fill="url(#cloudFill)"/>
+  </svg>
+  <svg x="1034" y="340" width="32" height="32" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#plate)"/>
+    <rect x="1.6" y="1.6" width="28.8" height="28.8" rx="8.4" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" fill="none"/>
+  <path d="M9.58,15.31 h12.83 a4.58,4.58 0 0 1 4.58,4.58 v0 a4.58,4.58 0 0 1 -4.58,4.58 h-12.83 a4.58,4.58 0 0 1 -4.58,-4.58 v0 a4.58,4.58 0 0 1 4.58,-4.58 z" fill="url(#cloudFill)"/>
+  <path d="M12.33,14.4 a6.88,6.88 0 1 0 13.75,0 a6.88,6.88 0 1 0 -13.75,0 z" fill="url(#cloudFill)"/>
+  <path d="M6.38,16.69 a4.81,4.81 0 1 0 9.62,0 a4.81,4.81 0 1 0 -9.62,0 z" fill="url(#cloudFill)"/>
+  </svg>
+  <svg x="1090" y="340" width="16" height="16" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#plate)"/>
+    <rect x="1.6" y="1.6" width="28.8" height="28.8" rx="8.4" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" fill="none"/>
+  <path d="M9.58,15.31 h12.83 a4.58,4.58 0 0 1 4.58,4.58 v0 a4.58,4.58 0 0 1 -4.58,4.58 h-12.83 a4.58,4.58 0 0 1 -4.58,-4.58 v0 a4.58,4.58 0 0 1 4.58,-4.58 z" fill="url(#cloudFill)"/>
+  <path d="M12.33,14.4 a6.88,6.88 0 1 0 13.75,0 a6.88,6.88 0 1 0 -13.75,0 z" fill="url(#cloudFill)"/>
+  <path d="M6.38,16.69 a4.81,4.81 0 1 0 9.62,0 a4.81,4.81 0 1 0 -9.62,0 z" fill="url(#cloudFill)"/>
+  </svg>
+<text x="70" y="470" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">Monochrome (themed icons)</text>
+  <g transform="translate(70 492)">
+    <rect width="170" height="120" rx="26" fill="#24263A"/>
+    <g transform="translate(25 12) scale(1.1)">
+      <g transform="translate(0 0)">
+        <svg width="108" height="108" viewBox="0 0 108 108">
+          <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="#C7CDFF"/>
+<path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="#C7CDFF"/>
+<path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="#C7CDFF"/>
+        </svg>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(260 492)">
+    <rect width="170" height="120" rx="26" fill="#E6E8F6"/>
+    <g transform="translate(25 12) scale(1.1)">
+      <svg width="108" height="108" viewBox="0 0 108 108">
+        <path d="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" fill="#4F46E5"/>
+<path d="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" fill="#4F46E5"/>
+<path d="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" fill="#4F46E5"/>
+      </svg>
+    </g>
+  </g>
+<text x="70" y="660" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#A5A5B4">Status-bar notification icon (24dp alpha mask, always white fill)</text>
+  <g transform="translate(70 680)">
+    <rect width="420" height="46" rx="17" fill="#12122A"/>
+    <g transform="translate(390 11) scale(1)"><path d="M6.4,11.4 h11.2 a4,4 0 0 1 4,4 v0 a4,4 0 0 1 -4,4 h-11.2 a4,4 0 0 1 -4,-4 v0 a4,4 0 0 1 4,-4 z" fill="#FFFFFF"/>
+<path d="M8.8,10.6 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 z" fill="#FFFFFF"/>
+<path d="M3.6,12.6 a4.2,4.2 0 1 0 8.4,0 a4.2,4.2 0 1 0 -8.4,0 z" fill="#FFFFFF"/></g>
+    <text x="16" y="29" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#FFFFFF">9:41</text>
+  </g>
+  <g transform="translate(520 680)">
+    <rect width="420" height="46" rx="17" fill="#E9EBF5"/>
+    <g transform="translate(390 11) scale(1)"><path d="M6.4,11.4 h11.2 a4,4 0 0 1 4,4 v0 a4,4 0 0 1 -4,4 h-11.2 a4,4 0 0 1 -4,-4 v0 a4,4 0 0 1 4,-4 z" fill="#1A1A22"/>
+<path d="M8.8,10.6 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 z" fill="#1A1A22"/>
+<path d="M3.6,12.6 a4.2,4.2 0 1 0 8.4,0 a4.2,4.2 0 1 0 -8.4,0 z" fill="#1A1A22"/></g>
+    <text x="16" y="29" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#14141C">9:41</text>
+  </g>
+  <g transform="translate(70 746)">
+    <rect width="420" height="72" rx="20" fill="#181822"/>
+    <circle cx="38" cy="36" r="20" fill="#2E3148"/>
+    <g transform="translate(26 24) scale(1)"><path d="M6.4,11.4 h11.2 a4,4 0 0 1 4,4 v0 a4,4 0 0 1 -4,4 h-11.2 a4,4 0 0 1 -4,-4 v0 a4,4 0 0 1 4,-4 z" fill="#FFFFFF"/>
+<path d="M8.8,10.6 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 z" fill="#FFFFFF"/>
+<path d="M3.6,12.6 a4.2,4.2 0 1 0 8.4,0 a4.2,4.2 0 1 0 -8.4,0 z" fill="#FFFFFF"/></g>
+    <text x="76" y="32" font-family="system-ui, sans-serif" font-size="14" font-weight="650" fill="#F4F4F6">DriveX</text>
+    <text x="76" y="52" font-family="system-ui, sans-serif" font-size="13" fill="#A5A5B4">Uploading photo.jpg · 64%</text>
+  </g>
+  <g transform="translate(520 746)">
+    <rect width="420" height="72" rx="20" fill="#FFFFFF"/>
+    <circle cx="38" cy="36" r="20" fill="#E6E8FA"/>
+    <g transform="translate(26 24) scale(1)"><path d="M6.4,11.4 h11.2 a4,4 0 0 1 4,4 v0 a4,4 0 0 1 -4,4 h-11.2 a4,4 0 0 1 -4,-4 v0 a4,4 0 0 1 4,-4 z" fill="#1A1A22"/>
+<path d="M8.8,10.6 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 z" fill="#1A1A22"/>
+<path d="M3.6,12.6 a4.2,4.2 0 1 0 8.4,0 a4.2,4.2 0 1 0 -8.4,0 z" fill="#1A1A22"/></g>
+    <text x="76" y="32" font-family="system-ui, sans-serif" font-size="14" font-weight="650" fill="#13131A">DriveX</text>
+    <text x="76" y="52" font-family="system-ui, sans-serif" font-size="13" fill="#55555F">Uploading photo.jpg · 64%</text>
+  </g>
+  <text x="70" y="876" font-family="system-ui, sans-serif" font-size="13" fill="#8B8B9A">Safe circle r=33 on the 108 viewport: cloud ink stays inside r≈24. Monochrome + status icon are solid single-colour silhouettes (no gradients, no partial alpha).</text>
+  <text x="70" y="900" font-family="system-ui, sans-serif" font-size="13" fill="#8B8B9A">Status glyph is drawn centred in its tinted circle (24-unit icon at 1:1 in a 40-unit circle) — Android 12+ centres small icons in the shade header.</text>
+</svg>

@@ -15,6 +15,10 @@ export function Logo({ size = 28 }: { size?: number }) {
           <stop offset="0.55" stopColor="#6366f1" />
           <stop offset="1" stopColor="#4f46e5" />
         </linearGradient>
+        <linearGradient id="dx-logo-cloud" x1="16" y1="7" x2="16" y2="25" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ffffff" />
+          <stop offset="1" stopColor="#e2e5ff" />
+        </linearGradient>
       </defs>
       <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#dx-logo-gradient)" />
       <rect
@@ -26,14 +30,12 @@ export function Logo({ size = 28 }: { size?: number }) {
         stroke="rgba(255,255,255,0.28)"
         strokeWidth="1.2"
       />
-      <path
-        d="M8.6 11.4c0-.9.6-1.7 1.5-1.9l4.6-1.2a2 2 0 0 1 1 0l4.6 1.2c.9.2 1.5 1 1.5 1.9v9.2c0 .9-.6 1.7-1.5 1.9l-4.6 1.2a2 2 0 0 1-1 0l-4.6-1.2a2 2 0 0 1-1.5-1.9z"
-        stroke="#ffffff"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
-      />
-      <path d="M8.8 12.4 16 14.2l7.2-1.8M16 14.2v9.1" stroke="#ffffff" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx="16" cy="10.6" r="1.15" fill="#ffffff" fillOpacity="0.9" />
+      {/* DriveX cloud mark — geometry shared with docs/icon-concepts/generate.py and the Android icon. */}
+      <g fill="url(#dx-logo-cloud)">
+        <rect x="5" y="15.3125" width="22" height="9.1667" rx="4.5833" />
+        <circle cx="19.2083" cy="14.3958" r="6.875" />
+        <circle cx="11.1875" cy="16.6875" r="4.8125" />
+      </g>
     </svg>
   )
 }

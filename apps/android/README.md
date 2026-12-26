@@ -1,15 +1,56 @@
-# apps/android — native Android client (M2)
+# apps/android — native Android client (M2 · v1.0.0)
 
-This directory will hold the first-class native Android client (Kotlin + Jetpack Compose,
-Material 3 with DriveX tokens, minSdk 26 / compile+target 36). It is scoped in M0 (the API and
-contract are already shaped for it: `/api/v1`, bearer device sessions, resumable uploads), and
-implemented in M2 per `docs/PLAN.md` §7.1.
+Kotlin + Jetpack Compose client for DriveX (`dev.xeroneon.drivex`). It is a first-class
+client, not a WebView wrapper: it talks directly to a DriveX server's `/api/v1` API with a
+revocable device bearer token.
 
-Planned contents:
+## Features
 
-- Gradle project (`settings.gradle.kts`, `app/`) with the Orb/CalendarX-native pinned toolchain.
-- `DrivexApi` (OkHttp + kotlinx.serialization) with DTOs checked against
-  `packages/contract/fixtures/*.json` in a JVM unit test.
-- Token storage via Android Keystore / EncryptedSharedPreferences.
-- Room cache for visited folders, WorkManager for resumable uploads, Coil for thumbnails.
-- Signed release APKs published to Forgejo `xeroneon/drivex-releases` (`android-v<semver>`).
+- **First run:** server URL probe (`GET /api/v1/health`, prefilled `https://drive.xeroneon.dev`),
+  then sign in or create an account. Instance-agnostic — point it at any DriveX server.
+- **My Drive:** grid/list views, image thumbnails (Coil, authenticated), breadcrumbs,
+  folder create, sort by name/modified/size with natural ordering, storage meter,
+  dark/light/system theme.
+- **Preview:** images, SVG/text/code, audio (MediaPlayer) and video (VideoView) in-app;
+  PDF/Office/other opens via a device app (FileProvider); Save via Android's file picker.
+- **Uploads:** multi-file SAF picker + Android share target "Save to DriveX"; chunked
+  resumable uploads with progress, cancel/retry, a foreground `dataSync` service and a
+  progress notification. The queue and byte offsets persist to `upload-queue.json`, so a
+  dropped connection or app restart resumes from the server's offset. Source files are
+  copied into app storage on enqueue so resuming never depends on a SAF permission.
+- **Manage:** rename, move (folder picker), move to trash, restore from Trash; Settings →
+  signed-in devices with revoke; sign out.
+- **Offline:** Room caches listings of visited folders (offline banner when the server is
+  unreachable); network mutations require a connection.
+- **Logo/icon:** adaptive icon (gradient background + cloud foreground + monochrome layer)
+  and a 24dp status-bar glyph generated from `docs/icon-concepts/generate.py`; brand rules
+  in `docs/LOGO.md`.
+
+## Layout
+
+```
+apps/android/
+  app/src/main/java/dev/xeroneon/drivex/
+    MainActivity.kt            single activity + share-intent intake
+    DriveXApplication.kt       wiring, Room DB, Coil auth image loader
+    auth/                      AppPrefs (non-secret) + TokenStore (EncryptedSharedPreferences)
+    data/                      ApiClient (OkHttp + kotlinx.serialization), DTOs, Room cache, repo
+    domain/                    Format, FileVisuals, NodeSort, NavState, UploadRules, OriginRules
+    upload/                    FileIntake, ShareInbox, UploadManager queue, UploadService
+    ui/                        DriveXController, DriveXApp, theme tokens, components, screens
+  app/src/test/java/...        JVM unit tests (contract fixtures + domain logic)
+```
+
+## Build
+
+See [docs/build-apk.md](../../docs/build-apk.md) for prerequisites (JDK 21, SDK 36,
+keystore), commands, versioning (`-PversionCode`/`-PversionName`) and the release procedure
+(Forgejo `xeroneon/drivex-releases`, tag `android-v<semver>`, Obtainium-compatible).
+
+Quick check:
+
+```bash
+cd apps/android
+ANDROID_HOME=~/android-sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+  flock /tmp/orb-gradle.lock ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+```
