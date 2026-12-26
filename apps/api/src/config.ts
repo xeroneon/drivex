@@ -15,6 +15,13 @@ export type OnlyOfficeSettings = {
   apiBaseUrl: string
 }
 
+export type AiSettings = {
+  baseUrl: string
+  apiKey: string
+  model: string
+  timeoutMs: number
+}
+
 export type ApiConfig = {
   port: number
   host: string
@@ -34,6 +41,8 @@ export type ApiConfig = {
   onlyOffice: OnlyOfficeSettings | null
   /** Max time to wait on a UnifiedPush endpoint POST before dropping it. */
   pushTimeoutMs: number
+  /** OpenAI-compatible inference endpoint for Ask DriveX; null when not configured. */
+  ai: AiSettings | null
 }
 
 const MIB = 1024 * 1024
@@ -77,6 +86,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
           apiBaseUrl: internalApiUrl,
         }
       : null
+  const aiBaseUrl = stripSlash(env.DRIVEX_AI_BASE_URL?.trim() || '')
+  const aiModel = env.DRIVEX_AI_MODEL?.trim() || ''
+  const ai: AiSettings | null =
+    aiBaseUrl && aiModel
+      ? {
+          baseUrl: aiBaseUrl,
+          apiKey: env.DRIVEX_AI_API_KEY?.trim() || '',
+          model: aiModel,
+          timeoutMs: Math.min(120_000, Math.max(5_000, intFromEnv(env.DRIVEX_AI_TIMEOUT_MS, 30_000))),
+        }
+      : null
   return {
     port,
     host: env.DRIVEX_HOST?.trim() || '127.0.0.1',
@@ -105,6 +125,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     version: env.DRIVEX_VERSION?.trim() || DRIVEX_VERSION,
     onlyOffice,
     pushTimeoutMs: intFromEnv(env.DRIVEX_PUSH_TIMEOUT_MS, 4000),
+    ai,
   }
 }
 

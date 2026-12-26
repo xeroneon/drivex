@@ -56,6 +56,59 @@ class NodesRepository(
         return res
     }
 
+    suspend fun cachedNode(nodeId: String): NodeSummary? = dao.node(nodeId)?.toSummary()
+
+    suspend fun insertPlaceholderFolder(
+        nodeId: String,
+        parentId: String,
+        name: String,
+        driveId: String,
+    ) {
+        val now = java.time.Instant.now().toString()
+        dao.upsertNodes(
+            listOf(
+                CachedNode(
+                    id = nodeId,
+                    driveId = driveId,
+                    parentId = parentId,
+                    kind = "folder",
+                    name = name,
+                    mime = null,
+                    sizeBytes = null,
+                    version = 1,
+                    createdAt = now,
+                    modifiedAt = now,
+                    trashedAt = null,
+                    inTrash = false,
+                    starred = false,
+                    readOnly = false,
+                    cachedAt = System.currentTimeMillis(),
+                ),
+            ),
+        )
+    }
+
+    suspend fun optimisticRename(nodeId: String, name: String) {
+        dao.renameNode(nodeId, name)
+        dao.renameFolder(nodeId, name)
+    }
+
+    suspend fun optimisticMove(nodeId: String, parentId: String) {
+        dao.moveNode(nodeId, parentId)
+    }
+
+    suspend fun optimisticTrash(nodeId: String) {
+        dao.trashNode(nodeId, java.time.Instant.now().toString())
+    }
+
+    suspend fun optimisticStar(nodeId: String, starred: Boolean) {
+        dao.starNode(nodeId, starred)
+    }
+
+    suspend fun deleteCachedNode(nodeId: String) {
+        dao.deleteNode(nodeId)
+    }
+
     suspend fun clearAll() {
         dao.clearNodes()
         dao.clearFolders()

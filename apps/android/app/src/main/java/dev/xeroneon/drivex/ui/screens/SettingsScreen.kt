@@ -80,6 +80,7 @@ fun SettingsScreen(controller: DriveXController) {
     val context = LocalContext.current
     var cameraBusy by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    var offlineSyncing by remember { mutableStateOf(false) }
 
     fun enableCameraNow() {
         if (cameraBusy) return
@@ -247,6 +248,49 @@ fun SettingsScreen(controller: DriveXController) {
                             }
                         }
                     }
+                }
+            }
+
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Offline changes",
+                        color = colors.textMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(
+                        if (controller.pendingOfflineCount > 0) "${controller.pendingOfflineCount} waiting" else "None",
+                        if (controller.pendingOfflineCount > 0) colors.warning else colors.textSubtle,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (controller.pendingOfflineCount > 0) {
+                        "Changes made while offline (new folders, renames, moves, trash and stars) are queued and replayed in order when the server is reachable."
+                    } else {
+                        "When you are offline, folder creation, renames, moves, trash and stars are saved here and synced automatically once the connection returns."
+                    },
+                    color = colors.textSubtle,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                if (controller.pendingOfflineCount > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    PillButton(
+                        label = if (offlineSyncing) "Syncing…" else "Sync now",
+                        enabled = !offlineSyncing,
+                        primary = true,
+                        onClick = {
+                            if (offlineSyncing) return@PillButton
+                            offlineSyncing = true
+                            scope.launch {
+                                controller.syncOfflineMutations()
+                                offlineSyncing = false
+                            }
+                        },
+                    )
                 }
             }
 

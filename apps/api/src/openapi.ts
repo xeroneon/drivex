@@ -53,6 +53,8 @@ export function buildOpenApiDocument(config: ApiConfig): Record<string, unknown>
     { method: 'post', path: '/api/v1/nodes/{id}/onlyoffice/config', summary: 'Signed OnlyOffice editor config', auth: 'api' },
     { method: 'post', path: '/api/v1/uploads', summary: 'Start a resumable upload', auth: 'api' },
     { method: 'post', path: '/api/v1/import/takeout', summary: 'Import a Google Takeout ZIP archive into a folder', auth: 'session' },
+    { method: 'get', path: '/api/v1/ai/status', summary: 'Whether Ask DriveX inference is configured', auth: 'session' },
+    { method: 'post', path: '/api/v1/ai/ask', summary: 'Ask a question grounded in your accessible files', auth: 'session', requestBody: JSON_BODY },
     { method: 'put', path: '/api/v1/uploads/{id}', summary: 'Append a chunk (raw body, Content-Range)', auth: 'api' },
     { method: 'post', path: '/api/v1/uploads/{id}/complete', summary: 'Finish an upload (hash + node)', auth: 'api' },
     { method: 'delete', path: '/api/v1/uploads/{id}', summary: 'Cancel a pending upload', auth: 'api' },

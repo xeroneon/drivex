@@ -23,6 +23,7 @@ import {
   SearchIcon,
   SpreadsheetIcon,
   ShieldIcon,
+  SparkleIcon,
   UploadIcon,
   UsersIcon,
 } from './icons'
@@ -47,6 +48,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const activeDriveId = breadcrumb[0]?.id
   const onMyDriveFilter = ['/recent', '/starred', '/shared', '/trash'].includes(pathname)
   const onSearch = pathname === '/search'
+  const onAsk = pathname === '/ask'
   const onAdmin = pathname === '/admin'
   const onDevelopers = pathname === '/developers'
 
@@ -260,6 +262,14 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                   </Link>
                 ))
               : null}
+            <Link
+              to="/ask"
+              className={`dx-nav-item${onAsk ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <SparkleIcon size={18} />
+              <span>Ask DriveX</span>
+            </Link>
             <Link
               to="/developers"
               className={`dx-nav-item${onDevelopers ? ' is-active' : ''}`}

@@ -63,6 +63,7 @@ export function serializeLinkGrant(grant: GrantRecord, publicUrl: string): LinkG
     expiresAt: grant.expiresAt === null ? null : iso(grant.expiresAt),
     requiresPassword: grant.linkPasswordHash !== null,
     allowDownload: grant.linkAllowDownload,
+    allowComments: grant.linkAllowComments,
     createdAt: iso(grant.createdAt),
   }
 }
@@ -286,6 +287,7 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
       role: parsed.data.role as GrantRole,
       passwordHash,
       allowDownload: parsed.data.allowDownload ?? existing?.linkAllowDownload ?? true,
+      allowComments: parsed.data.allowComments ?? existing?.linkAllowComments ?? false,
       expiresAt,
       createdBy: auth.user.id,
       now: deps.now(),
@@ -293,12 +295,14 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
     log(id, auth.user.id, existing ? 'link_updated' : 'link_created', {
       role: grant.role,
       allowDownload: grant.linkAllowDownload,
+      allowComments: grant.linkAllowComments,
       expiresAt: grant.expiresAt === null ? null : iso(grant.expiresAt),
       requiresPassword: grant.linkPasswordHash !== null,
     })
     writeAudit(deps, req, auth.user, existing ? 'share.link.update' : 'share.link.create', { type: 'node', id }, {
       role: grant.role,
       allowDownload: grant.linkAllowDownload,
+      allowComments: grant.linkAllowComments,
       expiresAt: grant.expiresAt === null ? null : iso(grant.expiresAt),
       requiresPassword: grant.linkPasswordHash !== null,
     })

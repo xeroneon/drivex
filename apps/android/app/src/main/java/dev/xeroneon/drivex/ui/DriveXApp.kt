@@ -34,6 +34,7 @@ import dev.xeroneon.drivex.ui.screens.AuthScreen
 import dev.xeroneon.drivex.ui.screens.DriveScreen
 import dev.xeroneon.drivex.ui.screens.MoveScreen
 import dev.xeroneon.drivex.ui.screens.PreviewScreen
+import dev.xeroneon.drivex.ui.screens.AskScreen
 import dev.xeroneon.drivex.ui.screens.AppPasswordsScreen
 import dev.xeroneon.drivex.ui.screens.SettingsScreen
 import dev.xeroneon.drivex.ui.screens.SetupScreen
@@ -68,6 +69,17 @@ fun DriveXApp(controller: DriveXController) {
                 while (true) {
                     delay(30_000)
                     controller.refreshNotificationsQuiet()
+                }
+            }
+        }
+
+        // Offline mutations: try right away once ready, then retry every 10 seconds while pending.
+        LaunchedEffect(controller.bootState, controller.session?.me?.user?.id) {
+            if (controller.bootState == BootState.Ready && controller.session != null) {
+                if (controller.pendingOfflineCount > 0) controller.syncOfflineMutations()
+                while (true) {
+                    delay(10_000)
+                    if (controller.pendingOfflineCount > 0) controller.syncOfflineMutations()
                 }
             }
         }
@@ -145,6 +157,7 @@ fun DriveXApp(controller: DriveXController) {
                                 is Screen.Comments -> CommentsScreen(controller, screen.nodeId, screen.name)
                                 Screen.Notifications -> NotificationsScreen(controller)
                                 Screen.AppPasswords -> AppPasswordsScreen(controller)
+                                Screen.Ask -> AskScreen(controller)
                             }
                         }
                     }

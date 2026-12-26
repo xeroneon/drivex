@@ -91,6 +91,27 @@ interface NodeDao {
     @Query("DELETE FROM cached_nodes WHERE parentId = :parentId")
     suspend fun deleteChildren(parentId: String)
 
+    @Query("SELECT * FROM cached_nodes WHERE id = :nodeId")
+    suspend fun node(nodeId: String): CachedNode?
+
+    @Query("UPDATE cached_nodes SET name = :name WHERE id = :nodeId")
+    suspend fun renameNode(nodeId: String, name: String)
+
+    @Query("UPDATE cached_folders SET name = :name WHERE nodeId = :nodeId")
+    suspend fun renameFolder(nodeId: String, name: String)
+
+    @Query("UPDATE cached_nodes SET parentId = :parentId WHERE id = :nodeId")
+    suspend fun moveNode(nodeId: String, parentId: String)
+
+    @Query("UPDATE cached_nodes SET inTrash = 1, trashedAt = :now WHERE id = :nodeId")
+    suspend fun trashNode(nodeId: String, now: String)
+
+    @Query("UPDATE cached_nodes SET starred = :starred WHERE id = :nodeId")
+    suspend fun starNode(nodeId: String, starred: Boolean)
+
+    @Query("DELETE FROM cached_nodes WHERE id = :nodeId")
+    suspend fun deleteNode(nodeId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertFolder(folder: CachedFolder)
 

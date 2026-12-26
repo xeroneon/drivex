@@ -174,6 +174,7 @@ export const SCHEMA_SQL: string[] = [
     link_token TEXT UNIQUE,
     link_password_hash TEXT,
     link_allow_download INTEGER NOT NULL DEFAULT 1,
+    link_allow_comments INTEGER NOT NULL DEFAULT 0,
     expires_at INTEGER,
     created_by TEXT NOT NULL,
     created_at INTEGER NOT NULL

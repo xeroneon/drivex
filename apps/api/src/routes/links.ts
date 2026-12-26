@@ -19,6 +19,7 @@ import {
   hasValidLinkSession,
   isSelfOrDescendant,
   listChildren,
+  listCommentThreadsForNode,
   rateLimitCheck,
   rateLimitClear,
   rateLimitFailure,
@@ -129,6 +130,7 @@ export function registerPublicLinkRoutes(app: FastifyInstance, deps: RouteDeps):
     const data = {
       role: resolved.role,
       allowDownload: resolved.grant.linkAllowDownload,
+      allowComments: resolved.grant.linkAllowComments,
       expiresAt: resolved.grant.expiresAt === null ? null : iso(resolved.grant.expiresAt),
       requiresPassword: resolved.grant.linkPasswordHash !== null,
       unlocked: true,
@@ -190,6 +192,32 @@ export function registerPublicLinkRoutes(app: FastifyInstance, deps: RouteDeps):
       `${linkCookieName(grant.id)}=${encodeURIComponent(raw)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${LINK_SESSION_TTL_MS / 1000}${secure ? '; Secure' : ''}`,
     )
     return reply.send({ ok: true, data: { unlocked: true as const } })
+  })
+
+  // GET /links/:token/nodes/:nodeId/comments — read-only comments when enabled
+  app.get(`${API_PREFIX}/links/:token/nodes/:nodeId/comments`, async (req, reply) => {
+    const { token, nodeId } = req.params as { token: string; nodeId: string }
+    const resolved = resolveLink(req, reply, token)
+    if (!resolved.ok) return
+    if (!resolved.grant.linkAllowComments) {
+      return fail(reply, 403, ERROR_CODES.forbidden, 'Comments are not shared on this link.')
+    }
+    const node = requireLinkNode(resolved, nodeId, reply)
+    if (!node) return
+    const threads = listCommentThreadsForNode(db, node.id).map((thread) => ({
+      id: thread.id,
+      body: thread.body,
+      createdBy: { displayName: thread.createdBy.displayName },
+      createdAt: iso(thread.createdAt),
+      resolvedAt: thread.resolvedAt === null ? null : iso(thread.resolvedAt),
+      replies: thread.replies.map((comment) => ({
+        id: comment.id,
+        author: { displayName: comment.author.displayName },
+        body: comment.body,
+        createdAt: iso(comment.createdAt),
+      })),
+    }))
+    return reply.send({ ok: true, data: { threads } })
   })
 
   // GET /links/:token/nodes/:nodeId/children — browse a shared folder

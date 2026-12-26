@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
+import { Route as AppAskRouteImport } from './routes/_app/ask'
 import { Route as AppDevelopersRouteImport } from './routes/_app/developers'
 import { Route as AppRecentRouteImport } from './routes/_app/recent'
 import { Route as AppSearchRouteImport } from './routes/_app/search'
@@ -46,6 +47,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAdminRoute = AppAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAskRoute = AppAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDevelopersRoute = AppDevelopersRouteImport.update({
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/offline': typeof OfflineRoute
   '/admin': typeof AppAdminRoute
+  '/ask': typeof AppAskRoute
   '/developers': typeof AppDevelopersRoute
   '/recent': typeof AppRecentRoute
   '/search': typeof AppSearchRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/offline': typeof OfflineRoute
   '/admin': typeof AppAdminRoute
+  '/ask': typeof AppAskRoute
   '/developers': typeof AppDevelopersRoute
   '/recent': typeof AppRecentRoute
   '/search': typeof AppSearchRoute
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/offline': typeof OfflineRoute
   '/_app/admin': typeof AppAdminRoute
+  '/_app/ask': typeof AppAskRoute
   '/_app/developers': typeof AppDevelopersRoute
   '/_app/recent': typeof AppRecentRoute
   '/_app/search': typeof AppSearchRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/offline'
     | '/admin'
+    | '/ask'
     | '/developers'
     | '/recent'
     | '/search'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/offline'
     | '/admin'
+    | '/ask'
     | '/developers'
     | '/recent'
     | '/search'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/offline'
     | '/_app/admin'
+    | '/_app/ask'
     | '/_app/developers'
     | '/_app/recent'
     | '/_app/search'
@@ -233,6 +245,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ask': {
+      id: '/_app/ask'
+      path: '/ask'
+      fullPath: '/ask'
+      preLoaderRoute: typeof AppAskRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/developers': {
@@ -303,6 +322,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
+  AppAskRoute: typeof AppAskRoute
   AppDevelopersRoute: typeof AppDevelopersRoute
   AppRecentRoute: typeof AppRecentRoute
   AppSearchRoute: typeof AppSearchRoute
@@ -315,6 +335,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
+  AppAskRoute: AppAskRoute,
   AppDevelopersRoute: AppDevelopersRoute,
   AppRecentRoute: AppRecentRoute,
   AppSearchRoute: AppSearchRoute,

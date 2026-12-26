@@ -19,6 +19,7 @@ sealed interface Screen {
     data class Comments(val nodeId: String, val name: String) : Screen
     data object Notifications : Screen
     data object AppPasswords : Screen
+    data object Ask : Screen
 }
 
 /** Pure navigation stack: back pops, opening a folder reuses an existing ancestor. */

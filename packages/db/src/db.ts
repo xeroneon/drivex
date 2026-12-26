@@ -21,6 +21,7 @@ export function bootstrap(db: Db, now: number = Date.now()): void {
   // Additive column migrations for databases created by earlier milestones.
   ensureColumn(db, 'uploads', 'replace_node_id', 'TEXT')
   ensureColumn(db, 'node_versions', 'note', 'TEXT')
+  ensureColumn(db, 'grants', 'link_allow_comments', 'INTEGER NOT NULL DEFAULT 0')
   db.prepare(
     `INSERT INTO volumes (id, name, driver, driver_config, read_only, status, created_at)
      SELECT ?, 'Managed storage', 'managed', '{}', 0, 'online', ?

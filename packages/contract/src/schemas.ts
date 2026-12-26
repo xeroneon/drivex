@@ -29,6 +29,8 @@ export const ERROR_CODES = {
   invalidLinkPassword: 'invalid_link_password',
   onlyOfficeUnavailable: 'onlyoffice_unavailable',
   readOnly: 'read_only',
+  aiUnavailable: 'ai_unavailable',
+  aiUpstreamError: 'ai_upstream_error',
   internal: 'internal_error',
 } as const
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -143,6 +145,23 @@ export const twoFactorSetupSchema = z.object({
   recoveryCodes: z.array(z.string()),
 })
 export const twoFactorEnabledSchema = z.object({ enabled: z.boolean() })
+export const aiStatusSchema = z.object({
+  configured: z.boolean(),
+  model: z.string().nullable(),
+})
+export const askRequestSchema = z.object({ question: z.string().trim().min(1).max(1000) })
+export const askCitationSchema = z.object({
+  nodeId: z.string(),
+  name: z.string(),
+  mime: z.string().nullable(),
+  snippet: z.string(),
+})
+export const askAnswerSchema = z.object({
+  answer: z.string(),
+  citations: z.array(askCitationSchema),
+  usedContext: z.number().int().nonnegative(),
+  model: z.string().nullable(),
+})
 export const takeoutImportDataSchema = z.object({
   parentId: z.string(),
   folders: z.number().int().nonnegative(),
@@ -368,6 +387,7 @@ export const linkGrantSummarySchema = z.object({
   expiresAt: isoTimestampSchema.nullable(),
   requiresPassword: z.boolean(),
   allowDownload: z.boolean(),
+  allowComments: z.boolean(),
   createdAt: isoTimestampSchema,
 })
 export const grantsDataSchema = z.object({
@@ -395,6 +415,7 @@ export const linkShareRequestSchema = z.object({
   expiresAt: isoTimestampSchema.nullable().optional(),
   password: z.string().min(1).max(200).nullable().optional(),
   allowDownload: z.boolean().optional(),
+  allowComments: z.boolean().optional(),
 })
 export const linkShareResponseSchema = okEnvelope(
   z.object({ link: linkGrantSummarySchema, grants: grantsDataSchema }),
@@ -434,6 +455,7 @@ export const addGroupMemberRequestSchema = z.object({ email: z.string().min(3).m
 export const publicLinkInfoSchema = z.object({
   role: grantRoleSchema,
   allowDownload: z.boolean(),
+  allowComments: z.boolean(),
   expiresAt: isoTimestampSchema.nullable(),
   requiresPassword: z.boolean(),
   unlocked: z.boolean(),
@@ -441,6 +463,22 @@ export const publicLinkInfoSchema = z.object({
 })
 export const publicLinkResponseSchema = okEnvelope(publicLinkInfoSchema)
 export const unlockLinkRequestSchema = z.object({ password: z.string().min(1).max(200) })
+export const publicCommentAuthorSchema = z.object({ displayName: z.string() })
+export const publicCommentSchema = z.object({
+  id: z.string(),
+  author: publicCommentAuthorSchema,
+  body: z.string(),
+  createdAt: isoTimestampSchema,
+})
+export const publicCommentThreadSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  createdBy: publicCommentAuthorSchema,
+  createdAt: isoTimestampSchema,
+  resolvedAt: isoTimestampSchema.nullable(),
+  replies: z.array(publicCommentSchema),
+})
+export const publicCommentsDataSchema = z.object({ threads: z.array(publicCommentThreadSchema) })
 export const unlockLinkResponseSchema = okEnvelope(z.object({ unlocked: z.literal(true) }))
 
 // Admin users & quotas
@@ -652,6 +690,10 @@ export type TwoFactorStatus = z.infer<typeof twoFactorStatusSchema>
 export type TwoFactorSetup = z.infer<typeof twoFactorSetupSchema>
 export type TwoFactorEnabled = z.infer<typeof twoFactorEnabledSchema>
 export type TakeoutImportData = z.infer<typeof takeoutImportDataSchema>
+export type AiStatus = z.infer<typeof aiStatusSchema>
+export type AskRequest = z.infer<typeof askRequestSchema>
+export type AskCitation = z.infer<typeof askCitationSchema>
+export type AskAnswer = z.infer<typeof askAnswerSchema>
 export type AuthData = z.infer<typeof authDataSchema>
 export type AuthResponse = z.infer<typeof authResponseSchema>
 export type MeData = z.infer<typeof meDataSchema>
@@ -710,6 +752,7 @@ export type GroupsResponse = z.infer<typeof groupsResponseSchema>
 export type GroupResponse = z.infer<typeof groupResponseSchema>
 export type PublicLinkInfo = z.infer<typeof publicLinkInfoSchema>
 export type PublicLinkResponse = z.infer<typeof publicLinkResponseSchema>
+export type PublicCommentsData = z.infer<typeof publicCommentsDataSchema>
 export type AdminUser = z.infer<typeof adminUserSchema>
 export type AdminUsersData = z.infer<typeof adminUsersDataSchema>
 export type AdminUsersResponse = z.infer<typeof adminUsersResponseSchema>

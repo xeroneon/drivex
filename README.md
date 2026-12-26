@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M8 (admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 complete** — admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload, Ask DriveX on your own inference, Android offline write queue, and share-link comment visibility toggle shipped (M7 server-wide storage done). Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -20,7 +20,7 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.10.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.11.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
@@ -30,6 +30,12 @@ versions/activity, storage overview, offline folder cache.
 **M8 adds Android camera auto-upload:** turn it on in Settings to upload new photos/videos (added after enabling) into My Drive / Camera Uploads, with a foreground app check loop, a persisted ~15-minute JobScheduler background check, a “Check now” action, and Android 13+ photo/video permissions.
 
 **M8 adds Android folder uploads:** DriveX → Upload → Folder opens Android's system folder picker, recreates the folder tree on the server via the API, copies files while the SAF grant is live, and queues them through the resumable uploader (empty folders included).
+
+**M8 adds Ask DriveX:** sidebar **Ask DriveX** and Android drawer screen ask questions grounded in excerpts from files you can access (name/content FTS over text, PDF and Office imports), then call your own OpenAI-compatible inference endpoint configured with `DRIVEX_AI_BASE_URL`, `DRIVEX_AI_MODEL`, optional `DRIVEX_AI_API_KEY` / `DRIVEX_AI_TIMEOUT_MS`; answers cite source files. Without config the page explains setup and `/api/v1/ai/ask` returns 503 `ai_unavailable`.
+
+**M8 adds Android offline writes:** offline folder creation, rename, move, trash and star are applied optimistically to the local Room cache, persisted to `offline-mutations.json`, shown in Settings → **Offline changes**, and replayed in order when the server returns (temp folder IDs remapped for dependent operations). Ten-second foreground retry loop; permanent rejections are skipped with a count.
+
+**M8 adds link comment toggle:** share links have **Allow visitors to read comments** (default off). `GET /api/v1/links/:token/nodes/:nodeId/comments` returns read-only threads with author display names only (no emails) when enabled and 403 otherwise; web public link pages show the comments section.
 
 **M8 adds two-factor authentication:** TOTP (6-digit, SHA-1, 30s) with 8 one-time recovery codes, a 5-minute password-login challenge, replay protection, enrollment/disable in web Developers and Android Settings, and second-factor rate limiting; APIs are `GET/POST /api/v1/auth/2fa*`, `POST /api/v1/auth/login/2fa`. Login responses may now be `{twoFactorRequired, challengeToken, expiresAt}` instead of `AuthData`.
 
@@ -47,7 +53,7 @@ drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
 drives** + member/trash management; the sidebar lists mount/shared drives and
 read-only mounts disable write actions in Web and Android. New `apps/agent`
 package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.10.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.11.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 

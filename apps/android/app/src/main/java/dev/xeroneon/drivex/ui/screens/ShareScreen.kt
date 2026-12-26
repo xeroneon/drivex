@@ -100,6 +100,7 @@ fun ShareScreen(controller: DriveXController, node: NodeSummary) {
 
     var linkRole by remember { mutableStateOf("viewer") }
     var allowDownload by remember { mutableStateOf(true) }
+    var allowComments by remember { mutableStateOf(false) }
     var expiresDays by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var removePassword by remember { mutableStateOf(false) }
@@ -111,6 +112,7 @@ fun ShareScreen(controller: DriveXController, node: NodeSummary) {
         next.link?.let { link ->
             linkRole = link.role
             allowDownload = link.allowDownload
+            allowComments = link.allowComments
             expiresDays = remainingDays(link)
         }
     }
@@ -308,6 +310,8 @@ fun ShareScreen(controller: DriveXController, node: NodeSummary) {
                     RoleChips(selected = linkRole, onSelect = { linkRole = it })
                     Spacer(Modifier.height(8.dp))
                     ToggleRow("Allow downloads", allowDownload) { allowDownload = !allowDownload }
+                    Spacer(Modifier.height(4.dp))
+                    ToggleRow("Allow visitors to read comments", allowComments) { allowComments = !allowComments }
                     Spacer(Modifier.height(6.dp))
                     DxTextField(
                         value = expiresDays,
@@ -354,6 +358,7 @@ fun ShareScreen(controller: DriveXController, node: NodeSummary) {
                                             nodeId = node.id,
                                             role = linkRole,
                                             allowDownload = allowDownload,
+                                            allowComments = allowComments,
                                             expiresInDays = days,
                                             password = newPassword,
                                             clearPassword = removePassword,

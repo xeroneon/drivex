@@ -62,6 +62,7 @@ export function ShareDialog({ node, onClose }: { node: NodeSummary; onClose: () 
   const [formError, setFormError] = useState<string | null>(null)
   const [linkRole, setLinkRole] = useState<GrantRole>('viewer')
   const [allowDownload, setAllowDownload] = useState(true)
+  const [allowComments, setAllowComments] = useState(false)
   const [expiresDate, setExpiresDate] = useState('')
   const [passwordEnabled, setPasswordEnabled] = useState(false)
   const [password, setPassword] = useState('')
@@ -74,10 +75,11 @@ export function ShareDialog({ node, onClose }: { node: NodeSummary; onClose: () 
     if (!link) return
     setLinkRole(link.role)
     setAllowDownload(link.allowDownload)
+    setAllowComments(link.allowComments ?? false)
     setExpiresDate(dateInputValue(link.expiresAt))
     setPasswordEnabled(link.requiresPassword)
     setPassword('')
-  }, [link?.id, link?.role, link?.allowDownload, link?.expiresAt, link?.requiresPassword])
+  }, [link?.id, link?.role, link?.allowDownload, link?.allowComments, link?.expiresAt, link?.requiresPassword])
 
   async function submitGrant(event: React.FormEvent) {
     event.preventDefault()
@@ -145,6 +147,7 @@ export function ShareDialog({ node, onClose }: { node: NodeSummary; onClose: () 
       await shareLinkM.mutateAsync({
         role: linkRole,
         allowDownload,
+        allowComments,
         expiresAt,
         ...(passwordValue !== undefined ? { password: passwordValue } : {}),
       })
@@ -308,6 +311,14 @@ export function ShareDialog({ node, onClose }: { node: NodeSummary; onClose: () 
                 onChange={(event) => setAllowDownload(event.target.checked)}
               />
               <span>Allow downloads</span>
+            </label>
+            <label className="dx-check-row">
+              <input
+                type="checkbox"
+                checked={allowComments}
+                onChange={(event) => setAllowComments(event.target.checked)}
+              />
+              <span>Allow visitors to read comments</span>
             </label>
             <label className="dx-field dx-field-inline">
               <span>Expires</span>

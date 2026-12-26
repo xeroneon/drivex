@@ -230,6 +230,7 @@ data class LinkGrantSummary(
     val expiresAt: String? = null,
     val requiresPassword: Boolean = false,
     val allowDownload: Boolean = true,
+    val allowComments: Boolean = false,
     val createdAt: String = "",
 )
 
@@ -413,6 +414,28 @@ data class TwoFactorEnabled(val enabled: Boolean = false)
 
 @Serializable
 data class TwoFactorCodeRequest(val code: String)
+
+@Serializable
+data class AiStatus(val configured: Boolean = false, val model: String? = null)
+
+@Serializable
+data class AskRequest(val question: String)
+
+@Serializable
+data class AskCitation(
+    val nodeId: String,
+    val name: String,
+    val mime: String? = null,
+    val snippet: String = "",
+)
+
+@Serializable
+data class AskAnswer(
+    val answer: String,
+    val citations: List<AskCitation> = emptyList(),
+    val usedContext: Int = 0,
+    val model: String? = null,
+)
 
 @Serializable
 data class TwoFactorDisableRequest(val password: String, val code: String)

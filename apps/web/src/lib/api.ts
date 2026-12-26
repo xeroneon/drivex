@@ -24,6 +24,8 @@ import type {
   AdminCreateUserRequest,
   AdminUpdateUserRequest,
   AdminUser,
+  AiStatus,
+  AskAnswer,
   AdminUsersData,
   AdminSettingsData,
   AuditLogData,
@@ -39,6 +41,7 @@ import type {
   GroupsData,
   LinkGrantSummary,
   LinkShareRequest,
+  PublicCommentsData,
   PublicLinkInfo,
   SharedWithMeData,
   CreateUploadRequest,
@@ -223,6 +226,14 @@ export async function importTakeoutZip(parentId: string, file: File): Promise<Ta
     code: 'unexpected_response',
     message: `Unexpected response from the server (${res.status}).`,
   })
+}
+
+export function fetchAiStatus(signal?: AbortSignal): Promise<AiStatus> {
+  return apiRequest<AiStatus>('/api/v1/ai/status', { signal })
+}
+
+export function askDriveX(question: string): Promise<AskAnswer> {
+  return apiRequest<AskAnswer>('/api/v1/ai/ask', { method: 'POST', body: { question } })
 }
 
 // ── Files (M1) ───────────────────────────────────────────────────────────────
@@ -432,6 +443,17 @@ export function fetchPublicChildren(
     children: NodeSummary[]
   }>(
     `/api/v1/links/${encodeURIComponent(token)}/nodes/${encodeURIComponent(nodeId)}/children`,
+    { signal },
+  )
+}
+
+export function fetchPublicComments(
+  token: string,
+  nodeId: string,
+  signal?: AbortSignal,
+): Promise<PublicCommentsData> {
+  return apiRequest<PublicCommentsData>(
+    `/api/v1/links/${encodeURIComponent(token)}/nodes/${encodeURIComponent(nodeId)}/comments`,
     { signal },
   )
 }

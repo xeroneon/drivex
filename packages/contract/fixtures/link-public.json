@@ -3,6 +3,7 @@
   "data": {
     "role": "viewer",
     "allowDownload": false,
+    "allowComments": false,
     "expiresAt": null,
     "requiresPassword": true,
     "unlocked": true,

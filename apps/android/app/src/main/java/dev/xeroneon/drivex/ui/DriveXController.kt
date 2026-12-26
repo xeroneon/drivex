@@ -25,12 +25,16 @@ import dev.xeroneon.drivex.data.GrantsData
 import dev.xeroneon.drivex.data.SharedWithMeItem
 import dev.xeroneon.drivex.data.ApiJson
 import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.data.AiStatus
+import dev.xeroneon.drivex.data.AskAnswer
 import dev.xeroneon.drivex.data.AuthData
 import dev.xeroneon.drivex.data.TwoFactorEnabled
 import dev.xeroneon.drivex.data.TwoFactorSetup
 import dev.xeroneon.drivex.data.TwoFactorStatus
 import dev.xeroneon.drivex.data.MeData
 import dev.xeroneon.drivex.data.NodeSummary
+import dev.xeroneon.drivex.data.OfflineMutation
+import dev.xeroneon.drivex.data.OfflineQueueStore
 import dev.xeroneon.drivex.data.SessionListItem
 import dev.xeroneon.drivex.data.SearchData
 import dev.xeroneon.drivex.data.Storage
@@ -52,6 +56,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 sealed interface LoginOutcome {
     data object SignedIn : LoginOutcome
@@ -87,6 +92,7 @@ class DriveXController(private val app: DriveXApplication) {
     private val repo = app.repo
     private val uploads = app.uploads
     private val inbox = app.inbox
+    private val offlineQueue = OfflineQueueStore(app)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var bootState by mutableStateOf<BootState>(BootState.Checking)
@@ -107,6 +113,8 @@ class DriveXController(private val app: DriveXApplication) {
         private set
     var cameraUploadEnabled by mutableStateOf(prefs.cameraUploadEnabled())
         private set
+    var pendingOfflineCount by mutableStateOf(offlineQueue.list().size)
+        private set
     var notice by mutableStateOf<String?>(null)
         private set
     var noticeTick by mutableIntStateOf(0)
@@ -117,6 +125,125 @@ class DriveXController(private val app: DriveXApplication) {
     val apiRef: dev.xeroneon.drivex.data.ApiClient get() = api
 
     private var started = false
+
+    private fun newTempId(): String = "tmp_" + UUID.randomUUID().toString().replace("-", "").take(12)
+
+    private fun personalDriveId(): String =
+        session?.me?.drives?.firstOrNull { it.kind == "personal" }?.id
+            ?: session?.me?.drives?.firstOrNull()?.id
+            ?: ""
+
+    private fun enqueueOffline(mutation: OfflineMutation, notice: Boolean = true): ApiResult<Unit> {
+        val list = offlineQueue.list().toMutableList()
+        list.add(mutation.copy(id = UUID.randomUUID().toString()))
+        offlineQueue.save(list)
+        pendingOfflineCount = list.size
+        offline = true
+        if (notice) showNotice("Offline — change saved and will sync when back online")
+        return ApiResult.Ok(Unit)
+    }
+
+    /** Replay queued offline mutations in order; stops on the first network failure. */
+    suspend fun syncOfflineMutations(): ApiResult<Int> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val remaining = offlineQueue.list().toMutableList()
+        if (remaining.isEmpty()) {
+            pendingOfflineCount = 0
+            return ApiResult.Ok(0)
+        }
+        val idMap = mutableMapOf<String, String>()
+        var synced = 0
+        var dropped = 0
+        var networkStopped = false
+        while (remaining.isNotEmpty()) {
+            val mutation = remaining.first()
+            val nodeId = mutation.nodeId?.let { idMap[it] ?: it }
+            val parentId = mutation.parentId?.let { idMap[it] ?: it }
+            val res: ApiResult<Unit> = when (mutation.op) {
+                "createFolder" -> when (
+                    val created = api.createFolder(
+                        s.origin,
+                        s.token,
+                        parentId ?: rootId(),
+                        mutation.name?.ifBlank { "Folder" } ?: "Folder",
+                    )
+                ) {
+                    is ApiResult.Ok -> {
+                        val tempId = mutation.tempId
+                        if (tempId != null) {
+                            idMap[tempId] = created.value.node.id
+                            repo.deleteCachedNode(tempId)
+                        }
+                        ApiResult.Ok(Unit)
+                    }
+                    is ApiResult.Err -> created
+                }
+                "rename" -> if (nodeId == null) ApiResult.Err("Missing node", "validation") else {
+                    when (val r = api.updateNode(s.origin, s.token, nodeId, name = mutation.name)) {
+                        is ApiResult.Ok -> ApiResult.Ok(Unit)
+                        is ApiResult.Err -> r
+                    }
+                }
+                "move" -> if (nodeId == null || parentId == null) ApiResult.Err("Missing node", "validation") else {
+                    when (val r = api.updateNode(s.origin, s.token, nodeId, parentId = parentId)) {
+                        is ApiResult.Ok -> ApiResult.Ok(Unit)
+                        is ApiResult.Err -> r
+                    }
+                }
+                "trash" -> if (nodeId == null) ApiResult.Err("Missing node", "validation") else {
+                    when (val r = api.trashNode(s.origin, s.token, nodeId)) {
+                        is ApiResult.Ok -> ApiResult.Ok(Unit)
+                        is ApiResult.Err -> r
+                    }
+                }
+                "star" -> if (nodeId == null) ApiResult.Err("Missing node", "validation") else {
+                    when (val r = api.setStar(s.origin, s.token, nodeId, mutation.starred ?: true)) {
+                        is ApiResult.Ok -> ApiResult.Ok(Unit)
+                        is ApiResult.Err -> r
+                    }
+                }
+                else -> ApiResult.Err("Unknown offline operation", "validation")
+            }
+            when (res) {
+                is ApiResult.Ok -> {
+                    remaining.removeAt(0)
+                    offlineQueue.save(remaining)
+                    pendingOfflineCount = remaining.size
+                    synced += 1
+                }
+                is ApiResult.Err -> {
+                    if (res.code == "network_error") {
+                        offline = true
+                        networkStopped = true
+                        break
+                    }
+                    remaining.removeAt(0)
+                    offlineQueue.save(remaining)
+                    pendingOfflineCount = remaining.size
+                    dropped += 1
+                }
+            }
+        }
+        if (synced > 0) {
+            val current = nav?.currentFolderId() ?: rootId()
+            refreshFolder(current, showError = false)
+            if (current != rootId()) refreshFolder(rootId(), showError = false)
+            refreshMeQuiet()
+        }
+        if (remaining.isEmpty() && !networkStopped) offline = false
+        if (synced > 0 || dropped > 0) {
+            showNotice(
+                buildString {
+                    if (synced > 0) append("$synced offline ${if (synced == 1) "change" else "changes"} synced")
+                    if (dropped > 0) {
+                        if (isNotEmpty()) append(" · ")
+                        append("$dropped skipped")
+                    }
+                }
+            )
+        }
+        return ApiResult.Ok(synced)
+    }
 
     fun start() {
         if (started) return
@@ -282,6 +409,8 @@ class DriveXController(private val app: DriveXApplication) {
         val current = session
         scope.launch {
             if (current != null) runCatching { api.logout(current.origin, current.token) }
+            offlineQueue.clear()
+            pendingOfflineCount = 0
             tokens.clear()
             prefs.clearSessionJson()
             CameraUploadJobService.cancel(app)
@@ -386,6 +515,8 @@ class DriveXController(private val app: DriveXApplication) {
     }
 
     private fun toLogin() {
+        offlineQueue.clear()
+        pendingOfflineCount = 0
         tokens.clear()
         prefs.clearSessionJson()
         session = null
@@ -465,6 +596,16 @@ class DriveXController(private val app: DriveXApplication) {
 
     fun openSearch() {
         nav = nav?.push(Screen.Search)
+    }
+
+    suspend fun loadAiStatus(): ApiResult<AiStatus> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.aiStatus(s.origin, s.token)
+    }
+
+    suspend fun askDrive(question: String): ApiResult<AskAnswer> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.askAi(s.origin, s.token, question.trim())
     }
 
     fun openDetails(node: NodeSummary) {
@@ -557,7 +698,11 @@ class DriveXController(private val app: DriveXApplication) {
                 refreshFolder(folderId, showError = false)
                 ApiResult.Ok(Unit)
             }
-            is ApiResult.Err -> res
+            is ApiResult.Err -> if (res.code == "network_error") {
+                val tempId = newTempId()
+                repo.insertPlaceholderFolder(tempId, folderId, trimmed, personalDriveId())
+                enqueueOffline(OfflineMutation(id = "", op = "createFolder", tempId = tempId, parentId = folderId, name = trimmed))
+            } else res
         }
     }
 
@@ -572,7 +717,10 @@ class DriveXController(private val app: DriveXApplication) {
                 if (parent != rootId()) refreshFolder(rootId(), showError = false)
                 ApiResult.Ok(Unit)
             }
-            is ApiResult.Err -> res
+            is ApiResult.Err -> if (res.code == "network_error") {
+                repo.optimisticRename(node.id, trimmed)
+                enqueueOffline(OfflineMutation(id = "", op = "rename", nodeId = node.id, name = trimmed))
+            } else res
         }
     }
 
@@ -585,16 +733,31 @@ class DriveXController(private val app: DriveXApplication) {
                 refreshMeQuiet()
                 ApiResult.Ok(Unit)
             }
-            is ApiResult.Err -> res
+            is ApiResult.Err -> if (res.code == "network_error") {
+                repo.optimisticTrash(node.id)
+                enqueueOffline(OfflineMutation(id = "", op = "trash", nodeId = node.id))
+            } else res
         }
     }
 
     suspend fun moveNodes(nodeIds: List<String>, targetFolderId: String): ApiResult<Unit> {
         val s = session ?: return ApiResult.Err("Not signed in.")
-        for (id in nodeIds) {
+        for ((index, id) in nodeIds.withIndex()) {
             when (val res = api.updateNode(s.origin, s.token, id, parentId = targetFolderId)) {
                 is ApiResult.Ok -> Unit
-                is ApiResult.Err -> return res
+                is ApiResult.Err -> {
+                    if (res.code == "network_error") {
+                        for ((offset, pendingId) in nodeIds.drop(index).withIndex()) {
+                            repo.optimisticMove(pendingId, targetFolderId)
+                            enqueueOffline(
+                                OfflineMutation(id = "", op = "move", nodeId = pendingId, parentId = targetFolderId),
+                                notice = offset == 0,
+                            )
+                        }
+                        return ApiResult.Ok(Unit)
+                    }
+                    return res
+                }
             }
         }
         return ApiResult.Ok(Unit)
@@ -673,7 +836,10 @@ class DriveXController(private val app: DriveXApplication) {
                 if (node.parentId != null) refreshFolder(node.parentId, showError = false)
                 ApiResult.Ok(Unit)
             }
-            is ApiResult.Err -> res
+            is ApiResult.Err -> if (res.code == "network_error") {
+                repo.optimisticStar(node.id, !node.starred)
+                enqueueOffline(OfflineMutation(id = "", op = "star", nodeId = node.id, starred = !node.starred))
+            } else res
         }
     }
 
@@ -757,6 +923,7 @@ class DriveXController(private val app: DriveXApplication) {
         nodeId: String,
         role: String,
         allowDownload: Boolean,
+        allowComments: Boolean,
         expiresInDays: Int?,
         password: String?,
         clearPassword: Boolean,
@@ -771,6 +938,7 @@ class DriveXController(private val app: DriveXApplication) {
                 nodeId,
                 role,
                 allowDownload,
+                allowComments,
                 expiresAt,
                 expiresAtExplicit || expiresInDays == null,
                 password,

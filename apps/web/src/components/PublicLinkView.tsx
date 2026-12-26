@@ -1,8 +1,9 @@
-import type { NodeSummary } from '@drivex/contract'
+import type { NodeSummary, PublicCommentsData } from '@drivex/contract'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ApiClientError,
   fetchPublicChildren,
+  fetchPublicComments,
   fetchPublicLink,
   publicContentUrl,
   unlockPublicLink,
@@ -65,6 +66,9 @@ export function PublicLinkView({ token }: { token: string }) {
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [comments, setComments] = useState<PublicCommentsData | null>(null)
+  const [commentsLoading, setCommentsLoading] = useState(false)
+  const [commentsError, setCommentsError] = useState<string | null>(null)
 
   const loadInfo = useCallback(async () => {
     setLoading(true)
@@ -174,6 +178,33 @@ export function PublicLinkView({ token }: { token: string }) {
     const parent = next[next.length - 1]
     if (parent) void loadChildren(parent.id)
   }
+
+  const commentsNodeId = selectedFile?.id ?? currentFolder?.id ?? (info?.node.kind === 'file' ? info.node.id : null)
+  const allowComments = info?.allowComments ?? false
+
+  useEffect(() => {
+    if (!allowComments || !commentsNodeId) {
+      setComments(null)
+      setCommentsError(null)
+      return
+    }
+    let cancelled = false
+    setCommentsLoading(true)
+    setCommentsError(null)
+    fetchPublicComments(token, commentsNodeId)
+      .then((data) => {
+        if (!cancelled) setComments(data)
+      })
+      .catch((err) => {
+        if (!cancelled) setCommentsError(err instanceof Error ? err.message : 'Could not load comments.')
+      })
+      .finally(() => {
+        if (!cancelled) setCommentsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [allowComments, commentsNodeId, token])
 
   const allowDownload = info?.allowDownload ?? false
   const visual = useMemo(
@@ -394,6 +425,40 @@ export function PublicLinkView({ token }: { token: string }) {
             ) : null}
           </div>
         )}
+        {allowComments && commentsNodeId ? (
+          <section className="dx-public-card dx-public-comments" aria-label="Comments">
+            <h2 className="dx-public-title">Comments</h2>
+            {commentsLoading ? (
+              <p className="dx-muted-text">Loading comments…</p>
+            ) : commentsError ? (
+              <p className="dx-share-error">{commentsError}</p>
+            ) : !comments || comments.threads.length === 0 ? (
+              <p className="dx-muted-text">No comments on this item.</p>
+            ) : (
+              <div className="dx-public-thread-list">
+                {comments.threads.map((thread) => (
+                  <article key={thread.id} className="dx-public-thread">
+                    <div className="dx-public-thread-head">
+                      <strong>{thread.createdBy.displayName}</strong>
+                      <span>{formatDate(thread.createdAt)}</span>
+                      {thread.resolvedAt ? <span className="dx-chip">Resolved</span> : null}
+                    </div>
+                    <p>{thread.body}</p>
+                    {thread.replies.map((reply) => (
+                      <div key={reply.id} className="dx-public-reply">
+                        <div className="dx-public-thread-head">
+                          <strong>{reply.author.displayName}</strong>
+                          <span>{formatDate(reply.createdAt)}</span>
+                        </div>
+                        <p>{reply.body}</p>
+                      </div>
+                    ))}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
       </main>
       <footer className="dx-public-foot">Shared securely from a self-hosted DriveX server.</footer>
     </div>

@@ -1476,6 +1476,7 @@ export type GrantRecord = {
   linkToken: string | null
   linkPasswordHash: string | null
   linkAllowDownload: boolean
+  linkAllowComments: boolean
   expiresAt: number | null
   createdBy: string
   createdAt: number
@@ -1490,6 +1491,7 @@ type GrantRow = {
   link_token: string | null
   link_password_hash: string | null
   link_allow_download: number
+  link_allow_comments: number
   expires_at: number | null
   created_by: string
   created_at: number
@@ -1504,6 +1506,7 @@ const toGrant = (r: GrantRow): GrantRecord => ({
   linkToken: r.link_token,
   linkPasswordHash: r.link_password_hash,
   linkAllowDownload: r.link_allow_download === 1,
+  linkAllowComments: r.link_allow_comments === 1,
   expiresAt: r.expires_at,
   createdBy: r.created_by,
   createdAt: r.created_at,
@@ -1574,6 +1577,7 @@ export type UpsertLinkGrantInput = {
   role: GrantRole
   passwordHash: string | null
   allowDownload: boolean
+  allowComments: boolean
   expiresAt: number | null
   createdBy: string
   now: number
@@ -1583,19 +1587,20 @@ export type UpsertLinkGrantInput = {
 export function upsertLinkGrant(db: Db, input: UpsertLinkGrantInput): GrantRecord {
   const existing = findLinkGrantByNode(db, input.nodeId)
   const allow = input.allowDownload ? 1 : 0
+  const comments = input.allowComments ? 1 : 0
   if (existing) {
     db.prepare(
       `UPDATE grants SET role = ?, link_password_hash = ?, link_allow_download = ?,
-                         expires_at = ?, created_by = ?
+                         link_allow_comments = ?, expires_at = ?, created_by = ?
         WHERE id = ?`,
-    ).run(input.role, input.passwordHash, allow, input.expiresAt, input.createdBy, existing.id)
+    ).run(input.role, input.passwordHash, allow, comments, input.expiresAt, input.createdBy, existing.id)
     return getGrant(db, existing.id) as GrantRecord
   }
   const id = newId('grt')
   db.prepare(
     `INSERT INTO grants (id, node_id, grantee_type, grantee_id, role, link_token,
-                         link_password_hash, link_allow_download, expires_at, created_by, created_at)
-     VALUES (?, ?, 'link', NULL, ?, ?, ?, ?, ?, ?, ?)`,
+                         link_password_hash, link_allow_download, link_allow_comments, expires_at, created_by, created_at)
+     VALUES (?, ?, 'link', NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.nodeId,
@@ -1603,6 +1608,7 @@ export function upsertLinkGrant(db: Db, input: UpsertLinkGrantInput): GrantRecor
     input.token,
     input.passwordHash,
     allow,
+    comments,
     input.expiresAt,
     input.createdBy,
     input.now,
@@ -3162,4 +3168,13 @@ export function deleteExpiredTwoFactorChallenges(db: Db, now: number): number {
 
 export function deleteTwoFactorChallengesForUser(db: Db, userId: string): void {
   db.prepare(`DELETE FROM two_factor_challenges WHERE user_id = ?`).run(userId)
+}
+
+
+/** Extracted text stored in FTS for a node (empty/null when none indexed). */
+export function getNodeIndexedText(db: Db, nodeId: string): string {
+  const row = db.prepare(`SELECT text FROM node_fts WHERE node_id = ?`).get(nodeId) as
+    | { text: string | null }
+    | undefined
+  return row?.text ?? ''
 }

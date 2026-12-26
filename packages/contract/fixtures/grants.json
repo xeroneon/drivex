@@ -37,6 +37,7 @@
       "expiresAt": null,
       "requiresPassword": false,
       "allowDownload": true,
+      "allowComments": true,
       "createdAt": "2026-12-25T22:12:00.000Z"
     }
   }

@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** (web/API; Android v1.10.0 current)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** (live at https://drive.xeroneon.dev on Tower; Android v1.11.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -404,6 +404,56 @@ TanStack Start web app — talk to one versioned API through one origin.
   files are visible via the normal client). Limits: classic non-ZIP64 archives only (Takeout
   split parts must be imported one by one), raw ZIP must fit max upload bytes and quota; Google
   Docs exports are imported in whatever format Takeout produced; no JSON sidecar conversion.
+
+- **M8.8 — Ask DriveX on your own inference (2026-12-26).** Config adds `ai` from
+  `DRIVEX_AI_BASE_URL`, `DRIVEX_AI_MODEL`, optional `DRIVEX_AI_API_KEY`, timeout clamp
+  5–120 s. `GET /api/v1/ai/status`, `POST /api/v1/ai/ask` (1–1000 char question; 503
+  `ai_unavailable` when unconfigured): extracts question terms, searches accessible drives
+  + shared node IDs through existing FTS (`node_fts`, names + indexed file text), takes up to
+  6 file excerpts (1.8k chars each, 8k budget), returns a deterministic "couldn't find"
+  answer without calling upstream when none match, otherwise POSTs OpenAI-compatible
+  `/chat/completions` with a grounded system prompt and numbered excerpts, returns
+  `{answer, citations[{nodeId,name,mime,snippet}], usedContext, model}`, audits `ai.ask`/
+  `ai.ask_failed`; upstream errors/timeouts → 502 `ai_upstream_error`. Contract adds
+  `AiStatus`/`AskRequest`/`AskCitation`/`AskAnswer`, error codes `ai_unavailable`/
+  `ai_upstream_error`; OpenAPI entries. Web `/ask` route + `AskView` + sidebar Ask DriveX
+  (configured status, explanation when unset, answer + source links via node content).
+  Android models/ApiClient/controller + `AskScreen` + drawer item. Tests: mock OpenAI server
+  verifies bearer/model/excerpts, citation list, isolation between users (Bob's file never
+  sent to Alice's query), no-match no upstream call, unconfigured 503, upstream 500 → 502,
+  validation. Live Tower: no production inference env configured, so status false + 503
+  verified live; configured flow covered by integration test only until env is set.
+- **M8.9 — Android offline write queue (2026-12-26).** New `data/OfflineQueue.kt`
+  (`OfflineMutation` + JSON file `offline-mutations.json`), Room DAO optimistic queries
+  (rename/rename folder/move/trash/star/delete placeholder), repository helpers including
+  placeholder folders. Controller queues on `network_error` for createFolder, rename, move
+  (remaining IDs after partial network failure), trash, toggleStar; applies local cache
+  immediately; `pendingOfflineCount` state; `syncOfflineMutations` replays in FIFO order,
+  remaps temp folder IDs via `idMap` for dependent ops, stops on first `network_error`,
+  drops permanent 4xx with skipped count, refreshes current/root folders and storage, shows
+  a summary notice; sign-out/toLogin clear the queue. DriveXApp retries every 10 s while
+  pending and on Ready; Settings → Offline changes card shows count + Sync now. Tests:
+  compile/JVM green (no Android instrumentation here); manual device QA required (airplane
+  mode create/rename/move/trash/star → reconnect). Limits: covers metadata mutations only
+  (not uploads/comments/perms), no background sync while app is killed, temp IDs aren't
+  persisted across process death for dependent follow-up ops (queue persists; placeholder UI
+  refreshes after replay).
+- **M8.10 — Share-link comment visibility toggle (2026-12-26).** Additive grants column
+  `link_allow_comments INTEGER NOT NULL DEFAULT 0` (ensureColumn migration), GrantRecord/
+  upsertLinkGrant, linkShareRequest optional `allowComments`, link summary/public link info
+  include `allowComments`; default off, existing setting preserved when omitted. New public
+  read-only endpoint `GET /api/v1/links/:token/nodes/:nodeId/comments`: resolves link/password,
+  requires `allowComments` (403 otherwise), restricts to link subtree, returns public threads
+  with author displayName only (no emails) and replies; tests cover default off, enable,
+  disable, email omission, outside-root 404. Web ShareDialog checkbox "Allow visitors to read
+  comments", PublicLinkView loads/displays threads when enabled; Android ShareScreen toggle
+  + models/ApiClient/controller param. Live Tower QA: temp user folder + comment + link
+  default false → public comments 403; update allowComments true → public info true and
+  endpoint returns the comment with displayName/no email; QA rows cleaned. Tests total
+  **192 TS** (core 35, contract 33, db 18, web 12, api 90, agent 4) + **37 Android JVM**.
+  Android **v1.11.0** release 176/asset 158: `drivex-native-v1.11.0.apk` 9,899,106 B,
+  SHA-256 `2258588fcd0533136a5df482cd2d8a4c39e1a3fd728fa5d05ddf388913b65b73`, versionCode 11100,
+  same cert; anonymously re-downloaded and verified. M8 is complete.
 
 ---
 

@@ -128,6 +128,19 @@ class ApiClient(
             executeData(delete(origin, "/api/v1/auth/sessions/${enc(id)}", token), RevokeData.serializer())
         }
 
+    // ── Ask DriveX (M8.8) ───────────────────────────────────────────────────
+
+    suspend fun aiStatus(origin: String, token: String): ApiResult<AiStatus> =
+        withContext(Dispatchers.IO) {
+            executeData(get(origin, "/api/v1/ai/status", token), AiStatus.serializer())
+        }
+
+    suspend fun askAi(origin: String, token: String, question: String): ApiResult<AskAnswer> =
+        withContext(Dispatchers.IO) {
+            val body = json.encodeToString(AskRequest.serializer(), AskRequest(question))
+            executeData(postJson(origin, "/api/v1/ai/ask", token, body), AskAnswer.serializer())
+        }
+
     // ── App passwords / API tokens (M6) ─────────────────────────────────────
 
     suspend fun apiTokens(origin: String, token: String): ApiResult<ApiTokensData> =
@@ -285,6 +298,7 @@ class ApiClient(
         nodeId: String,
         role: String,
         allowDownload: Boolean,
+        allowComments: Boolean,
         expiresAt: String?,
         expiresAtExplicit: Boolean,
         password: String?,
@@ -293,6 +307,7 @@ class ApiClient(
         val body = buildJsonObject {
             put("role", role)
             put("allowDownload", allowDownload)
+            put("allowComments", allowComments)
             if (expiresAt != null) put("expiresAt", expiresAt)
             else if (expiresAtExplicit) put("expiresAt", JsonNull)
             if (clearPassword) put("password", JsonNull)
