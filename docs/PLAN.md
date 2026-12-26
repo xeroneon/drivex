@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.8.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** (Android v1.9.0; web/API unchanged from M8.4)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -344,6 +344,24 @@ TanStack Start web app — talk to one versioned API through one origin.
   `drivex-native-v1.8.0.apk` 9,849,758 B, SHA-256
   `3a5c0e1e04bc28e5a4601f101a0fd87853784b59f26e78b79fa0a29e963d2e4a`, versionCode 10800, same
   cert. Web API docs include the 2FA endpoints.
+
+- **M8.5 — Android folder upload via SAF tree picker (2026-12-26).** New
+  `upload/SafTree.kt` traverses `DocumentsContract` child queries from `OpenDocumentTree`
+  (recursive, depth cap 32), copies each document into app-private `upload-src` while the URI
+  grant is live using `FileIntake`, and builds a nested tree (root folder name from document
+  metadata, filenames sanitized). `DriveXController.enqueueTreeUri` persists the tree grant,
+  creates matching DriveX folders recursively with `POST /api/v1/nodes` (`kind: folder`),
+  dedupes sibling folder/file names, enqueues files per created folder through
+  `UploadManager`, and refreshes the parent; errors surface as a notice. `DriveScreen` adds
+  `ActivityResultContracts.OpenDocumentTree()` launcher, turns the Upload toolbar button into
+  a Files/Folder menu, and adds an "Upload a folder instead" action in empty folders;
+  read-only mounts keep uploads hidden. No server/API changes (uses existing M1/M8.3 folder
+  creation). Tests: **187 TS** unchanged + Android JVM **37**, Gradle `:app:testDebugUnitTest`
+  and `:app:assembleRelease` green. No emulator/phone available, so the SAF picker and
+  permission flow need manual device QA. Android **v1.9.0** release 169/asset 151:
+  `drivex-native-v1.9.0.apk` 9,866,142 B, SHA-256
+  `65e6912df11cd217af8ff7a19d9ecfeff57c14314d8ea49144d98a1b9a791d7f`, versionCode 10900, same
+  cert; anonymously re-downloaded and verified.
 
 ---
 

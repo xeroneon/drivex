@@ -43,6 +43,7 @@ import dev.xeroneon.drivex.domain.OriginRules
 import dev.xeroneon.drivex.domain.Screen
 import dev.xeroneon.drivex.ui.theme.ThemeMode
 import dev.xeroneon.drivex.upload.IncomingUpload
+import dev.xeroneon.drivex.upload.SafTree
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1031,6 +1032,51 @@ class DriveXController(private val app: DriveXApplication) {
     }
 
     // ── Uploads ──────────────────────────────────────────────────────────────
+
+    /** Traverse a SAF tree, copy files, create matching DriveX folders, and enqueue uploads. */
+    suspend fun enqueueTreeUri(treeUri: Uri, folderId: String): ApiResult<Int> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        runCatching {
+            app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val dir = File(app.filesDir, "upload-src")
+        val tree = SafTree.read(app, treeUri, dir)
+            ?: return ApiResult.Err("Could not read that folder. Pick it again from the system picker.")
+        val existing = mutableSetOf<String>()
+        existing.addAll(runCatching { repo.childrenOnce(folderId).map { it.name } }.getOrDefault(emptyList()))
+        existing.addAll(uploads.activeNames(folderId))
+        val res = uploadTree(s, folderId, tree, existing)
+        if (res is ApiResult.Ok) refreshFolder(folderId, showError = false)
+        return res
+    }
+
+    private suspend fun uploadTree(
+        s: Session,
+        parentFolderId: String,
+        tree: SafTree.Tree,
+        siblingNames: MutableSet<String>,
+    ): ApiResult<Int> {
+        val folderName = Format.dedupeName(tree.name.ifBlank { "Uploaded folder" }, siblingNames)
+        siblingNames.add(folderName)
+        val targetFolderId = when (val created = api.createFolder(s.origin, s.token, parentFolderId, folderName)) {
+            is ApiResult.Ok -> created.value.node.id
+            is ApiResult.Err -> return created
+        }
+        val usedFileNames = mutableSetOf<String>()
+        val incoming = tree.files.map { file ->
+            val unique = Format.dedupeName(file.name.ifBlank { "Untitled" }, usedFileNames)
+            usedFileNames.add(unique)
+            file.copy(name = unique)
+        }
+        var total = if (incoming.isNotEmpty()) uploads.enqueue(incoming, targetFolderId) else 0
+        for (child in tree.folders) {
+            when (val res = uploadTree(s, targetFolderId, child, mutableSetOf())) {
+                is ApiResult.Ok -> total += res.value
+                is ApiResult.Err -> return res
+            }
+        }
+        return ApiResult.Ok(total)
+    }
 
     suspend fun enqueueUris(uris: List<Uri>, folderId: String): Int {
         if (uris.isEmpty()) return 0

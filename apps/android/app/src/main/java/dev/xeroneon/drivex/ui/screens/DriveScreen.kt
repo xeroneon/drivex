@@ -138,6 +138,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
     var deleteTarget by remember { mutableStateOf<NodeSummary?>(null) }
     var sheetNode by remember { mutableStateOf<NodeSummary?>(null) }
     var uploadsSheet by remember { mutableStateOf(false) }
+    var uploadMenu by remember { mutableStateOf(false) }
 
     val uploadTasks by controller.uploadsRef.tasks.collectAsStateWithLifecycle()
     val completedTick by controller.uploadsRef.completedTick.collectAsStateWithLifecycle()
@@ -147,6 +148,23 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             scope.launch {
                 val count = controller.enqueueUris(uris, folderId)
                 if (count > 0) controller.showNotice("Uploading $count ${if (count == 1) "file" else "files"}")
+            }
+        }
+    }
+
+    val folderUploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                when (val res = controller.enqueueTreeUri(uri, folderId)) {
+                    is ApiResult.Ok -> controller.showNotice(
+                        when (val n = res.value) {
+                            0 -> "Uploaded folder created"
+                            1 -> "Uploading 1 file from folder"
+                            else -> "Uploading $n files from folder"
+                        },
+                    )
+                    is ApiResult.Err -> controller.showNotice(res.message)
+                }
             }
         }
     }
@@ -269,12 +287,34 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     onClick = { newFolderOpen = true },
                     modifier = Modifier.padding(end = 8.dp),
                 )
-                PillButton(
-                    label = "Upload",
-                    onClick = { uploadLauncher.launch(arrayOf("*/*")) },
-                    primary = true,
-                    leading = { UploadGlyph(modifier = Modifier.size(15.dp), tint = colors.onAccent) },
-                )
+                Box {
+                    PillButton(
+                        label = "Upload",
+                        onClick = { uploadMenu = true },
+                        primary = true,
+                        leading = { UploadGlyph(modifier = Modifier.size(15.dp), tint = colors.onAccent) },
+                    )
+                    DropdownMenu(
+                        expanded = uploadMenu,
+                        onDismissRequest = { uploadMenu = false },
+                        containerColor = colors.surfaceRaised,
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Files", color = colors.text) },
+                            onClick = {
+                                uploadMenu = false
+                                uploadLauncher.launch(arrayOf("*/*"))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Folder", color = colors.text) },
+                            onClick = {
+                                uploadMenu = false
+                                folderUploadLauncher.launch(null)
+                            },
+                        )
+                    }
+                }
             }
             Spacer(Modifier.weight(1f))
             Box {
@@ -386,7 +426,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             if (readOnly) "This mount is read-only. Copy files out to My Drive to edit them."
-                            else "Upload files from your phone or create a folder. Everything stays on your server.",
+                            else "Upload files or a folder from your phone, or create a folder. Everything stays on your server.",
                             color = colors.textMuted,
                             fontSize = 13.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -401,6 +441,9 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                                     onClick = { uploadLauncher.launch(arrayOf("*/*")) },
                                     primary = true,
                                 )
+                            }
+                            TextButton(onClick = { folderUploadLauncher.launch(null) }) {
+                                Text("Upload a folder instead", color = colors.accentStrong, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
