@@ -262,6 +262,41 @@ a {
   color: var(--dx-text-subtle);
 }
 
+.dx-password-wrap {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+.dx-password-wrap .dx-input {
+  padding-right: 60px;
+}
+
+.dx-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--dx-radius-sm);
+  background: transparent;
+  color: var(--dx-accent-strong);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dx-password-toggle:hover {
+  background: var(--dx-accent-soft);
+}
+
+.dx-password-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--dx-ring);
+}
+
 .dx-input:hover {
   border-color: var(--dx-border-focus);
 }

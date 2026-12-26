@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,10 +28,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -313,6 +317,147 @@ fun MessageState(title: String, body: String, modifier: Modifier = Modifier, act
         if (action != null) {
             Spacer(Modifier.height(2.dp))
             action()
+        }
+    }
+}
+
+
+/**
+ * Native EditText-backed field for credentials.
+ *
+ * Compose 1.7's ContentType autofill API is internal, so the login/signup
+ * fields use a real android.widget.EditText inside AndroidView with
+ * View.AUTOFILL_HINT_* hints. That is what Android autofill services (Google
+ * Password Manager, Bitwarden, …) expect for suggestions and the save prompt.
+ */
+@Composable
+fun AutofillTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    inputType: Int,
+    autofillHints: Array<String>,
+    imeAction: Int = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT,
+    onDone: (() -> Unit)? = null,
+    nextField: (() -> android.widget.EditText?)? = null,
+    passwordVisible: Boolean? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onView: ((android.widget.EditText) -> Unit)? = null,
+) {
+    val colors = LocalDx.current
+    val shape = RoundedCornerShape(12.dp)
+    var focused by remember { mutableStateOf(false) }
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnDone by rememberUpdatedState(onDone)
+    val currentNextField by rememberUpdatedState(nextField)
+    val currentOnView by rememberUpdatedState(onView)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentInputType by rememberUpdatedState(inputType)
+    val currentAutofillHints by rememberUpdatedState(autofillHints)
+    val currentImeAction by rememberUpdatedState(imeAction)
+    val currentPasswordVisible by rememberUpdatedState(passwordVisible)
+
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            color = if (focused) colors.accentStrong else colors.textSubtle,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 2.dp, bottom = 6.dp),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(colors.inputBg)
+                .border(1.dp, if (focused) colors.borderFocus else colors.borderStrong, shape),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    android.widget.EditText(ctx).apply {
+                        background = null
+                        isSingleLine = true
+                        setPadding(0, 0, 0, 0)
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
+                        this.inputType = currentInputType
+                        imeOptions = currentImeAction
+                        setAutofillHints(*currentAutofillHints)
+                        setText(currentValue)
+                        setSelection(text.length)
+                        setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
+                        setOnEditorActionListener { _, actionId, _ ->
+                            when (actionId) {
+                                android.view.inputmethod.EditorInfo.IME_ACTION_DONE -> {
+                                    if (currentOnDone != null) {
+                                        currentOnDone?.invoke()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                android.view.inputmethod.EditorInfo.IME_ACTION_NEXT -> {
+                                    val next = currentNextField?.invoke()
+                                    if (next != null) {
+                                        next.requestFocus()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                else -> false
+                            }
+                        }
+                        addTextChangedListener(object : android.text.TextWatcher {
+                            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                            override fun afterTextChanged(s: android.text.Editable?) {
+                                val text = s?.toString().orEmpty()
+                                if (text != currentValue) currentOnValueChange(text)
+                            }
+                        })
+                        currentOnView?.invoke(this)
+                    }
+                },
+                update = { edit ->
+                    edit.setTextColor(colors.text.toArgb())
+                    edit.setHintTextColor(colors.textSubtle.toArgb())
+                    edit.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+                    edit.isEnabled = currentEnabled
+                    edit.alpha = if (currentEnabled) 1f else 0.6f
+                    if (edit.inputType != currentInputType) edit.inputType = currentInputType
+                    if (edit.imeOptions != currentImeAction) edit.imeOptions = currentImeAction
+                    if (edit.autofillHints?.contentEquals(currentAutofillHints) != true) {
+                        edit.setAutofillHints(*currentAutofillHints)
+                    }
+                    if (edit.text.toString() != currentValue) {
+                        edit.setText(currentValue)
+                        edit.setSelection(currentValue.length)
+                    }
+                    if (currentPasswordVisible != null) {
+                        val wanted: android.text.method.TransformationMethod? =
+                            if (currentPasswordVisible == true) null
+                            else android.text.method.PasswordTransformationMethod.getInstance()
+                        if (edit.transformationMethod?.javaClass != wanted?.javaClass) {
+                            edit.transformationMethod = wanted
+                            edit.setSelection(edit.text.length)
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = if (trailing != null) 58.dp else 14.dp)
+                    .height(52.dp),
+            )
+            if (trailing != null) {
+                Box(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) {
+                    trailing()
+                }
+            }
         }
     }
 }

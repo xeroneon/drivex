@@ -1,6 +1,11 @@
 package dev.xeroneon.drivex.ui.screens
 
+import android.text.InputType
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,15 +32,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.domain.OriginRules
 import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.ui.components.AutofillTextField
 import dev.xeroneon.drivex.ui.components.DxTextField
 import dev.xeroneon.drivex.ui.components.LogoMark
 import dev.xeroneon.drivex.ui.components.PillButton
@@ -129,10 +139,14 @@ fun SetupScreen(controller: DriveXController) {
 fun AuthScreen(controller: DriveXController) {
     val colors = LocalDx.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var signup by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf(controller.savedEmail().orEmpty()) }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var displayName by remember { mutableStateOf("") }
+    var emailEdit by remember { mutableStateOf<EditText?>(null) }
+    var passwordEdit by remember { mutableStateOf<EditText?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -149,7 +163,12 @@ fun AuthScreen(controller: DriveXController) {
             else controller.login(email.trim(), password)
             busy = false
             when (res) {
-                is ApiResult.Ok -> Unit
+                is ApiResult.Ok -> {
+                    // Let the system autofill service show its "save password" prompt.
+                    runCatching {
+                        context.getSystemService(android.view.autofill.AutofillManager::class.java)?.commit()
+                    }
+                }
                 is ApiResult.Err -> error = res.message
             }
         }
@@ -184,31 +203,62 @@ fun AuthScreen(controller: DriveXController) {
             }
         }
         Spacer(Modifier.height(10.dp))
+        val nameInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME
+        val emailInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        val passwordInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val emailHints = arrayOf(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_EMAIL_ADDRESS)
+        val passwordHints = arrayOf(View.AUTOFILL_HINT_PASSWORD)
         if (signup) {
-            DxTextField(
+            AutofillTextField(
                 value = displayName,
                 onValueChange = { displayName = it },
                 label = "Name (optional)",
                 enabled = !busy,
+                inputType = nameInputType,
+                autofillHints = arrayOf(View.AUTOFILL_HINT_NAME),
+                imeAction = EditorInfo.IME_ACTION_NEXT,
+                nextField = { emailEdit },
             )
             Spacer(Modifier.height(10.dp))
         }
-        DxTextField(
+        AutofillTextField(
             value = email,
             onValueChange = { email = it },
             label = "Email",
             enabled = !busy,
-            keyboardType = KeyboardType.Email,
+            inputType = emailInputType,
+            autofillHints = emailHints,
+            imeAction = EditorInfo.IME_ACTION_NEXT,
+            nextField = { passwordEdit },
+            onView = { emailEdit = it },
         )
         Spacer(Modifier.height(10.dp))
-        DxTextField(
+        AutofillTextField(
             value = password,
             onValueChange = { password = it },
             label = "Password",
             enabled = !busy,
-            keyboardType = KeyboardType.Password,
+            inputType = passwordInputType,
+            autofillHints = passwordHints,
+            imeAction = EditorInfo.IME_ACTION_DONE,
             onDone = { submit() },
-            modifier = Modifier.fillMaxWidth(),
+            passwordVisible = passwordVisible,
+            onView = { passwordEdit = it },
+            trailing = {
+                Text(
+                    text = if (passwordVisible) "Hide" else "Show",
+                    color = colors.accentStrong,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !busy) { passwordVisible = !passwordVisible }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .semantics {
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                        },
+                )
+            },
         )
         Spacer(Modifier.height(16.dp))
         PillButton(
@@ -240,6 +290,7 @@ fun AuthScreen(controller: DriveXController) {
                 onClick = {
                     signup = !signup
                     error = null
+                    passwordVisible = false
                 },
                 enabled = !busy,
             ) {

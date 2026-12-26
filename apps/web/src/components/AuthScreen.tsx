@@ -11,6 +11,7 @@ export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [displayName, setDisplayName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -26,6 +27,7 @@ export function AuthScreen() {
   function switchMode(next: Mode) {
     setMode(next)
     setError(null)
+    setShowPassword(false)
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -120,16 +122,27 @@ export function AuthScreen() {
 
           <div className="dx-field">
             <label htmlFor="dx-password">Password</label>
-            <input
-              id="dx-password"
-              className="dx-input"
-              type="password"
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
-              required
-            />
+            <div className="dx-password-wrap">
+              <input
+                id="dx-password"
+                className="dx-input"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+                required
+              />
+              <button
+                type="button"
+                className="dx-password-toggle"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
 
           <button className="dx-btn dx-btn-primary dx-auth-submit" type="submit" disabled={pending}>
