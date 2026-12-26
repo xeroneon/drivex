@@ -87,7 +87,6 @@ export function TrashView() {
 
   return (
     <div className="dx-content">
-      <DriveFilterBar active="trash" />
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">Trash</h1>
@@ -110,6 +109,8 @@ export function TrashView() {
           </div>
         ) : null}
       </header>
+      <DriveFilterBar active="trash" />
+
 
       {query.isPending ? (
         <div className="dx-empty" aria-busy="true">

@@ -1,5 +1,5 @@
 /* DriveX service worker — offline shell + static asset cache. */
-const CACHE = 'drivex-shell-v2'
+const CACHE = 'drivex-shell-v3'
 const SHELL = [
   '/offline.html',
   '/manifest.webmanifest',
@@ -7,6 +7,7 @@ const SHELL = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
+  '/fonts/InterVariable.woff2',
 ]
 
 self.addEventListener('install', (event) => {
@@ -62,6 +63,7 @@ self.addEventListener('fetch', (event) => {
   const cacheable =
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/fonts/') ||
     url.pathname === '/favicon.svg' ||
     url.pathname === '/manifest.webmanifest'
 

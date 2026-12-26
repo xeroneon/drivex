@@ -21,12 +21,12 @@ export function AskView() {
     setBreadcrumb([{ id: '__ask__', name: 'Ask DriveX' }])
   }, [setBreadcrumb, setFolderActions])
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    const trimmed = question.trim()
+  async function runAsk(text: string) {
+    const trimmed = text.trim()
     if (!trimmed || pending) return
     setPending(true)
     setError(null)
+    setResult(null)
     try {
       setResult(await askDriveX(trimmed))
     } catch (err) {
@@ -34,6 +34,11 @@ export function AskView() {
     } finally {
       setPending(false)
     }
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    void runAsk(question)
   }
 
   const configured = statusQuery.data?.configured === true
@@ -93,6 +98,28 @@ export function AskView() {
               <span className="dx-ask-hint">Searches names and indexed text (text, PDF, Office).</span>
             </div>
           </form>
+
+          {!result && !pending ? (
+            <div className="dx-ask-suggestions" aria-label="Example questions">
+              {[
+                'Summarize the latest project notes',
+                'What did we decide about the budget?',
+                'Find files about the team offsite',
+              ].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="dx-chip-btn"
+                  onClick={() => {
+                    setQuestion(suggestion)
+                    void runAsk(suggestion)
+                  }}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {error ? (
             <div className="dx-alert" role="alert">

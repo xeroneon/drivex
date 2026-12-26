@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** (live at https://drive.xeroneon.dev on Tower; Android v1.11.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.13.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -470,6 +470,57 @@ TanStack Start web app — talk to one versioned API through one origin.
   `b7615da97c430733b9bfef57bb1b91b9c6e0d3feb7504443260787803cb4bfea`, vc 11200, same cert,
   anonymous re-download verified). Server/API/web unchanged. Manual phone QA still needed
   (airplane mode: open each view online once, go offline, verify saved rows; restore offline).
+
+## M9 — UI flow & feel polish (shipped 2026-12-26)
+
+**Research inputs (web, 2026-12-26):** Google Drive's late-2025 refresh reporting (clearer
+toolbar, redesigned file menu, modernised file-viewer navigation), NN/g breadcrumb wayfinding
+and user-control guidance, Material 3 touch-target guidance (48 dp targets, comfortable
+toolbar height), and the vendored Vercel Web Interface Guidelines (skip link, focus states,
+touch targets, `text-wrap: balance`, tabular nums, reduced motion). Vision analysis was
+unavailable in this session (OpenRouter ZDR 404), so the visual review used captured
+screenshots for the record plus computed-layout/DOM measurements and contrast math.
+
+- **M9.1 Web flow & visual polish.** (1) Real typography: self-hosted
+  `apps/web/public/fonts/InterVariable.woff2` + OFL license, `@font-face` with weight range
+  100–900 / `font-display: swap`, root `<link rel="preload" as="font">`, `font-optical-sizing`;
+  **pitfall:** `@import './files.css'` must stay before `@font-face` or browsers/Vite drop
+  the entire browser stylesheet. (2) Tokens/app CSS: slightly cooler light canvas
+  (`#f4f5f9`), calmer borders, 264px sidebar / 60px topbar, 36px controls with subtle primary
+  elevation, skip-to-files link, `#dx-main` target, `aria-current` on sidebar links,
+  interactive hover/focus on the search pill, balanced titles. (3) Hierarchy: page heading,
+  count and actions come first, then the segmented My Drive filter strip, then content —
+  applied uniformly in FolderBrowser, NodeCollection, SharedWithMeView and TrashView.
+  Removed the sidebar **New** duplicate; folder pages now have a single page-level **New**
+  menu (New folder, Upload files, Upload folder, Import Google Takeout, New document /
+  spreadsheet / presentation) with a quiet sort/view/refresh group; dialogs still accessible.
+  SharedDrivesPanel heading demoted to `h2` + `.dx-section-title` (one h1 per page). (4) Mobile:
+  header stacks title→actions, 40px header/toolbar controls, 40px filter tabs inside a
+  scrollable pill strip with edge fade, 40px card overflow buttons, wrapping Trash rows with
+  actions below, API docs table scroll-contained, 38px human-readable search chips. (5)
+  States/copy: list-view loading skeleton rows match list view; shorter empty-folder copy;
+  Ask example-question chips; Search chips now say Images/Documents/Spreadsheets/Starred/
+  Owned by me/Trash while still applying the operators. (6) `/sw.js` cache bumped
+  `drivex-shell-v3`, pre-caches the font, caches `/fonts/`. Served app CSS now ~64 KB (was
+  silently 15 KB while the import was shadowed). Live browser QA at 1440×1000 and 390×844:
+  font loaded, header→filters→grid order verified, 7-item New menu opens and New folder
+  dialog opens, no page horizontal overflow, card overflow/topbar controls 40px, Trash row
+  wraps, contrast ratios ≥4.9:1 for subtle text in light/dark, all special views have one h1;
+  screenshots in scratch `drivex-m9/m9-web-{1440,mobile}.png`. QA account `m9ui@example.com`
+  and rows removed afterwards.
+- **M9.2 Android polish (v1.13.0).** DriveScreen drops the persistent StorageMeter (drawer
+  storage summary + Settings keep it), combines offline/pending pills
+  (`N changes waiting to sync`), uses icon sort arrows with content descriptions, labels
+  grid/list toggle for TalkBack, shorter empty-folder copy; Drawer adds a custom
+  `SparkleGlyph` for Ask DriveX and separates drives from tools; AskScreen adds tappable
+  example questions and clears stale answers on new ask. Android JVM 37 green; release
+  **v1.13.0** (versionCode 11300), release 185/asset 166, APK 9,915,490 B, SHA-256
+  `f3cef637e19fc8de053eac9fef7215e56d5e00ec24a5a033a3870da43f5c26f7`, same cert, anonymous
+  re-download verified. Manual phone QA still required for visual/gesture checks.
+- **M9 remaining ideas (not blocking):** virtualise very large web file lists; gesture
+  selection / bottom action mode on Android; richer thumbnail/icon contrast testing with a
+  real screenshot review session; server-driven avatar colours; onboarding empty states for
+  brand-new accounts.
 
 ---
 

@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M8 complete** — admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload, Ask DriveX on your own inference, Android offline write queue, and share-link comment visibility toggle shipped (M7 server-wide storage done). Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 complete · M9 UI polish shipped** — M8 added admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload, Ask DriveX, Android offline write queue, and share-link comment visibility. M9 focuses on flow and finish: self-hosted Inter variable type, calmer surfaces/elevation, single page-level New menu, header-before-tabs hierarchy, refined mobile touch targets/wrapping/breadcrumbs, human-readable search chips, Ask example prompts, and matching Android navigation/empty-state polish. Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -20,7 +20,7 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.12.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.13.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
@@ -33,7 +33,9 @@ versions/activity, storage overview, offline folder cache.
 
 **M8 adds Ask DriveX:** sidebar **Ask DriveX** and Android drawer screen ask questions grounded in excerpts from files you can access (name/content FTS over text, PDF and Office imports), then call your own OpenAI-compatible inference endpoint configured with `DRIVEX_AI_BASE_URL`, `DRIVEX_AI_MODEL`, optional `DRIVEX_AI_API_KEY` / `DRIVEX_AI_TIMEOUT_MS`; answers cite source files. Without config the page explains setup and `/api/v1/ai/ask` returns 503 `ai_unavailable`.
 
-**M8 adds offline saved views (v1.12.0):** Android caches the last successful Trash, Starred, Recent and Shared with me responses per account (`collection-cache.json`), shows them offline with an **Offline — showing saved …** pill, and queues offline Trash restores alongside folder/rename/move/trash/star changes. Views never opened online show an explicit no-saved-items message; Delete forever and Empty trash remain online-only.
+**M9 UI polish (2026-12-26, web + Android v1.13.0):** web loads self-hosted `InterVariable` with preload/`font-display: swap` (cached by SW v3); light/dark tokens and button/sidebar/topbar geometry refined; every special view now runs page heading → segmented My Drive filters → content; folder actions collapse into one **New** menu (folder, uploads, Takeout, office docs) with a quiet sort/view/refresh group (sidebar duplicate removed); mobile gets 40 px header/toolbar controls, scroll-fading 40 px filter tabs, stacked header, wrapping Trash actions, contained API table, and larger overflow buttons. Search chips are human labels (Images, Documents, Starred…); Ask adds example questions. Android drops the persistent storage meter from the folder screen, adds a pending-sync pill, icon sort arrows, screen-reader labels, an Ask sparkle glyph/drawer divider, and Ask example prompts.
+
+**M8 adds offline saved views (v1.13.0):** Android caches the last successful Trash, Starred, Recent and Shared with me responses per account (`collection-cache.json`), shows them offline with an **Offline — showing saved …** pill, and queues offline Trash restores alongside folder/rename/move/trash/star changes. Views never opened online show an explicit no-saved-items message; Delete forever and Empty trash remain online-only.
 
 **M8 adds Android offline writes:** offline folder creation, rename, move, trash and star are applied optimistically to the local Room cache, persisted to `offline-mutations.json`, shown in Settings → **Offline changes**, and replayed in order when the server returns (temp folder IDs remapped for dependent operations). Ten-second foreground retry loop; permanent rejections are skipped with a count.
 
@@ -55,7 +57,7 @@ drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
 drives** + member/trash management; the sidebar lists mount/shared drives and
 read-only mounts disable write actions in Web and Android. New `apps/agent`
 package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.12.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.13.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 

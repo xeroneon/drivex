@@ -13,7 +13,8 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      { name: 'theme-color', content: '#09090d' },
+      { name: 'theme-color', content: '#09090d', media: '(prefers-color-scheme: dark)' },
+      { name: 'theme-color', content: '#f4f5f9', media: '(prefers-color-scheme: light)' },
       { title: 'DriveX' },
       { name: 'description', content: 'Your own private file drive.' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
@@ -21,6 +22,7 @@ export const Route = createRootRouteWithContext<{
       { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
     ],
     links: [
+      { rel: 'preload', href: '/fonts/InterVariable.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: tokensCss },
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },

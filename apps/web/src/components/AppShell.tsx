@@ -1,6 +1,6 @@
 import type { BreadcrumbItem, MeData } from '@drivex/contract'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLogout } from '~/hooks/useAuth'
 import { formatBytes, initialsOf, usagePercent } from '~/lib/format'
 import { Logo } from './Logo'
@@ -11,27 +11,19 @@ import { StorageModal } from './StorageModal'
 import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
-  DocumentIcon,
-  DownloadIcon,
   FolderIcon,
-  FolderPlusIcon,
   KeyIcon,
   LogOutIcon,
   MenuIcon,
-  PlusIcon,
-  PresentationIcon,
   SearchIcon,
-  SpreadsheetIcon,
   ShieldIcon,
   SparkleIcon,
-  UploadIcon,
   UsersIcon,
 } from './icons'
 
 export function AppShell({ me, children }: { me: MeData; children: ReactNode }) {
   const navigate = useNavigate()
   const [navOpen, setNavOpen] = useState(false)
-  const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [storageOpen, setStorageOpen] = useState(false)
   const [hotkeyLabel, setHotkeyLabel] = useState('⌘K')
   const [folderActions, setFolderActions] = useState<FolderActions | null>(null)
@@ -39,7 +31,6 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>(() =>
     rootDrive ? [{ id: rootDrive.rootNodeId, name: rootDrive.name }] : [],
   )
-  const newMenuRef = useRef<HTMLDivElement>(null)
   const logout = useLogout()
   const user = me.user
   const closeNav = () => setNavOpen(false)
@@ -87,26 +78,11 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
     [breadcrumb, folderActions],
   )
 
-  useEffect(() => {
-    if (!newMenuOpen) return
-    function onPointerDown(event: MouseEvent) {
-      if (newMenuRef.current && !newMenuRef.current.contains(event.target as Node)) {
-        setNewMenuOpen(false)
-      }
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setNewMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [newMenuOpen])
-
   return (
     <ShellContext.Provider value={shellValue}>
+      <a href="#dx-main" className="dx-skip-link">
+        Skip to files
+      </a>
       <div className={`dx-shell${navOpen ? ' dx-nav-open' : ''}`}>
         {navOpen ? (
           <button
@@ -128,113 +104,11 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
             </Link>
           </div>
 
-          <div className="dx-sidebar-new" ref={newMenuRef}>
-            <button
-              type="button"
-              className="dx-btn dx-btn-primary dx-new-btn"
-              disabled={!folderActions}
-              title={folderActions ? 'Create a folder or upload files' : 'Open a folder to add items'}
-              aria-expanded={newMenuOpen}
-              onClick={() => setNewMenuOpen((open) => !open)}
-            >
-              <PlusIcon size={16} />
-              New
-            </button>
-            {newMenuOpen && folderActions ? (
-              <div className="dx-new-menu" role="menu" aria-label="Create new">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.newFolder()
-                  }}
-                >
-                  <FolderPlusIcon size={15} />
-                  New folder
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.uploadFiles()
-                  }}
-                >
-                  <UploadIcon size={15} />
-                  Upload files
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.uploadFolder()
-                  }}
-                >
-                  <FolderIcon size={15} />
-                  Upload folder
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.importTakeout()
-                  }}
-                >
-                  <DownloadIcon size={15} />
-                  Import Google Takeout
-                </button>
-                <div className="dx-new-menu-sep" role="separator" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.newDocument()
-                  }}
-                >
-                  <DocumentIcon size={15} />
-                  Document
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.newSpreadsheet()
-                  }}
-                >
-                  <SpreadsheetIcon size={15} />
-                  Spreadsheet
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="dx-menu-item"
-                  onClick={() => {
-                    setNewMenuOpen(false)
-                    folderActions.newPresentation()
-                  }}
-                >
-                  <PresentationIcon size={15} />
-                  Presentation
-                </button>
-              </div>
-            ) : null}
-          </div>
-
           <nav className="dx-nav" aria-label="Drive">
             <Link
               to="/"
               className={`dx-nav-item${onMyDriveFilter || (onDrive && activeDriveId === rootDrive?.rootNodeId) ? ' is-active' : ''}`}
+              aria-current={onMyDriveFilter || (onDrive && activeDriveId === rootDrive?.rootNodeId) ? 'page' : undefined}
               onClick={closeNav}
             >
               <FolderIcon size={18} />
@@ -262,17 +136,21 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                   </Link>
                 ))
               : null}
+            <div className="dx-nav-sep" aria-hidden="true" />
             <Link
               to="/ask"
               className={`dx-nav-item${onAsk ? ' is-active' : ''}`}
+              aria-current={onAsk ? 'page' : undefined}
               onClick={closeNav}
             >
               <SparkleIcon size={18} />
               <span>Ask DriveX</span>
             </Link>
+            <div className="dx-nav-sep" aria-hidden="true" />
             <Link
               to="/developers"
               className={`dx-nav-item${onDevelopers ? ' is-active' : ''}`}
+              aria-current={onDevelopers ? 'page' : undefined}
               onClick={closeNav}
             >
               <KeyIcon size={18} />
@@ -282,6 +160,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               <Link
                 to="/admin"
                 className={`dx-nav-item${onAdmin ? ' is-active' : ''}`}
+                aria-current={onAdmin ? 'page' : undefined}
                 onClick={closeNav}
               >
                 <ShieldIcon size={18} />
@@ -380,7 +259,9 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               </Link>
             </div>
           </header>
-          <main className="dx-main-body">{children}</main>
+          <main className="dx-main-body" id="dx-main" tabIndex={-1}>
+            {children}
+          </main>
         </div>
 
         <UploadTray />

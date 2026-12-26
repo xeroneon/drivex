@@ -54,11 +54,12 @@ fun AskScreen(controller: DriveXController) {
         }
     }
 
-    fun ask() {
-        val trimmed = question.trim()
+    fun ask(text: String = question) {
+        val trimmed = text.trim()
         if (trimmed.isEmpty() || busy) return
         busy = true
         error = null
+        answer = null
         scope.launch {
             when (val res = controller.askDrive(trimmed)) {
                 is ApiResult.Ok -> answer = res.value
@@ -119,6 +120,25 @@ fun AskScreen(controller: DriveXController) {
                         lineHeight = 15.sp,
                         modifier = Modifier.padding(top = 10.dp),
                     )
+                }
+                if (answer == null && !busy) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Try asking", color = colors.textSubtle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        listOf(
+                            "Summarize the latest project notes",
+                            "What did we decide about the budget?",
+                            "Find files about the team offsite",
+                        ).forEach { suggestion ->
+                            PillButton(
+                                label = suggestion,
+                                enabled = !busy,
+                                onClick = {
+                                    question = suggestion
+                                    ask(suggestion)
+                                },
+                            )
+                        }
+                    }
                 }
                 if (error != null) {
                     Text(error!!, color = colors.danger, fontSize = 13.sp, lineHeight = 18.sp)

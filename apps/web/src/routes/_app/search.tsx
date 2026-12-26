@@ -6,13 +6,12 @@ import { useSearch } from '~/hooks/files'
 import { ApiClientError } from '~/lib/api'
 
 const SUGGESTIONS = [
-  'type:image',
-  'type:document',
-  'type:spreadsheet',
-  'is:starred',
-  'owner:me',
-  'is:trashed',
-  'modified:>2026-01-01',
+  { label: 'Images', value: 'type:image' },
+  { label: 'Documents', value: 'type:document' },
+  { label: 'Spreadsheets', value: 'type:spreadsheet' },
+  { label: 'Starred', value: 'is:starred' },
+  { label: 'Owned by me', value: 'owner:me' },
+  { label: 'Trash', value: 'is:trashed' },
 ]
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -81,7 +80,7 @@ function SearchPage() {
           type="search"
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Search names and file contents, then refine with filters…"
+          placeholder="Search files and contents…"
           aria-label="Search your drive"
           autoFocus
           autoComplete="off"
@@ -95,12 +94,12 @@ function SearchPage() {
       <div className="dx-search-chips" aria-label="Search filters">
         {SUGGESTIONS.map((suggestion) => (
           <button
-            key={suggestion}
+            key={suggestion.value}
             type="button"
             className="dx-chip-btn"
-            onClick={() => applySuggestion(suggestion)}
+            onClick={() => applySuggestion(suggestion.value)}
           >
-            {suggestion}
+            {suggestion.label}
           </button>
         ))}
       </div>

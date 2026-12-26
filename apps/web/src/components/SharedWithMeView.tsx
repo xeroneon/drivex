@@ -66,7 +66,6 @@ export function SharedWithMeView() {
 
   return (
     <div className="dx-content dx-collection">
-      <DriveFilterBar active="shared" />
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">Shared with me</h1>
@@ -90,6 +89,8 @@ export function SharedWithMeView() {
           </button>
         </div>
       </header>
+      <DriveFilterBar active="shared" />
+
 
       {query.isPending ? (
         <div className="dx-collection-list" aria-hidden="true">

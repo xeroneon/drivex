@@ -188,7 +188,6 @@ export function NodeCollection({
 
   return (
     <div className="dx-content dx-collection">
-      {filterActive ? <DriveFilterBar active={filterActive} /> : null}
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">{title}</h1>
@@ -215,6 +214,8 @@ export function NodeCollection({
           ) : null}
         </div>
       </header>
+      {filterActive ? <DriveFilterBar active={filterActive} /> : null}
+
 
       {topContent}
 

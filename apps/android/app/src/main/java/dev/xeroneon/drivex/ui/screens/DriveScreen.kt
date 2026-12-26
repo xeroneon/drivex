@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
@@ -72,6 +73,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,7 +106,6 @@ import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.SheetAction
 import dev.xeroneon.drivex.ui.components.StatusPill
-import dev.xeroneon.drivex.ui.components.StorageMeter
 import dev.xeroneon.drivex.ui.components.TextInputDialog
 import dev.xeroneon.drivex.ui.components.UploadGlyph
 import dev.xeroneon.drivex.ui.theme.LocalDx
@@ -260,17 +262,22 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             DriveFilterRow(controller, DriveFilter.ALL)
         }
 
-        if (controller.offline) {
-            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
-                StatusPill("Offline — showing cached folders", colors.warning)
+        if (controller.offline || controller.pendingOfflineCount > 0) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (controller.offline) {
+                    StatusPill("Offline — showing cached folders", colors.warning)
+                }
+                if (controller.pendingOfflineCount > 0) {
+                    StatusPill(
+                        "${controller.pendingOfflineCount} ${if (controller.pendingOfflineCount == 1) "change" else "changes"} waiting to sync",
+                        colors.accentStrong,
+                    )
+                }
             }
         }
-
-        StorageMeter(
-            used = session.storage.usedBytes,
-            quota = session.storage.quotaBytes,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
 
         // ── Actions row ─────────────────────────────────────────────────────
         Row(
@@ -320,11 +327,17 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             Box {
                 TextButton(onClick = { sortMenu = true }) {
                     Text(
-                        "${sortLabel(sortField)} ${if (sortOrder == SortOrder.ASC) "↑" else "↓"}",
+                        sortLabel(sortField),
                         color = colors.textMuted,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                    )
+                    Icon(
+                        if (sortOrder == SortOrder.ASC) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (sortOrder == SortOrder.ASC) "Ascending" else "Descending",
+                        tint = colors.textSubtle,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
                 DropdownMenu(
@@ -357,7 +370,12 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     )
                 }
             }
-            IconButton(onClick = { gridMode = !gridMode }) {
+            IconButton(
+                onClick = { gridMode = !gridMode },
+                modifier = Modifier.semantics {
+                    contentDescription = if (gridMode) "Switch to list view" else "Switch to grid view"
+                },
+            ) {
                 if (gridMode) GridGlyph(tint = colors.textMuted) else ListGlyph(tint = colors.textMuted)
             }
             IconButton(onClick = { scope.launch { controller.refreshFolder(folderId) } }) {
@@ -426,7 +444,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             if (readOnly) "This mount is read-only. Copy files out to My Drive to edit them."
-                            else "Upload files or a folder from your phone, or create a folder. Everything stays on your server.",
+                            else "Upload files or a folder, or create a folder to get started.",
                             color = colors.textMuted,
                             fontSize = 13.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

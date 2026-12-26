@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -435,5 +436,37 @@ fun CopyGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.accen
             lineTo(w * 0.36f, h * 0.62f)
         }
         drawPath(back, tint, style = stroke)
+    }
+}
+
+
+@Composable
+fun SparkleGlyph(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Canvas(modifier = modifier.size(20.dp)) {
+        val s = size.minDimension / 24f
+        val big = Path().apply {
+            moveTo(10f * s, 2.5f * s)
+            lineTo(12.2f * s, 8.4f * s)
+            lineTo(18f * s, 10.5f * s)
+            lineTo(12.2f * s, 12.6f * s)
+            lineTo(10f * s, 18.5f * s)
+            lineTo(7.8f * s, 12.6f * s)
+            lineTo(2f * s, 10.5f * s)
+            lineTo(7.8f * s, 8.4f * s)
+            close()
+        }
+        drawPath(big, tint)
+        val small = Path().apply {
+            moveTo(18.5f * s, 14.5f * s)
+            lineTo(19.4f * s, 16.9f * s)
+            lineTo(21.5f * s, 17.8f * s)
+            lineTo(19.4f * s, 18.7f * s)
+            lineTo(18.5f * s, 21f * s)
+            lineTo(17.6f * s, 18.7f * s)
+            lineTo(15.5f * s, 17.8f * s)
+            lineTo(17.6f * s, 16.9f * s)
+            close()
+        }
+        drawPath(small, tint.copy(alpha = 0.75f))
     }
 }

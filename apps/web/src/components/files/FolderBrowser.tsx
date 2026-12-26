@@ -26,7 +26,13 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
+  DocumentIcon,
+  DownloadIcon,
+  FolderIcon,
   FolderPlusIcon,
+  PlusIcon,
+  PresentationIcon,
+  SpreadsheetIcon,
   GridIcon,
   ListIcon,
   MoreIcon,
@@ -71,7 +77,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const { enqueue } = useUploads()
-  const { setBreadcrumb, setFolderActions } = useShell()
+  const { setBreadcrumb, setFolderActions, folderActions } = useShell()
   const me = useMe()
   const rootDrive = me.data?.drives.find((drive) => drive.kind === 'personal') ?? me.data?.drives[0]
   const rootId = rootDrive?.rootNodeId ?? ''
@@ -97,8 +103,28 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const folderInputRef = useRef<HTMLInputElement | null>(null)
   const takeoutInputRef = useRef<HTMLInputElement | null>(null)
   const [takeoutBusy, setTakeoutBusy] = useState(false)
+  const [newMenuOpen, setNewMenuOpen] = useState(false)
+  const newMenuRef = useRef<HTMLDivElement | null>(null)
   const sortMenuRef = useRef<HTMLDivElement | null>(null)
   const dragDepth = useRef(0)
+
+  useEffect(() => {
+    if (!newMenuOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (newMenuRef.current && !newMenuRef.current.contains(event.target as Node)) {
+        setNewMenuOpen(false)
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setNewMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [newMenuOpen])
 
   const childrenQuery = useChildren(nodeId, sort, order)
   const data = childrenQuery.data
@@ -631,7 +657,6 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      {inMyDrive ? <DriveFilterBar active="all" /> : null}
       <input
         ref={fileInputRef}
         type="file"
@@ -731,33 +756,109 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
             <div className="dx-toolbar">
               {!readOnly ? (
                 <>
-                  <button
-                    type="button"
-                    className="dx-btn dx-btn-secondary dx-btn-sm"
-                    onClick={() => {
-                      setDialogError(null)
-                      setDialog({ mode: 'folder' })
-                    }}
-                  >
-                    <FolderPlusIcon size={15} />
-                    New folder
-                  </button>
-                  <button
-                    type="button"
-                    className="dx-btn dx-btn-primary dx-btn-sm"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <UploadIcon size={15} />
-                    Upload
-                  </button>
-                  <button
-                    type="button"
-                    className="dx-btn dx-btn-secondary dx-btn-sm"
-                    onClick={() => folderInputRef.current?.click()}
-                  >
-                    <FolderPlusIcon size={15} />
-                    Upload folder
-                  </button>
+                  <div className="dx-new-wrap" ref={newMenuRef}>
+                    <button
+                      type="button"
+                      className="dx-btn dx-btn-primary dx-btn-sm"
+                      aria-haspopup="menu"
+                      aria-expanded={newMenuOpen}
+                      disabled={!folderActions}
+                      onClick={() => setNewMenuOpen((open) => !open)}
+                    >
+                      <PlusIcon size={15} />
+                      New
+                      <ChevronDownIcon size={13} />
+                    </button>
+                    {newMenuOpen && folderActions ? (
+                      <div className="dx-menu dx-new-page-menu" role="menu" aria-label="Create new">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.newFolder()
+                          }}
+                        >
+                          <FolderPlusIcon size={15} />
+                          New folder
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.uploadFiles()
+                          }}
+                        >
+                          <UploadIcon size={15} />
+                          Upload files
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.uploadFolder()
+                          }}
+                        >
+                          <FolderIcon size={15} />
+                          Upload folder
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.importTakeout()
+                          }}
+                        >
+                          <DownloadIcon size={15} />
+                          Import Google Takeout
+                        </button>
+                        <div className="dx-new-menu-sep" role="separator" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.newDocument()
+                          }}
+                        >
+                          <DocumentIcon size={15} />
+                          New document
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.newSpreadsheet()
+                          }}
+                        >
+                          <SpreadsheetIcon size={15} />
+                          New spreadsheet
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="dx-menu-item"
+                          onClick={() => {
+                            setNewMenuOpen(false)
+                            folderActions.newPresentation()
+                          }}
+                        >
+                          <PresentationIcon size={15} />
+                          New presentation
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                   <span className="dx-toolbar-divider" aria-hidden="true" />
                 </>
               ) : (
@@ -838,14 +939,24 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
         )}
       </header>
 
+      {inMyDrive ? <DriveFilterBar active="all" /> : null}
+
       <div className={`dx-browser-layout${detailsNode ? ' has-details' : ''}`}>
         <div className="dx-browser-main">
           {childrenQuery.isPending ? (
-            <div className="dx-grid" aria-hidden="true">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <div key={index} className="dx-skeleton" />
-              ))}
-            </div>
+            view === 'grid' ? (
+              <div className="dx-grid" aria-hidden="true">
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div key={index} className="dx-skeleton" />
+                ))}
+              </div>
+            ) : (
+              <div className="dx-skeleton-rows" aria-hidden="true">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="dx-skeleton dx-skeleton-row" />
+                ))}
+              </div>
+            )
           ) : childrenQuery.isError ? (
             <div className="dx-empty" role="alert">
               <div className="dx-empty-glow">
@@ -879,8 +990,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
               </div>
               <h2 className="dx-empty-title">This folder is empty</h2>
               <p className="dx-empty-text">
-                Drop files or folders here, paste from your clipboard, or use the buttons below. Everything
-                stays on your server.
+                Drop files or folders here, or upload something to get started.
               </p>
               <div className="dx-empty-actions">
                 <button

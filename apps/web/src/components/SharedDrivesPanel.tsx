@@ -227,7 +227,7 @@ export function SharedDrivesPanel() {
     <div className="dx-content dx-shared-drives-panel">
       <header className="dx-page-head">
         <div className="dx-page-heading">
-          <h1 className="dx-page-title">Shared drives</h1>
+          <h2 className="dx-page-title dx-section-title">Shared drives</h2>
           <p className="dx-page-sub">
             Team spaces where members share folders and files. Shared drive content belongs to the team.
           </p>

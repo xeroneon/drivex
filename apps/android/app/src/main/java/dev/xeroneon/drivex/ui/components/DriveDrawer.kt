@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -145,11 +144,14 @@ fun DriveXDrawer(controller: DriveXController) {
                         },
                     )
                 }
+                Spacer(Modifier.height(6.dp))
+                HorizontalDivider(color = colors.border)
+                Spacer(Modifier.height(8.dp))
                 DrawerItem(
                     label = "Ask DriveX",
                     selected = current == Screen.Ask,
                     onClick = { controller.drawerNavigate(Screen.Ask) },
-                    icon = { tint -> Icon(Icons.Default.Search, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp)) },
+                    icon = { tint -> SparkleGlyph(modifier = Modifier.size(20.dp), tint = tint) },
                 )
                 DrawerItem(
                     label = "Notifications",
