@@ -25,6 +25,9 @@ import dev.xeroneon.drivex.data.GrantsData
 import dev.xeroneon.drivex.data.SharedWithMeItem
 import dev.xeroneon.drivex.data.ApiJson
 import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.data.CollectionCacheStore
+import dev.xeroneon.drivex.data.NodeListResult
+import dev.xeroneon.drivex.data.SharedListResult
 import dev.xeroneon.drivex.data.AiStatus
 import dev.xeroneon.drivex.data.AskAnswer
 import dev.xeroneon.drivex.data.AuthData
@@ -93,6 +96,7 @@ class DriveXController(private val app: DriveXApplication) {
     private val uploads = app.uploads
     private val inbox = app.inbox
     private val offlineQueue = OfflineQueueStore(app)
+    private val collectionCache = CollectionCacheStore(app)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var bootState by mutableStateOf<BootState>(BootState.Checking)
@@ -192,6 +196,12 @@ class DriveXController(private val app: DriveXApplication) {
                 }
                 "trash" -> if (nodeId == null) ApiResult.Err("Missing node", "validation") else {
                     when (val r = api.trashNode(s.origin, s.token, nodeId)) {
+                        is ApiResult.Ok -> ApiResult.Ok(Unit)
+                        is ApiResult.Err -> r
+                    }
+                }
+                "restore" -> if (nodeId == null) ApiResult.Err("Missing node", "validation") else {
+                    when (val r = api.restoreNode(s.origin, s.token, nodeId)) {
                         is ApiResult.Ok -> ApiResult.Ok(Unit)
                         is ApiResult.Err -> r
                     }
@@ -411,6 +421,7 @@ class DriveXController(private val app: DriveXApplication) {
             if (current != null) runCatching { api.logout(current.origin, current.token) }
             offlineQueue.clear()
             pendingOfflineCount = 0
+            collectionCache.clear()
             tokens.clear()
             prefs.clearSessionJson()
             CameraUploadJobService.cancel(app)
@@ -517,6 +528,7 @@ class DriveXController(private val app: DriveXApplication) {
     private fun toLogin() {
         offlineQueue.clear()
         pendingOfflineCount = 0
+        collectionCache.clear()
         tokens.clear()
         prefs.clearSessionJson()
         session = null
@@ -712,6 +724,7 @@ class DriveXController(private val app: DriveXApplication) {
         if (trimmed.isEmpty()) return ApiResult.Err("Enter a name.")
         return when (val res = api.updateNode(s.origin, s.token, node.id, name = trimmed)) {
             is ApiResult.Ok -> {
+                collectionCache.updateRename(s.me.user.id, node.id, trimmed)
                 val parent = node.parentId ?: rootId()
                 refreshFolder(parent, showError = false)
                 if (parent != rootId()) refreshFolder(rootId(), showError = false)
@@ -719,6 +732,7 @@ class DriveXController(private val app: DriveXApplication) {
             }
             is ApiResult.Err -> if (res.code == "network_error") {
                 repo.optimisticRename(node.id, trimmed)
+                collectionCache.updateRename(s.me.user.id, node.id, trimmed)
                 enqueueOffline(OfflineMutation(id = "", op = "rename", nodeId = node.id, name = trimmed))
             } else res
         }
@@ -728,6 +742,7 @@ class DriveXController(private val app: DriveXApplication) {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.trashNode(s.origin, s.token, node.id)) {
             is ApiResult.Ok -> {
+                collectionCache.addTrash(s.me.user.id, node)
                 val parent = node.parentId ?: rootId()
                 refreshFolder(parent, showError = false)
                 refreshMeQuiet()
@@ -735,6 +750,7 @@ class DriveXController(private val app: DriveXApplication) {
             }
             is ApiResult.Err -> if (res.code == "network_error") {
                 repo.optimisticTrash(node.id)
+                collectionCache.addTrash(s.me.user.id, node)
                 enqueueOffline(OfflineMutation(id = "", op = "trash", nodeId = node.id))
             } else res
         }
@@ -767,23 +783,39 @@ class DriveXController(private val app: DriveXApplication) {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.restoreNode(s.origin, s.token, node.id)) {
             is ApiResult.Ok -> {
+                collectionCache.removeFromTrash(s.me.user.id, node.id)
                 refreshFolder(rootId(), showError = false)
                 refreshMeQuiet()
                 ApiResult.Ok(Unit)
             }
-            is ApiResult.Err -> res
+            is ApiResult.Err -> if (res.code == "network_error") {
+                repo.optimisticRestore(node.id)
+                collectionCache.removeFromTrash(s.me.user.id, node.id)
+                enqueueOffline(OfflineMutation(id = "", op = "restore", nodeId = node.id))
+            } else res
         }
     }
 
     suspend fun loadTrash(): ApiResult<TrashData> {
         val s = session ?: return ApiResult.Err("Not signed in.")
-        return api.trash(s.origin, s.token)
+        return when (val res = api.trash(s.origin, s.token)) {
+            is ApiResult.Ok -> {
+                offline = false
+                collectionCache.saveTrash(s.me.user.id, res.value)
+                ApiResult.Ok(res.value)
+            }
+            is ApiResult.Err -> if (res.code == "network_error") {
+                offline = true
+                collectionCache.loadTrash(s.me.user.id)?.let { ApiResult.Ok(it) } ?: res
+            } else res
+        }
     }
 
     suspend fun deleteForever(node: NodeSummary): ApiResult<Unit> {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.deleteForever(s.origin, s.token, node.id)) {
             is ApiResult.Ok -> {
+                collectionCache.removeFromTrash(s.me.user.id, node.id)
                 val parent = node.parentId ?: rootId()
                 refreshFolder(parent, showError = false)
                 refreshFolder(rootId(), showError = false)
@@ -798,6 +830,7 @@ class DriveXController(private val app: DriveXApplication) {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.emptyTrash(s.origin, s.token)) {
             is ApiResult.Ok -> {
+                collectionCache.clearTrash(s.me.user.id)
                 refreshFolder(rootId(), showError = false)
                 refreshMeQuiet()
                 ApiResult.Ok(res.value.deleted)
@@ -808,19 +841,33 @@ class DriveXController(private val app: DriveXApplication) {
 
     // ── Discovery (M3) ──────────────────────────────────────────────────────
 
-    suspend fun loadStarred(): ApiResult<List<NodeSummary>> {
+    suspend fun loadStarred(): ApiResult<NodeListResult> {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.starred(s.origin, s.token)) {
-            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
-            is ApiResult.Err -> res
+            is ApiResult.Ok -> {
+                offline = false
+                collectionCache.saveStarred(s.me.user.id, res.value.items)
+                ApiResult.Ok(NodeListResult(res.value.items))
+            }
+            is ApiResult.Err -> if (res.code == "network_error") {
+                offline = true
+                collectionCache.loadStarred(s.me.user.id)?.let { ApiResult.Ok(it) } ?: res
+            } else res
         }
     }
 
-    suspend fun loadRecent(): ApiResult<List<NodeSummary>> {
+    suspend fun loadRecent(): ApiResult<NodeListResult> {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.recent(s.origin, s.token)) {
-            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
-            is ApiResult.Err -> res
+            is ApiResult.Ok -> {
+                offline = false
+                collectionCache.saveRecent(s.me.user.id, res.value.items)
+                ApiResult.Ok(NodeListResult(res.value.items))
+            }
+            is ApiResult.Err -> if (res.code == "network_error") {
+                offline = true
+                collectionCache.loadRecent(s.me.user.id)?.let { ApiResult.Ok(it) } ?: res
+            } else res
         }
     }
 
@@ -833,11 +880,13 @@ class DriveXController(private val app: DriveXApplication) {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.setStar(s.origin, s.token, node.id, !node.starred)) {
             is ApiResult.Ok -> {
+                collectionCache.updateStar(s.me.user.id, node.copy(starred = !node.starred))
                 if (node.parentId != null) refreshFolder(node.parentId, showError = false)
                 ApiResult.Ok(Unit)
             }
             is ApiResult.Err -> if (res.code == "network_error") {
                 repo.optimisticStar(node.id, !node.starred)
+                collectionCache.updateStar(s.me.user.id, node.copy(starred = !node.starred))
                 enqueueOffline(OfflineMutation(id = "", op = "star", nodeId = node.id, starred = !node.starred))
             } else res
         }
@@ -890,11 +939,18 @@ class DriveXController(private val app: DriveXApplication) {
 
     // ── Sharing & admin (M4) ───────────────────────────────────────────────
 
-    suspend fun loadSharedWithMe(): ApiResult<List<SharedWithMeItem>> {
+    suspend fun loadSharedWithMe(): ApiResult<SharedListResult> {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.sharedWithMe(s.origin, s.token)) {
-            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
-            is ApiResult.Err -> res
+            is ApiResult.Ok -> {
+                offline = false
+                collectionCache.saveShared(s.me.user.id, res.value.items)
+                ApiResult.Ok(SharedListResult(res.value.items))
+            }
+            is ApiResult.Err -> if (res.code == "network_error") {
+                offline = true
+                collectionCache.loadShared(s.me.user.id)?.let { ApiResult.Ok(it) } ?: res
+            } else res
         }
     }
 

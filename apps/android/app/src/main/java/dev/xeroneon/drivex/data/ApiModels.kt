@@ -134,7 +134,13 @@ data class UploadEnvelope(val upload: UploadStatus)
 data class DeleteNodeData(val id: String, val trashed: Boolean = true)
 
 @Serializable
-data class TrashData(val items: List<NodeSummary>, val retentionDays: Int = 30)
+data class TrashData(val items: List<NodeSummary>, val retentionDays: Int = 30, val fromCache: Boolean = false)
+
+/** Result of a Starred/Recent listing, possibly served from the on-device collection cache. */
+data class NodeListResult(val items: List<NodeSummary>, val fromCache: Boolean = false, val savedAt: Long = 0)
+
+/** Result of Shared with me, possibly served from the on-device collection cache. */
+data class SharedListResult(val items: List<SharedWithMeItem>, val fromCache: Boolean = false, val savedAt: Long = 0)
 
 @Serializable
 data class StarData(val id: String, val starred: Boolean)

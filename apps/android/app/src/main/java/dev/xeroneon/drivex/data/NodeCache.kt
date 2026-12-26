@@ -106,6 +106,9 @@ interface NodeDao {
     @Query("UPDATE cached_nodes SET inTrash = 1, trashedAt = :now WHERE id = :nodeId")
     suspend fun trashNode(nodeId: String, now: String)
 
+    @Query("UPDATE cached_nodes SET inTrash = 0, trashedAt = NULL WHERE id = :nodeId")
+    suspend fun restoreNode(nodeId: String)
+
     @Query("UPDATE cached_nodes SET starred = :starred WHERE id = :nodeId")
     suspend fun starNode(nodeId: String, starred: Boolean)
 

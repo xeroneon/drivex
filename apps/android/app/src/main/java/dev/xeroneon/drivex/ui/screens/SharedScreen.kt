@@ -54,6 +54,7 @@ import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
+import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
 import kotlinx.coroutines.launch
 
@@ -73,6 +74,7 @@ fun SharedScreen(controller: DriveXController) {
     var items by remember { mutableStateOf<List<SharedWithMeItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(false) }
 
     fun load() {
         if (loading) return
@@ -80,7 +82,10 @@ fun SharedScreen(controller: DriveXController) {
         error = null
         scope.launch {
             when (val res = controller.loadSharedWithMe()) {
-                is ApiResult.Ok -> items = res.value
+                is ApiResult.Ok -> {
+                    items = res.value.items
+                    fromCache = res.value.fromCache
+                }
                 is ApiResult.Err -> error = res.message
             }
             loading = false
@@ -105,12 +110,23 @@ fun SharedScreen(controller: DriveXController) {
             },
         )
         DriveFilterRow(controller, DriveFilter.SHARED)
+        if (fromCache) {
+            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                StatusPill("Offline — showing saved shared items", colors.warning)
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 loading && items == null -> LoadingBox("Loading shared items…", Modifier.align(Alignment.Center))
                 error != null && items == null -> MessageState(
                     title = "Couldn't load shared items",
                     body = error!!,
+                    modifier = Modifier.align(Alignment.Center),
+                    action = { PillButton(label = "Try again", onClick = { load() }) },
+                )
+                items?.isEmpty() == true && fromCache -> MessageState(
+                    title = "No saved shared items yet",
+                    body = "You're offline and Shared with me hasn't been cached on this device yet. Open it once while online and its items will be available offline.",
                     modifier = Modifier.align(Alignment.Center),
                     action = { PillButton(label = "Try again", onClick = { load() }) },
                 )

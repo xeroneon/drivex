@@ -48,6 +48,7 @@ import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
+import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
 import kotlinx.coroutines.launch
 
@@ -58,6 +59,7 @@ fun TrashScreen(controller: DriveXController) {
     var items by remember { mutableStateOf<List<NodeSummary>?>(null) }
     var retentionDays by remember { mutableStateOf(30) }
     var error by remember { mutableStateOf<String?>(null) }
+    var fromCache by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var busyId by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<NodeSummary?>(null) }
@@ -72,6 +74,7 @@ fun TrashScreen(controller: DriveXController) {
                 is ApiResult.Ok -> {
                     items = res.value.items
                     retentionDays = res.value.retentionDays
+                    fromCache = res.value.fromCache
                 }
                 is ApiResult.Err -> error = res.message
             }
@@ -102,12 +105,22 @@ fun TrashScreen(controller: DriveXController) {
             },
         )
         DriveFilterRow(controller, DriveFilter.TRASH)
+        if (fromCache) {
+            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                StatusPill("Offline — showing saved trash", colors.warning)
+            }
+        }
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             when {
                 loading && items == null -> LoadingBox("Loading trash…")
                 error != null && items == null -> MessageState(
                     title = "Couldn't load the trash",
                     body = error!!,
+                    action = { PillButton(label = "Try again", onClick = { load() }) },
+                )
+                items?.isEmpty() == true && fromCache -> MessageState(
+                    title = "No saved trash yet",
+                    body = "You're offline and Trash hasn't been cached on this device yet. Open Trash once while online and its items will be available offline.",
                     action = { PillButton(label = "Try again", onClick = { load() }) },
                 )
                 items?.isEmpty() == true -> MessageState(
@@ -189,7 +202,7 @@ fun TrashScreen(controller: DriveXController) {
                                             scope.launch {
                                                 when (val res = controller.restoreNode(node)) {
                                                     is ApiResult.Ok -> {
-                                                        controller.showNotice("Restored “${node.name}”")
+                                                        controller.showNotice(if (controller.offline) "Restore queued for “${node.name}” — will sync when online" else "Restored “${node.name}”")
                                                         load()
                                                     }
                                                     is ApiResult.Err -> error = res.message

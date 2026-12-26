@@ -66,6 +66,7 @@ import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.SheetAction
+import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,6 +87,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
 
     var items by remember(mode) { mutableStateOf<List<NodeSummary>>(emptyList()) }
     var loaded by remember(mode) { mutableStateOf(mode == DiscoveryMode.SEARCH) }
+    var fromCache by remember(mode) { mutableStateOf(false) }
     var loading by remember(mode) { mutableStateOf(false) }
     var error by remember(mode) { mutableStateOf<String?>(null) }
     var searchErrors by remember(mode) { mutableStateOf<List<String>>(emptyList()) }
@@ -105,11 +107,11 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
         error = null
         when (mode) {
             DiscoveryMode.STARRED -> when (val r = controller.loadStarred()) {
-                is ApiResult.Ok -> { items = r.value; loaded = true }
+                is ApiResult.Ok -> { items = r.value.items; fromCache = r.value.fromCache; loaded = true }
                 is ApiResult.Err -> error = r.message
             }
             DiscoveryMode.RECENT -> when (val r = controller.loadRecent()) {
-                is ApiResult.Ok -> { items = r.value; loaded = true }
+                is ApiResult.Ok -> { items = r.value.items; fromCache = r.value.fromCache; loaded = true }
                 is ApiResult.Err -> error = r.message
             }
             else -> Unit
@@ -178,6 +180,11 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                 if (mode == DiscoveryMode.STARRED) DriveFilter.STARRED else DriveFilter.RECENT,
             )
         }
+        if (mode != DiscoveryMode.SEARCH && fromCache) {
+            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                StatusPill("Offline — showing saved ${title.lowercase()}", colors.warning)
+            }
+        }
 
         if (mode == DiscoveryMode.SEARCH) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -242,6 +249,12 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                     action = { PillButton(label = "Try again", onClick = { reloadView() }) },
                 )
                 !loaded -> LoadingBox("Loading…", Modifier.align(Alignment.Center))
+                items.isEmpty() && fromCache && mode != DiscoveryMode.SEARCH -> MessageState(
+                    title = "No saved ${title.lowercase()} yet",
+                    body = "You're offline and this view hasn't been cached on this device yet. Open it once while online and it will be available offline.",
+                    modifier = Modifier.align(Alignment.Center),
+                    action = { PillButton(label = "Try again", onClick = { reloadView() }) },
+                )
                 items.isEmpty() -> MessageState(
                     title = when (mode) {
                         DiscoveryMode.STARRED -> "No starred items yet"

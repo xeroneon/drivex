@@ -455,6 +455,22 @@ TanStack Start web app — talk to one versioned API through one origin.
   SHA-256 `2258588fcd0533136a5df482cd2d8a4c39e1a3fd728fa5d05ddf388913b65b73`, versionCode 11100,
   same cert; anonymously re-downloaded and verified. M8 is complete.
 
+- **M8.9 follow-up — offline snapshots for special views (2026-12-26, Android v1.12.0).**
+  User found Trash, Recent and Shared with me showed offline UI with no items because those
+  endpoints had no cache (only folder listings were in Room). Added `data/CollectionCache.kt`
+  (`collection-cache.json`, per-user id, last successful Trash/Starred/Recent/Shared snapshots),
+  `NodeListResult`/`SharedListResult`/`TrashData.fromCache`; controller loaders save snapshots
+  online and return cached `fromCache` results on `network_error`; cache updates on star/rename/
+  trash/restore/delete/empty; sign-out/to-login clear. Trash Restore now queues offline
+  (`op:"restore"`, Room `restoreNode`, snapshot removal) and replays through the existing FIFO;
+  Delete forever / Empty trash stay online-only. Discovery/Trash/Shared screens show saved items
+  with an offline pill, and an explicit "No saved … yet" state when never cached; cached Trash
+  restore notice says queued. Android JVM 37 green; release **v1.12.0** 180/162
+  (`drivex-native-v1.12.0.apk`, 9,915,490 B, SHA-256
+  `b7615da97c430733b9bfef57bb1b91b9c6e0d3feb7504443260787803cb4bfea`, vc 11200, same cert,
+  anonymous re-download verified). Server/API/web unchanged. Manual phone QA still needed
+  (airplane mode: open each view online once, go offline, verify saved rows; restore offline).
+
 ---
 
 ## 1. What "Google Drive parity" actually decomposes into

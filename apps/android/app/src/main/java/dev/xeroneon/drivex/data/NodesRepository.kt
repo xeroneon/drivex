@@ -105,6 +105,10 @@ class NodesRepository(
         dao.starNode(nodeId, starred)
     }
 
+    suspend fun optimisticRestore(nodeId: String) {
+        dao.restoreNode(nodeId)
+    }
+
     suspend fun deleteCachedNode(nodeId: String) {
         dao.deleteNode(nodeId)
     }
