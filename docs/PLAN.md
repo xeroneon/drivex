@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.7.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.7.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -286,6 +286,31 @@ TanStack Start web app — talk to one versioned API through one origin.
   `0b3ed431afc41c154512774ed164a2094d6477b4c22844e2f61ec365c40ed046`, versionCode 10700, same
   cert. Note: PDF extraction is heuristic (no external parser); mounted-volume files and files
   uploaded before M8.2 are not content-indexed until re-uploaded/reindexed.
+
+- **M8.3 — Rate limiting, web device sessions, folder uploads (2026-12-26).** DB additive
+  `rate_limits(key PK, attempts, window_started_at, locked_until)` with `rateLimitCheck` /
+  `rateLimitFailure` / `rateLimitClear` / `pruneRateLimits` (maintenance sweep). Sign-in locks
+  5 failed attempts per normalized email and 20 per IP in 15 min for 15 min; link unlock locks
+  10 per grant and 30 per IP in 15 min for 15 min; blocked requests get
+  `429 rate_limited` + `Retry-After` and `retryAfterSeconds`; successes clear keys, invalid
+  password failures count, blocked logins are audited (`auth.login_blocked`). Error code
+  `rate_limited` added to contract. Web Developers adds **Devices & sessions** using existing
+  `/api/v1/auth/sessions` (GET/DELETE), current-device chip, refresh, sign out other devices.
+  Web folder upload: `lib/folderUpload.ts` builds nested trees from `webkitRelativePath` and
+  reads dropped entries via `webkitGetAsEntry`/`createReader`; FolderBrowser adds hidden
+  `webkitdirectory` input, **Upload folder** toolbar button + sidebar New menu action, and
+  drag/drop folder traversal that creates folders via API, dedupes sibling names, enqueues
+  files per created folder, and still queues plain files; read-only mounts keep uploads
+  disabled. Tests: **182 TS** (core 35, contract 33, db 18, web 12, api 80, agent 4) + Android
+  JVM 37, including `m8-rate-limit.test.ts` (login lock/unlock/audit, link unlock lock/retry,
+  success clears) and `folderUpload.test.ts` (tree building, batched recursive reader). Live
+  QA on Tower: temp user device login → sessions list 2 → revoke other → 1 current; 5 bad
+  logins → correct password 429 `rate_limited` with `Retry-After`; link with password after
+  10 bad unlocks → 429; QA rows/rate_limits/audit removed. Web/API deployed live; browser
+  bundles contain Upload folder, Drop files or folders, Devices & sessions. No Android code
+  changed this slice (v1.7.0 remains current; it already has device sessions and surfaces the
+  new errors). Remaining M8: 2FA, share-link toggles beyond throttling, AI ask-your-drive,
+  Google Takeout import, offline write queue, camera auto-upload, folder upload on Android.
 
 ---
 

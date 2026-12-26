@@ -19,6 +19,9 @@ import {
   hasValidLinkSession,
   isSelfOrDescendant,
   listChildren,
+  rateLimitCheck,
+  rateLimitClear,
+  rateLimitFailure,
   type GrantRecord,
   type NodeRecord,
   type Db,
@@ -32,6 +35,8 @@ import { openBlobStream } from '../storage/blobs.ts'
 import { iso, serializeNode } from '../serialize.ts'
 
 const LINK_SESSION_TTL_MS = 12 * 60 * 60 * 1000
+const LINK_GRANT_RULE = { limit: 10, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
+const LINK_IP_RULE = { limit: 30, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
 
 function readCookie(header: string | undefined, name: string): string | null {
   if (!header) return null
@@ -147,13 +152,31 @@ export function registerPublicLinkRoutes(app: FastifyInstance, deps: RouteDeps):
     if (grant.linkPasswordHash === null) {
       return reply.send({ ok: true, data: { unlocked: true as const } })
     }
+    const attemptKeys = [`link_unlock:grant:${grant.id}`, `link_unlock:ip:${req.ip ?? 'unknown'}`]
+    const grantCheck = rateLimitCheck(db, attemptKeys[0]!, LINK_GRANT_RULE, now)
+    const ipCheck = rateLimitCheck(db, attemptKeys[1]!, LINK_IP_RULE, now)
+    const blocked = grantCheck.blocked ? grantCheck : ipCheck.blocked ? ipCheck : null
+    if (blocked) {
+      const seconds = Math.max(1, Math.ceil(blocked.retryAfterMs / 1000))
+      reply.header('retry-after', String(seconds))
+      return fail(
+        reply,
+        429,
+        ERROR_CODES.rateLimited,
+        `Too many password attempts for this link. Try again in ${seconds} second${seconds === 1 ? '' : 's'}.`,
+        { retryAfterSeconds: seconds },
+      )
+    }
     const parsed = parseBody(unlockLinkRequestSchema, req.body)
     if (!parsed.ok) {
       return fail(reply, 400, ERROR_CODES.validation, 'Enter the link password.')
     }
     if (!verifyPassword(parsed.data.password, grant.linkPasswordHash)) {
+      rateLimitFailure(db, attemptKeys[0]!, LINK_GRANT_RULE, now)
+      rateLimitFailure(db, attemptKeys[1]!, LINK_IP_RULE, now)
       return fail(reply, 401, ERROR_CODES.invalidLinkPassword, 'That password is incorrect.')
     }
+    for (const key of attemptKeys) rateLimitClear(db, key)
     const raw = newSessionToken()
     createLinkSession(db, {
       grantId: grant.id,

@@ -51,6 +51,8 @@ import type {
   NodeSummary,
   RevokeResponse,
   SearchData,
+  SessionListItem,
+  SessionsData,
   SignupRequest,
   SortField,
   SortOrder,
@@ -154,6 +156,10 @@ export function apiLogout(): Promise<LogoutResponse> {
     ok: true as const,
     data,
   }))
+}
+
+export function fetchSessions(signal?: AbortSignal): Promise<SessionsData> {
+  return apiRequest<SessionsData>('/api/v1/auth/sessions', { signal })
 }
 
 export function apiRevokeSession(id: string): Promise<RevokeResponse> {

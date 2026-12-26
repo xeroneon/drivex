@@ -9,6 +9,14 @@ import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, u
 import { ApiClientError, nodeContentUrl } from '~/lib/api'
 import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
+import {
+  entryFromDataTransferItem,
+  readDroppedDirectory,
+  readDroppedFile,
+  treeFromRelativeFiles,
+  type DroppedEntry,
+  type UploadFolderNode,
+} from '~/lib/folderUpload'
 import { useShell } from '../ShellContext'
 import { useToast } from '../Toast'
 import { useUploads } from '../UploadProvider'
@@ -86,6 +94,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
   const gridRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const folderInputRef = useRef<HTMLInputElement | null>(null)
   const sortMenuRef = useRef<HTMLDivElement | null>(null)
   const dragDepth = useRef(0)
 
@@ -156,6 +165,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
         setDialog({ mode: 'folder' })
       },
       uploadFiles: () => fileInputRef.current?.click(),
+      uploadFolder: () => folderInputRef.current?.click(),
       newDocument: () => makeTemplate('doc'),
       newSpreadsheet: () => makeTemplate('sheet'),
       newPresentation: () => makeTemplate('slide'),
@@ -256,6 +266,83 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
     },
     [children, enqueue, nodeId, readOnly],
   )
+
+  const uploadFolderTree = useCallback(
+    async (parentId: string, tree: UploadFolderNode, existingNames: Set<string>): Promise<number> => {
+      async function walk(
+        targetParentId: string,
+        node: UploadFolderNode,
+        siblingNames: Set<string>,
+      ): Promise<number> {
+        const folderName = dedupeName(node.name || 'Untitled folder', siblingNames)
+        siblingNames.add(folderName)
+        const created = await createFolderM.mutateAsync({ parentId: targetParentId, name: folderName })
+        const entries: Array<{ file: File; name: string }> = []
+        const usedFileNames = new Set<string>()
+        for (const item of node.files) {
+          const fileName = dedupeName(item.file.name || 'Untitled', usedFileNames)
+          usedFileNames.add(fileName)
+          entries.push({ file: item.file, name: fileName })
+        }
+        if (entries.length > 0) enqueue(entries, created.node.id)
+        let count = entries.length
+        for (const child of node.folders) {
+          count += await walk(created.node.id, child, new Set())
+        }
+        return count
+      }
+      return walk(parentId, tree, existingNames)
+    },
+    [createFolderM, enqueue],
+  )
+
+  const uploadFolderTrees = useCallback(
+    async (trees: UploadFolderNode[]) => {
+      if (readOnly || trees.length === 0) return
+      const existingNames = new Set(children.map((child) => child.name))
+      try {
+        let total = 0
+        for (const tree of trees) total += await uploadFolderTree(nodeId, tree, existingNames)
+        toast(
+          total > 0
+            ? `Uploading ${total} ${total === 1 ? 'file' : 'files'} from ${trees.length === 1 ? `“${trees[0]!.name}”` : `${trees.length} folders`}`
+            : `Created ${trees.length === 1 ? 'folder' : 'folders'} (empty)`,
+          'success',
+        )
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Could not create the uploaded folder.', 'error')
+      }
+    },
+    [children, nodeId, readOnly, toast, uploadFolderTree],
+  )
+
+  function handleFolderInput(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (readOnly || files.length === 0) return
+    const trees = treeFromRelativeFiles(
+      files.map((file) => ({
+        file,
+        relativePath: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
+      })),
+    )
+    void uploadFolderTrees(trees)
+  }
+
+  async function uploadDroppedEntries(entries: DroppedEntry[]) {
+    const rootFiles: File[] = []
+    const trees: UploadFolderNode[] = []
+    for (const entry of entries) {
+      if (entry.isDirectory) {
+        trees.push(await readDroppedDirectory(entry))
+      } else if (entry.isFile) {
+        const file = await readDroppedFile(entry)
+        if (file) rootFiles.push(file)
+      }
+    }
+    if (rootFiles.length > 0) queueFiles(rootFiles)
+    if (trees.length > 0) await uploadFolderTrees(trees)
+  }
 
   // Paste files from the clipboard → upload.
   useEffect(() => {
@@ -445,6 +532,14 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
     event.preventDefault()
     dragDepth.current = 0
     setDragging(false)
+    const items = event.dataTransfer.items ? Array.from(event.dataTransfer.items) : []
+    const entries = items
+      .map((item) => entryFromDataTransferItem(item))
+      .filter((entry): entry is DroppedEntry => entry !== null)
+    if (entries.some((entry) => entry.isDirectory)) {
+      void uploadDroppedEntries(entries)
+      return
+    }
     const files = Array.from(event.dataTransfer.files)
     if (files.length > 0) queueFiles(files)
   }
@@ -516,6 +611,16 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
         tabIndex={-1}
         aria-hidden="true"
         onChange={handleFileInput}
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        multiple
+        className="dx-visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleFolderInput}
+        {...({ webkitdirectory: '' } as Record<string, string>)}
       />
 
       <header className="dx-page-head">
@@ -606,6 +711,14 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                   >
                     <UploadIcon size={15} />
                     Upload
+                  </button>
+                  <button
+                    type="button"
+                    className="dx-btn dx-btn-secondary dx-btn-sm"
+                    onClick={() => folderInputRef.current?.click()}
+                  >
+                    <FolderPlusIcon size={15} />
+                    Upload folder
                   </button>
                   <span className="dx-toolbar-divider" aria-hidden="true" />
                 </>
@@ -728,7 +841,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
               </div>
               <h2 className="dx-empty-title">This folder is empty</h2>
               <p className="dx-empty-text">
-                Drop files here, paste from your clipboard, or use the buttons below. Everything
+                Drop files or folders here, paste from your clipboard, or use the buttons below. Everything
                 stays on your server.
               </p>
               <div className="dx-empty-actions">
@@ -915,7 +1028,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
             <div className="dx-dropzone" aria-hidden="true">
               <div className="dx-dropzone-card">
                 <UploadIcon size={26} />
-                <span>Drop to upload into “{folderName}”</span>
+                <span>Drop files or folders to upload into “{folderName}”</span>
               </div>
             </div>
           ) : null}

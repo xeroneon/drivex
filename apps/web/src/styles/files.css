@@ -3432,3 +3432,8 @@
     white-space: normal;
   }
 }
+
+.dx-session-current {
+  margin-left: 8px;
+  vertical-align: middle;
+}

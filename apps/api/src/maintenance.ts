@@ -7,6 +7,7 @@ import {
   listVolumes,
   purgeExpiredTrash,
   purgeMissingMountNodes,
+  pruneRateLimits,
   type Db,
 } from '@drivex/db'
 import type { ApiConfig } from './config.ts'
@@ -42,6 +43,7 @@ export function runMaintenance(
   now: number = Date.now(),
 ): MaintenanceResult {
   const purgeCutoff = now - config.trashRetentionDays * DAY_MS
+  pruneRateLimits(db, now, 24 * 60 * 60 * 1000)
   const purgedTrash = purgeExpiredTrash(db, purgeCutoff)
 
   let expiredUploads = 0

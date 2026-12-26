@@ -22,6 +22,7 @@ export const ERROR_CODES = {
   conflict: 'conflict',
   quotaExceeded: 'quota_exceeded',
   payloadTooLarge: 'payload_too_large',
+  rateLimited: 'rate_limited',
   linkPasswordRequired: 'link_password_required',
   invalidLinkPassword: 'invalid_link_password',
   onlyOfficeUnavailable: 'onlyoffice_unavailable',

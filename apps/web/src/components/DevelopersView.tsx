@@ -1,8 +1,9 @@
-import type { ApiTokenScope, ApiTokenSummary } from '@drivex/contract'
-import { useQuery } from '@tanstack/react-query'
+import type { ApiTokenScope, ApiTokenSummary, SessionListItem } from '@drivex/contract'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useCreateApiToken, useApiTokens, useRevokeApiToken } from '~/hooks/developers'
 import { useMe } from '~/hooks/useAuth'
+import { apiRevokeSession, fetchSessions } from '~/lib/api'
 import { formatDate } from '~/lib/format'
 import { CopyIcon } from './icons'
 import { useShell } from './ShellContext'
@@ -97,8 +98,30 @@ async function fetchOpenApi(): Promise<ApiDocsData> {
 export function DevelopersView() {
   const me = useMe()
   const toast = useToast()
+  const queryClient = useQueryClient()
   const { setBreadcrumb, setFolderActions } = useShell()
   const tokensQuery = useApiTokens()
+  const sessionsQuery = useQuery({
+    queryKey: ['auth-sessions'] as const,
+    queryFn: ({ signal }) => fetchSessions(signal),
+  })
+  const [revokingId, setRevokingId] = useState<string | null>(null)
+
+  async function revokeDevice(session: SessionListItem) {
+    if (session.current || revokingId) return
+    const label = session.deviceName || (session.kind === 'browser' ? 'browser session' : 'Android device')
+    if (!window.confirm(`Sign out "${label}"? It will need to sign in again.`)) return
+    setRevokingId(session.id)
+    try {
+      await apiRevokeSession(session.id)
+      toast(`Signed out ${label}`, 'success')
+      void queryClient.invalidateQueries({ queryKey: ['auth-sessions'] })
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not revoke that session.', 'error')
+    } finally {
+      setRevokingId(null)
+    }
+  }
   const createM = useCreateApiToken()
   const revokeM = useRevokeApiToken()
   const docsQuery = useQuery({ queryKey: ['openapi-docs'] as const, queryFn: fetchOpenApi, staleTime: Infinity })
@@ -213,6 +236,66 @@ export function DevelopersView() {
             </code>
           </div>
         </div>
+      </section>
+
+      <section className="dx-dev-card">
+        <div className="dx-dev-card-head">
+          <div>
+            <h2 className="dx-dev-card-title">Devices &amp; sessions</h2>
+            <p className="dx-dev-card-sub">
+              Devices currently signed in to your account. Sign out any device you no longer use.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="dx-btn dx-btn-secondary dx-btn-sm"
+            disabled={sessionsQuery.isFetching}
+            onClick={() => void sessionsQuery.refetch()}
+          >
+            Refresh
+          </button>
+        </div>
+        {sessionsQuery.isPending ? (
+          <p className="dx-dev-empty">Loading devices…</p>
+        ) : sessionsQuery.isError ? (
+          <p className="dx-dev-empty">
+            {sessionsQuery.error instanceof Error ? sessionsQuery.error.message : 'Could not load devices.'}
+          </p>
+        ) : (sessionsQuery.data?.sessions ?? []).length === 0 ? (
+          <p className="dx-dev-empty">No signed-in devices found.</p>
+        ) : (
+          <div className="dx-dev-token-list">
+            {(sessionsQuery.data?.sessions ?? []).map((session) => {
+              const label = session.deviceName || (session.kind === 'browser' ? 'Browser session' : 'Android device')
+              return (
+                <div className="dx-dev-token-row" key={session.id}>
+                  <div className="dx-dev-token-main">
+                    <span className="dx-dev-token-name">
+                      {label}
+                      {session.current ? <span className="dx-chip dx-chip-accent dx-session-current">This device</span> : null}
+                    </span>
+                    <span className="dx-dev-token-meta">
+                      Created {formatDate(session.createdAt)} · Last used {formatDate(session.lastUsedAt)} · Expires{' '}
+                      {formatDate(session.expiresAt)}
+                    </span>
+                  </div>
+                  <div className="dx-dev-scopes">
+                    <span className="dx-chip">{session.kind === 'browser' ? 'Web' : 'Android'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="dx-btn dx-btn-danger dx-btn-sm"
+                    disabled={session.current || revokingId !== null}
+                    title={session.current ? 'This is the device you are using' : `Sign out ${label}`}
+                    onClick={() => void revokeDevice(session)}
+                  >
+                    {session.current ? 'This device' : revokingId === session.id ? 'Signing out…' : 'Sign out'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       <section className="dx-dev-card">

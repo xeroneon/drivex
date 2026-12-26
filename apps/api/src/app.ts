@@ -25,6 +25,9 @@ import {
   getDriveUsage,
   listDrivesForUser,
   listSessionsForUser,
+  rateLimitCheck,
+  rateLimitClear,
+  rateLimitFailure,
   revokeSessionForUser,
   type Db,
   type Session,
@@ -73,6 +76,14 @@ function deviceNameFor(kind: SessionKind, raw: string | undefined): string | nul
 function isUniqueViolation(err: unknown): boolean {
   const code = (err as { code?: string } | null)?.code ?? ''
   return code.includes('SQLITE_CONSTRAINT')
+}
+
+const LOGIN_EMAIL_RULE = { limit: 5, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
+const LOGIN_IP_RULE = { limit: 20, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
+
+function retryMessage(prefix: string, retryAfterMs: number): string {
+  const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000))
+  return `${prefix} Try again in ${seconds} second${seconds === 1 ? '' : 's'}.`
 }
 
 export function buildApp(opts: AppOptions): FastifyInstance {
@@ -214,18 +225,37 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     }
     const body = parsed.data
     const email = normalizeEmail(body.email)
+    const loginKeys = [`login:email:${email}`, `login:ip:${req.ip ?? 'unknown'}`]
+    const emailCheck = rateLimitCheck(db, loginKeys[0]!, LOGIN_EMAIL_RULE, now())
+    const ipCheck = rateLimitCheck(db, loginKeys[1]!, LOGIN_IP_RULE, now())
+    const blocked = emailCheck.blocked ? emailCheck : ipCheck.blocked ? ipCheck : null
+    if (blocked) {
+      const seconds = Math.max(1, Math.ceil(blocked.retryAfterMs / 1000))
+      reply.header('retry-after', String(seconds))
+      writeAudit(deps, req, { email }, 'auth.login_blocked', { type: 'user', id: null }, {
+        retryAfterSeconds: seconds,
+      })
+      return fail(reply, 429, ERROR_CODES.rateLimited, retryMessage('Too many sign-in attempts.', blocked.retryAfterMs), {
+        retryAfterSeconds: seconds,
+      })
+    }
     const user = findUserByEmail(db, email)
     const valid = user
       ? verifyPassword(body.password, user.passwordHash)
       : (verifyPassword(body.password, DUMMY_PASSWORD_HASH) && false)
     if (!user || !valid) {
+      rateLimitFailure(db, loginKeys[0]!, LOGIN_EMAIL_RULE, now())
+      rateLimitFailure(db, loginKeys[1]!, LOGIN_IP_RULE, now())
       writeAudit(deps, req, { email }, 'auth.login_failed', { type: 'user', id: user?.id ?? null }, { reason: 'invalid_credentials' })
       return fail(reply, 401, ERROR_CODES.invalidCredentials, 'Email or password is incorrect.')
     }
     if (user.status !== 'active') {
+      rateLimitFailure(db, loginKeys[0]!, LOGIN_EMAIL_RULE, now())
+      rateLimitFailure(db, loginKeys[1]!, LOGIN_IP_RULE, now())
       writeAudit(deps, req, user, 'auth.login_failed', { type: 'user', id: user.id }, { reason: 'account_disabled' })
       return fail(reply, 403, ERROR_CODES.accountDisabled, 'This account is disabled.')
     }
+    for (const key of loginKeys) rateLimitClear(db, key)
     const kind: SessionKind = body.client ?? 'browser'
     const ts = now()
     const { session, token } = issueSession(user.id, kind, body.deviceName, ts)

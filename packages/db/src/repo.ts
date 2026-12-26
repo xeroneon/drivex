@@ -2920,3 +2920,89 @@ export function listAuditLog(db: Db, input: ListAuditInput = {}): { entries: Aud
     nextBefore: hasMore ? page[page.length - 1]!.id : null,
   }
 }
+
+
+// ── M8.3: persisted rate limits ─────────────────────────────────────────────
+
+export type RateLimitRule = {
+  /** Failures allowed inside the window before the key locks. */
+  limit: number
+  /** Rolling failure window length in ms. */
+  windowMs: number
+  /** How long the key stays locked after hitting the limit. */
+  lockMs: number
+}
+
+export type RateLimitState = {
+  blocked: boolean
+  retryAfterMs: number
+  remaining: number
+}
+
+type RateLimitRow = {
+  key: string
+  attempts: number
+  window_started_at: number
+  locked_until: number
+}
+
+function readRateLimit(db: Db, key: string, rule: RateLimitRule, now: number): RateLimitRow | null {
+  const row = db
+    .prepare(`SELECT key, attempts, window_started_at, locked_until FROM rate_limits WHERE key = ?`)
+    .get(key) as RateLimitRow | undefined
+  if (!row) return null
+  if (row.locked_until > 0 && row.locked_until <= now) {
+    db.prepare(`DELETE FROM rate_limits WHERE key = ?`).run(key)
+    return null
+  }
+  if (row.locked_until === 0 && now - row.window_started_at >= rule.windowMs) {
+    db.prepare(`DELETE FROM rate_limits WHERE key = ?`).run(key)
+    return null
+  }
+  return row
+}
+
+/** Check whether a key is currently locked (or has remaining attempts). */
+export function rateLimitCheck(db: Db, key: string, rule: RateLimitRule, now: number): RateLimitState {
+  const row = readRateLimit(db, key, rule, now)
+  if (!row) return { blocked: false, retryAfterMs: 0, remaining: rule.limit }
+  if (row.locked_until > now) {
+    return { blocked: true, retryAfterMs: row.locked_until - now, remaining: 0 }
+  }
+  return { blocked: false, retryAfterMs: 0, remaining: Math.max(0, rule.limit - row.attempts) }
+}
+
+/** Record one failure; locks the key once `rule.limit` failures are reached. */
+export function rateLimitFailure(db: Db, key: string, rule: RateLimitRule, now: number): RateLimitState {
+  let row = readRateLimit(db, key, rule, now)
+  if (!row) row = { key, attempts: 0, window_started_at: now, locked_until: 0 }
+  const attempts = row.attempts + 1
+  const lockedUntil = attempts >= rule.limit ? now + rule.lockMs : 0
+  db.prepare(
+    `INSERT INTO rate_limits (key, attempts, window_started_at, locked_until) VALUES (?, ?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       attempts = excluded.attempts,
+       window_started_at = excluded.window_started_at,
+       locked_until = excluded.locked_until`,
+  ).run(key, attempts, row.window_started_at, lockedUntil)
+  if (lockedUntil > now) {
+    return { blocked: true, retryAfterMs: lockedUntil - now, remaining: 0 }
+  }
+  return { blocked: false, retryAfterMs: 0, remaining: Math.max(0, rule.limit - attempts) }
+}
+
+export function rateLimitClear(db: Db, key: string): void {
+  db.prepare(`DELETE FROM rate_limits WHERE key = ?`).run(key)
+}
+
+/** Remove rows that are no longer inside a failure window or lock. */
+export function pruneRateLimits(db: Db, now: number, maxWindowMs: number): number {
+  const res = db
+    .prepare(
+      `DELETE FROM rate_limits
+        WHERE (locked_until > 0 AND locked_until <= ?)
+           OR (locked_until = 0 AND window_started_at <= ?)`,
+    )
+    .run(now, now - maxWindowMs)
+  return res.changes
+}

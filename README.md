@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M8 (admin audit & runtime settings + content-text search shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 (admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -25,6 +25,8 @@ password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Sear
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
 versions/activity, storage overview, offline folder cache.
+**M8 adds sharing/security & upload polish:** persisted rate limits now lock sign-in after 5 failed passwords per email (15 min) and link password unlock after 10 failed attempts per link (15 min), returning `429 rate_limited` with `Retry-After`; Web Developers adds **Devices & sessions** (list sessions, current badge, sign out other devices); Web supports **Upload folder** / dragging folders with recursive folder-tree creation and uploads. Android already has device sessions and shows the new rate-limit errors.
+
 **M8 adds content-text search:** uploaded/restored/copied files are text-indexed for full-text search — plain text/code/markdown/CSV/JSON/HTML, PDF (literal/Flate content streams), and Office OOXML (docx/xlsx/pptx); renames preserve indexed text and new versions replace it; `/api/v1/search` matches both names and inside-file text on web and Android. Mounted volumes and pre-existing files are not backfilled yet.
 
 **M8 adds admin platform controls:** an **Audit log** (sign-ins, failed logins, account changes, settings updates, shares, tokens, drives and mounted volumes; filterable by action/actor with cursor pagination) and **Server settings** (trash retention, missing-mount purge, default quota for new users, max upload size, sign-ups toggle) applied immediately without restart; web Admin and Android Admin screen both surface these, and the API adds `/api/v1/admin/settings` (GET/PATCH) and `/api/v1/admin/audit`.

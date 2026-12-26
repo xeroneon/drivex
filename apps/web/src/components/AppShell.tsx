@@ -163,6 +163,18 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                   <UploadIcon size={15} />
                   Upload files
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.uploadFolder()
+                  }}
+                >
+                  <FolderIcon size={15} />
+                  Upload folder
+                </button>
                 <div className="dx-new-menu-sep" role="separator" />
                 <button
                   type="button"
