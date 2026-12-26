@@ -11,7 +11,6 @@ import { StorageModal } from './StorageModal'
 import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
-  ClockIcon,
   DocumentIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -23,8 +22,6 @@ import {
   SearchIcon,
   SpreadsheetIcon,
   ShieldIcon,
-  StarIcon,
-  TrashIcon,
   UploadIcon,
   UsersIcon,
 } from './icons'
@@ -47,11 +44,8 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const onDrive = pathname.startsWith('/f/')
   const activeDriveId = breadcrumb[0]?.id
-  const onTrash = pathname === '/trash'
-  const onStarred = pathname === '/starred'
-  const onRecent = pathname === '/recent'
+  const onMyDriveFilter = ['/recent', '/starred', '/shared', '/trash'].includes(pathname)
   const onSearch = pathname === '/search'
-  const onShared = pathname === '/shared'
   const onAdmin = pathname === '/admin'
   const onDevelopers = pathname === '/developers'
 
@@ -213,7 +207,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
           <nav className="dx-nav" aria-label="Drive">
             <Link
               to="/"
-              className={`dx-nav-item${onDrive && activeDriveId === rootDrive?.rootNodeId ? ' is-active' : ''}`}
+              className={`dx-nav-item${onMyDriveFilter || (onDrive && activeDriveId === rootDrive?.rootNodeId) ? ' is-active' : ''}`}
               onClick={closeNav}
             >
               <FolderIcon size={18} />
@@ -241,38 +235,6 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                   </Link>
                 ))
               : null}
-            <Link
-              to="/recent"
-              className={`dx-nav-item${onRecent ? ' is-active' : ''}`}
-              onClick={closeNav}
-            >
-              <ClockIcon size={18} />
-              <span>Recent</span>
-            </Link>
-            <Link
-              to="/starred"
-              className={`dx-nav-item${onStarred ? ' is-active' : ''}`}
-              onClick={closeNav}
-            >
-              <StarIcon size={18} />
-              <span>Starred</span>
-            </Link>
-            <Link
-              to="/trash"
-              className={`dx-nav-item${onTrash ? ' is-active' : ''}`}
-              onClick={closeNav}
-            >
-              <TrashIcon size={18} />
-              <span>Trash</span>
-            </Link>
-            <Link
-              to="/shared"
-              className={`dx-nav-item${onShared ? ' is-active' : ''}`}
-              onClick={closeNav}
-            >
-              <UsersIcon size={18} />
-              <span>Shared with me</span>
-            </Link>
             <Link
               to="/developers"
               className={`dx-nav-item${onDevelopers ? ' is-active' : ''}`}

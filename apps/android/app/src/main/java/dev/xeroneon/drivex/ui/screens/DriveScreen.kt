@@ -92,6 +92,8 @@ import dev.xeroneon.drivex.upload.TaskStatus
 import dev.xeroneon.drivex.upload.UploadTask
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.ClockGlyph
+import dev.xeroneon.drivex.ui.components.DriveFilter
+import dev.xeroneon.drivex.ui.components.DriveFilterRow
 import dev.xeroneon.drivex.ui.components.ConfirmDialog
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.GridGlyph
@@ -171,6 +173,9 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
     }
     val folderName = folder?.name ?: session.driveName
     val readOnly = folder?.readOnly == true || children.any { it.readOnly }
+    val personalDrive = session.me.drives.firstOrNull { it.kind == "personal" }
+    val inMyDrive = personalDrive != null &&
+        (folderId == personalDrive.rootNodeId || children.firstOrNull()?.driveId == personalDrive.id)
 
     Column(
         modifier = Modifier
@@ -231,6 +236,10 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             IconButton(onClick = { controller.openSearch() }) {
                 Icon(Icons.Default.Search, contentDescription = "Search", tint = colors.textMuted)
             }
+        }
+
+        if (inMyDrive) {
+            DriveFilterRow(controller, DriveFilter.ALL)
         }
 
         if (controller.offline) {

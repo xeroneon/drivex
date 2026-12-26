@@ -121,7 +121,11 @@ fun DriveXDrawer(controller: DriveXController) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                 DrawerItem(
                     label = "My Drive",
-                    selected = current is Screen.Folder,
+                    selected = current is Screen.Folder ||
+                        current == Screen.Recent ||
+                        current == Screen.Starred ||
+                        current == Screen.Shared ||
+                        current == Screen.Trash,
                     onClick = { controller.drawerNavigate(null) },
                     icon = { tint -> FolderGlyph(modifier = Modifier.size(20.dp), tint = tint) },
                 )
@@ -141,35 +145,11 @@ fun DriveXDrawer(controller: DriveXController) {
                     )
                 }
                 DrawerItem(
-                    label = "Recent",
-                    selected = current == Screen.Recent,
-                    onClick = { controller.drawerNavigate(Screen.Recent) },
-                    icon = { tint -> ClockGlyph(modifier = Modifier.size(19.dp), tint = tint) },
-                )
-                DrawerItem(
-                    label = "Starred",
-                    selected = current == Screen.Starred,
-                    onClick = { controller.drawerNavigate(Screen.Starred) },
-                    icon = { tint -> Icon(Icons.Default.Star, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp)) },
-                )
-                DrawerItem(
-                    label = "Shared with me",
-                    selected = current == Screen.Shared,
-                    onClick = { controller.drawerNavigate(Screen.Shared) },
-                    icon = { tint -> Icon(Icons.Default.Share, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
-                )
-                DrawerItem(
                     label = "Notifications",
                     selected = current == Screen.Notifications,
                     onClick = { controller.drawerNavigate(Screen.Notifications) },
                     badge = controller.unreadNotifications,
                     icon = { tint -> Icon(Icons.Default.Notifications, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp)) },
-                )
-                DrawerItem(
-                    label = "Trash",
-                    selected = current == Screen.Trash,
-                    onClick = { controller.drawerNavigate(Screen.Trash) },
-                    icon = { tint -> Icon(Icons.Default.Delete, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp)) },
                 )
                 if (isAdmin) {
                     DrawerItem(

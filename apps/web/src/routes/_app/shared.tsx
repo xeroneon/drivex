@@ -10,8 +10,8 @@ export const Route = createFileRoute('/_app/shared')({
 function SharedPage() {
   return (
     <>
-      <SharedDrivesPanel />
       <SharedWithMeView />
+      <SharedDrivesPanel />
     </>
   )
 }

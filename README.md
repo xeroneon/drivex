@@ -20,7 +20,7 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.5.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.5.1) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
@@ -33,7 +33,7 @@ drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
 drives** + member/trash management; the sidebar lists mount/shared drives and
 read-only mounts disable write actions in Web and Android. New `apps/agent`
 package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.5.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.5.1.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 
@@ -43,7 +43,8 @@ source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone 
   browser (grid/list, sort, breadcrumbs, multi-select, context menu, details panel), rename/move
   dialogs, trash + restore, preview modal (images, PDFs, text/code, audio, video), drag-drop /
   paste / button uploads with a resumable progress tray, live storage meter (click for the
-  storage overview), Starred / Recent / Search pages, version history + activity in Details,
+  storage overview), My Drive filter tabs (All files / Recent / Starred / Shared with me / Trash)
+  in the main list area, Search page, version history + activity in Details,
   copy, Trash countdown + delete-forever / empty-trash, Share dialog (people + link
   sharing with expiry/password/download toggle), Shared with me, admin users & quotas,
   public `/s/:token` viewer, comments tab in Details (threads/replies/resolve), New →

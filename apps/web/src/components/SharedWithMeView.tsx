@@ -6,6 +6,7 @@ import { useSharedWithMe } from '~/hooks/sharing'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
 import { useShell } from './ShellContext'
+import { DriveFilterBar } from './DriveFilterBar'
 import { RefreshIcon, UsersIcon } from './icons'
 import { DetailsPanel } from './files/DetailsPanel'
 import { FileGlyph } from './files/FileGlyph'
@@ -65,6 +66,7 @@ export function SharedWithMeView() {
 
   return (
     <div className="dx-content dx-collection">
+      <DriveFilterBar active="shared" />
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">Shared with me</h1>

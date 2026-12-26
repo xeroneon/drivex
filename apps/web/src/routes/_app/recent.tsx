@@ -23,6 +23,7 @@ function RecentPage() {
       emptyTitle="Nothing recent yet"
       emptyText="Files you open or preview show up here, most recent first."
       emptyIcon={<ClockIcon size={30} />}
+      filterActive="recent"
       live
     />
   )

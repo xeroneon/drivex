@@ -7,6 +7,7 @@ import { nodeContentUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
 import { ShareDialog } from '../ShareDialog'
+import { DriveFilterBar, type DriveFilter } from '../DriveFilterBar'
 import { useShell } from '../ShellContext'
 import { useToast } from '../Toast'
 import {
@@ -37,6 +38,7 @@ type CollectionProps = {
   emptyIcon?: ReactNode
   headerExtra?: ReactNode
   topContent?: ReactNode
+  filterActive?: DriveFilter
   live?: boolean
 }
 
@@ -58,6 +60,7 @@ export function NodeCollection({
   emptyIcon,
   headerExtra,
   topContent,
+  filterActive,
   live = false,
 }: CollectionProps) {
   const navigate = useNavigate()
@@ -185,6 +188,7 @@ export function NodeCollection({
 
   return (
     <div className="dx-content dx-collection">
+      {filterActive ? <DriveFilterBar active={filterActive} /> : null}
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">{title}</h1>

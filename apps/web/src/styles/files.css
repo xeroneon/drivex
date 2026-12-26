@@ -3280,3 +3280,57 @@
     width: 100%;
   }
 }
+
+
+/* ── My Drive filter tabs ────────────────────────────────────────────────── */
+.dx-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 0;
+  scrollbar-width: none;
+}
+.dx-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+.dx-browser > .dx-filter-bar {
+  margin-bottom: -8px;
+}
+.dx-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--dx-text-muted);
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--dx-fast) var(--dx-ease),
+    color var(--dx-fast) var(--dx-ease),
+    border-color var(--dx-fast) var(--dx-ease);
+}
+.dx-filter-tab:hover {
+  background: var(--dx-surface-hover);
+  color: var(--dx-text);
+}
+.dx-filter-tab.is-active {
+  background: var(--dx-accent-soft);
+  border-color: rgba(129, 140, 248, 0.35);
+  color: var(--dx-text);
+  font-weight: 600;
+}
+.dx-filter-tab.is-active svg {
+  color: var(--dx-accent-strong);
+}
+.dx-shared-drives-panel {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--dx-border);
+}

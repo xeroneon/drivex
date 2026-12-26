@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.5.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.5.1 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -229,6 +229,18 @@ TanStack Start web app — talk to one versioned API through one origin.
   `0b6a82b9abe281adfbe03afc862006e388ce0a0336fb9e4f50de8349f8088d81`, versionCode 10500,
   same release cert). Fixed `.gitignore`: `data/` now `/data/` so the Android `data` package
   (previously ignored) is committed.
+
+- **M7 UI refinement (2026-12-26).** Recent, Starred, Shared with me and Trash were moved out of
+  the sidebar into filter tabs on the My Drive list. Web: `DriveFilterBar.tsx` renders
+  All files / Recent / Starred / Shared with me / Trash at the top of the personal-drive folder
+  browser, Recent/Starred collections, Shared with me and Trash; AppShell sidebar keeps My Drive,
+  shared/mount drives, Developers and Admin (My Drive stays active on filter routes). Android:
+  `DriveFilterRow.kt` chips on DriveScreen (personal-drive folders), DiscoveryScreen (Starred/
+  Recent), SharedScreen and TrashScreen; drawer keeps My Drive, drives, Notifications, Admin and
+  Settings. Web deployed on Tower (live chunk `DriveFilterBar-BZxZmU7H.js`). Android v1.5.1
+  release 156/asset 138: `drivex-native-v1.5.1.apk` 9,816,990 B, SHA-256
+  `93c7a6b9402bfc99b25105be2136119d5280f3a970bb5719a1970372b89f5dd8`, versionCode 10501, same
+  release cert; 37 Android JVM tests green; full `pnpm check` green (169 TS).
 
 ---
 

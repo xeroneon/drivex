@@ -8,6 +8,7 @@ import { useShell } from '../ShellContext'
 import { useToast } from '../Toast'
 import { RotateCcwIcon, TrashIcon } from '../icons'
 import { Modal } from '../ui/Modal'
+import { DriveFilterBar } from '../DriveFilterBar'
 import { FileGlyph } from './FileGlyph'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -86,6 +87,7 @@ export function TrashView() {
 
   return (
     <div className="dx-content">
+      <DriveFilterBar active="trash" />
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">Trash</h1>

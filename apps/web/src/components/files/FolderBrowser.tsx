@@ -27,6 +27,7 @@ import {
   UploadIcon,
   UsersIcon,
 } from '../icons'
+import { DriveFilterBar } from '../DriveFilterBar'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
 import { DetailsPanel, isOnlyOfficeEditable } from './DetailsPanel'
 import { FileGlyph } from './FileGlyph'
@@ -64,7 +65,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const { enqueue } = useUploads()
   const { setBreadcrumb, setFolderActions } = useShell()
   const me = useMe()
-  const rootDrive = me.data?.drives[0]
+  const rootDrive = me.data?.drives.find((drive) => drive.kind === 'personal') ?? me.data?.drives[0]
   const rootId = rootDrive?.rootNodeId ?? ''
 
   const [sort, setSort] = useState<SortField>('name')
@@ -92,6 +93,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const data = childrenQuery.data
   const children = useMemo(() => data?.children ?? [], [data])
   const readOnly = Boolean(data?.parent.readOnly) || children.some((child) => child.readOnly)
+  const inMyDrive = data?.parent.driveId === rootDrive?.id
   const folderName = data?.parent.name ?? '…'
 
   const createFolderM = useCreateFolder()
@@ -505,6 +507,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
+      {inMyDrive ? <DriveFilterBar active="all" /> : null}
       <input
         ref={fileInputRef}
         type="file"

@@ -41,6 +41,8 @@ import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.domain.TrashRules
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.ConfirmDialog
+import dev.xeroneon.drivex.ui.components.DriveFilter
+import dev.xeroneon.drivex.ui.components.DriveFilterRow
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.LoadingBox
@@ -99,6 +101,7 @@ fun TrashScreen(controller: DriveXController) {
                 }
             },
         )
+        DriveFilterRow(controller, DriveFilter.TRASH)
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             when {
                 loading && items == null -> LoadingBox("Loading trash…")

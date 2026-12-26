@@ -57,6 +57,8 @@ import dev.xeroneon.drivex.domain.FileCategory
 import dev.xeroneon.drivex.domain.FileVisuals
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.ui.components.DriveFilter
+import dev.xeroneon.drivex.ui.components.DriveFilterRow
 import dev.xeroneon.drivex.ui.components.DxTextField
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.FileBadge
@@ -169,6 +171,13 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                 }
             },
         )
+
+        if (mode != DiscoveryMode.SEARCH) {
+            DriveFilterRow(
+                controller,
+                if (mode == DiscoveryMode.STARRED) DriveFilter.STARRED else DriveFilter.RECENT,
+            )
+        }
 
         if (mode == DiscoveryMode.SEARCH) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {

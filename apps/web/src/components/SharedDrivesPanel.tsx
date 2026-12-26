@@ -224,7 +224,7 @@ export function SharedDrivesPanel() {
   }
 
   return (
-    <div className="dx-content">
+    <div className="dx-content dx-shared-drives-panel">
       <header className="dx-page-head">
         <div className="dx-page-heading">
           <h1 className="dx-page-title">Shared drives</h1>
