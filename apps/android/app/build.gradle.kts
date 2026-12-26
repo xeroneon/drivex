@@ -98,7 +98,12 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.coil.compose)
-    implementation(libs.unifiedpush.connector)
+    implementation(libs.unifiedpush.connector) {
+        // Connector pulls JVM tink; security-crypto uses tink-android. Keep the
+        // Android build (same API, 1.17) and drop the duplicate JVM artifact.
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
+    implementation("com.google.crypto.tink:tink-android:1.17.0")
 
     testImplementation(libs.junit)
 }
