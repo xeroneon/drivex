@@ -20,11 +20,13 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.9.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.10.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
 versions/activity, storage overview, offline folder cache.
+**M8 adds Android camera auto-upload:** turn it on in Settings to upload new photos/videos (added after enabling) into My Drive / Camera Uploads, with a foreground app check loop, a persisted ~15-minute JobScheduler background check, a “Check now” action, and Android 13+ photo/video permissions.
+
 **M8 adds Android folder uploads:** DriveX → Upload → Folder opens Android's system folder picker, recreates the folder tree on the server via the API, copies files while the SAF grant is live, and queues them through the resumable uploader (empty folders included).
 
 **M8 adds two-factor authentication:** TOTP (6-digit, SHA-1, 30s) with 8 one-time recovery codes, a 5-minute password-login challenge, replay protection, enrollment/disable in web Developers and Android Settings, and second-factor rate limiting; APIs are `GET/POST /api/v1/auth/2fa*`, `POST /api/v1/auth/login/2fa`. Login responses may now be `{twoFactorRequired, challengeToken, expiresAt}` instead of `AuthData`.
@@ -43,7 +45,7 @@ drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
 drives** + member/trash management; the sidebar lists mount/shared drives and
 read-only mounts disable write actions in Web and Android. New `apps/agent`
 package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.9.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.10.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 

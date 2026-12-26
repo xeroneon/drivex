@@ -72,6 +72,18 @@ fun DriveXApp(controller: DriveXController) {
             }
         }
 
+        // Camera auto-upload: scan on entering the drive and every 2 minutes while the app is open
+        // (the JobScheduler service covers background cadence when the app is closed).
+        LaunchedEffect(controller.bootState, controller.session?.me?.user?.id, controller.cameraUploadEnabled) {
+            if (controller.bootState == BootState.Ready && controller.session != null && controller.cameraUploadEnabled) {
+                controller.triggerCameraUploadIfEnabled()
+                while (true) {
+                    delay(120_000)
+                    controller.triggerCameraUploadIfEnabled()
+                }
+            }
+        }
+
         // The sidebar drawer is controlled by controller.drawerOpen; closing by swipe/scrim
         // feeds the state back so the two never drift apart.
         LaunchedEffect(controller.drawerOpen) {

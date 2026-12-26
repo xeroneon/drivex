@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** (Android v1.9.0; web/API unchanged from M8.4)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** (Android v1.10.0; web/API unchanged from M8.4)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -362,6 +362,26 @@ TanStack Start web app — talk to one versioned API through one origin.
   `drivex-native-v1.9.0.apk` 9,866,142 B, SHA-256
   `65e6912df11cd217af8ff7a19d9ecfeff57c14314d8ea49144d98a1b9a791d7f`, versionCode 10900, same
   cert; anonymously re-downloaded and verified.
+
+- **M8.6 — Android camera auto-upload (2026-12-26).** New `upload/CameraUploader.kt` +
+  `upload/CameraUploadJobService.kt`, prefs (`cameraUploadEnabled`, `cameraUploadFolderId`,
+  `cameraLastMediaId`), manifest permissions (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
+  `READ_EXTERNAL_STORAGE` maxSdk 32, `RECEIVE_BOOT_COMPLETED`) and JobService declaration.
+  Enabling stores the current max MediaStore `_ID` (so only newly added photos/videos upload),
+  creates or reuses My Drive / **Camera Uploads** via the API, schedules a persisted 15-minute
+  JobScheduler job, and scans. Each scan queries `MediaStore.Files` images/videos with `_ID >
+  watermark` ascending (batch 200), copies files through `FileIntake` while readable, dedupes
+  names against folder/cache/active uploads, enqueues into the existing resumable queue, and
+  advances the watermark. Foreground app scans on entering Ready and every 2 minutes while open;
+  Settings adds a Camera auto-upload card (permission request flow, On/Off, Check now, status).
+  Tests: **187 TS** unchanged + Android JVM **37**; `:app:testDebugUnitTest` and
+  `:app:assembleRelease` green. No server/API changes. Caveats: no device/emulator here, so
+  MediaStore query, Android 13+ permission dialogs and JobScheduler behavior need manual QA;
+  Android background foreground-service restrictions can pause network transfer until the app is
+  open (copies + queue are persisted and resume), and JobScheduler cadence is OS-controlled
+  (~15 min minimum). Android **v1.10.0** release 173/asset 155: `drivex-native-v1.10.0.apk`
+  9,866,342 B, SHA-256 `c28a9ad491fe141e1a21f8a9fb0eaf14d92c21f93e7a3836fb232d9f53f9ba62`,
+  versionCode 11000, same cert; anonymously re-downloaded and verified.
 
 ---
 

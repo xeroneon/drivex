@@ -1,5 +1,11 @@
 package dev.xeroneon.drivex.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +47,7 @@ import dev.xeroneon.drivex.data.TwoFactorSetup
 import dev.xeroneon.drivex.data.TwoFactorStatus
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.upload.CameraUploader
 import dev.xeroneon.drivex.ui.components.DangerButton
 import dev.xeroneon.drivex.ui.components.DxTextField
 import dev.xeroneon.drivex.ui.components.DxTopBar
@@ -69,6 +77,42 @@ fun SettingsScreen(controller: DriveXController) {
     var disablePassword by remember { mutableStateOf("") }
     var disableCode by remember { mutableStateOf("") }
     var twoFactorBusy by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var cameraBusy by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+
+    fun enableCameraNow() {
+        if (cameraBusy) return
+        cameraBusy = true
+        cameraError = null
+        scope.launch {
+            when (val res = controller.enableCameraUpload()) {
+                is ApiResult.Ok -> {
+                    controller.showNotice(
+                        if (res.value > 0) "Camera auto-upload on · uploading ${res.value}"
+                        else "Camera auto-upload on",
+                    )
+                }
+                is ApiResult.Err -> cameraError = res.message
+            }
+            cameraBusy = false
+        }
+    }
+
+    val cameraPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.isNotEmpty() && grants.values.all { it }) {
+            enableCameraNow()
+        } else {
+            cameraError = "Photo and video access is needed for camera auto-upload."
+        }
+    }
+
+    fun startCameraEnable() {
+        val missing = CameraUploader.neededPermissions().filter {
+            context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) enableCameraNow() else cameraPermLauncher.launch(missing.toTypedArray())
+    }
 
     fun loadTwoFactor() {
         twoFactorError = null
@@ -203,6 +247,80 @@ fun SettingsScreen(controller: DriveXController) {
                             }
                         }
                     }
+                }
+            }
+
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Camera auto-upload",
+                        color = colors.textMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(
+                        if (controller.cameraUploadEnabled) "On" else "Off",
+                        if (controller.cameraUploadEnabled) colors.success else colors.textSubtle,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (cameraError != null) {
+                    Text(cameraError!!, color = colors.danger, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (controller.cameraUploadEnabled) {
+                    Text(
+                        "New photos and videos added to this device are uploaded to My Drive / Camera Uploads. Background checks run about every 15 minutes; the app also checks while open.",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton(
+                            label = if (cameraBusy) "Checking…" else "Check now",
+                            enabled = !cameraBusy,
+                            primary = true,
+                            onClick = {
+                                if (cameraBusy) return@PillButton
+                                cameraBusy = true
+                                cameraError = null
+                                scope.launch {
+                                    when (val res = controller.scanCameraUploads()) {
+                                        is ApiResult.Ok -> controller.showNotice(
+                                            if (res.value > 0) "Uploading ${res.value} from camera" else "No new photos or videos",
+                                        )
+                                        is ApiResult.Err -> cameraError = res.message
+                                    }
+                                    cameraBusy = false
+                                }
+                            },
+                        )
+                        PillButton(
+                            label = "Turn off",
+                            enabled = !cameraBusy,
+                            onClick = {
+                                controller.disableCameraUpload()
+                                cameraError = null
+                                cameraBusy = false
+                            },
+                        )
+                    }
+                } else {
+                    Text(
+                        "Automatically upload new photos and videos from this device to a Camera Uploads folder in My Drive. Only media added after you turn it on is uploaded; Android allows background checks roughly every 15 minutes.",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PillButton(
+                        label = if (cameraBusy) "Turning on…" else "Turn on camera upload",
+                        enabled = !cameraBusy,
+                        primary = true,
+                        onClick = { startCameraEnable() },
+                    )
                 }
             }
 

@@ -42,6 +42,8 @@ import dev.xeroneon.drivex.domain.NavState
 import dev.xeroneon.drivex.domain.OriginRules
 import dev.xeroneon.drivex.domain.Screen
 import dev.xeroneon.drivex.ui.theme.ThemeMode
+import dev.xeroneon.drivex.upload.CameraUploadJobService
+import dev.xeroneon.drivex.upload.CameraUploader
 import dev.xeroneon.drivex.upload.IncomingUpload
 import dev.xeroneon.drivex.upload.SafTree
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +104,8 @@ class DriveXController(private val app: DriveXApplication) {
     var folderError by mutableStateOf<String?>(null)
         private set
     var themeMode by mutableStateOf(ThemeMode.fromPref(prefs.themeMode()))
+        private set
+    var cameraUploadEnabled by mutableStateOf(prefs.cameraUploadEnabled())
         private set
     var notice by mutableStateOf<String?>(null)
         private set
@@ -243,10 +247,13 @@ class DriveXController(private val app: DriveXApplication) {
         offline = false
         folderError = null
         bootState = BootState.Ready
+        cameraUploadEnabled = prefs.cameraUploadEnabled()
+        if (cameraUploadEnabled) CameraUploadJobService.schedule(app)
         scope.launch {
             refreshMe()
             drainInbox()
             uploads.resumePending()
+            if (cameraUploadEnabled) triggerCameraUploadIfEnabled()
         }
         return ApiResult.Ok(Unit)
     }
@@ -277,6 +284,7 @@ class DriveXController(private val app: DriveXApplication) {
             if (current != null) runCatching { api.logout(current.origin, current.token) }
             tokens.clear()
             prefs.clearSessionJson()
+            CameraUploadJobService.cancel(app)
             runCatching { repo.clearAll() }
             session = null
             nav = null
@@ -1032,6 +1040,51 @@ class DriveXController(private val app: DriveXApplication) {
     }
 
     // ── Uploads ──────────────────────────────────────────────────────────────
+
+    // ── Camera auto-upload ──────────────────────────────────────────────────
+
+    /** Turn on camera auto-upload: watermark current MediaStore id, schedule job, scan now. */
+    suspend fun enableCameraUpload(): ApiResult<Int> {
+        val maxId = CameraUploader.currentMaxMediaId(app)
+        prefs.saveCameraLastMediaId(maxId)
+        prefs.saveCameraUploadEnabled(true)
+        cameraUploadEnabled = true
+        CameraUploadJobService.schedule(app)
+        return scanCameraUploadsInternal(showNotice = false)
+    }
+
+    fun disableCameraUpload() {
+        prefs.saveCameraUploadEnabled(false)
+        cameraUploadEnabled = false
+        CameraUploadJobService.cancel(app)
+        showNotice("Camera auto-upload off")
+    }
+
+    suspend fun scanCameraUploads(): ApiResult<Int> = scanCameraUploadsInternal(showNotice = true)
+
+    fun triggerCameraUploadIfEnabled() {
+        if (!cameraUploadEnabled || bootState != BootState.Ready || session == null) return
+        scope.launch { scanCameraUploadsInternal(showNotice = false) }
+    }
+
+    private suspend fun scanCameraUploadsInternal(showNotice: Boolean): ApiResult<Int> {
+        return when (val res = CameraUploader.scanAndEnqueue(app, app)) {
+            is ApiResult.Ok -> {
+                val queued = res.value.queued
+                if (queued > 0) {
+                    if (showNotice) {
+                        showNotice("Uploading $queued ${if (queued == 1) "item" else "items"} from camera")
+                    }
+                    refreshStorage()
+                }
+                ApiResult.Ok(queued)
+            }
+            is ApiResult.Err -> {
+                if (showNotice) showNotice(res.message)
+                res
+            }
+        }
+    }
 
     /** Traverse a SAF tree, copy files, create matching DriveX folders, and enqueue uploads. */
     suspend fun enqueueTreeUri(treeUri: Uri, folderId: String): ApiResult<Int> {

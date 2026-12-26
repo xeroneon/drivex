@@ -55,6 +55,26 @@ class AppPrefs(context: Context) {
         editor.apply()
     }
 
+    fun cameraUploadEnabled(): Boolean = prefs.getBoolean(KEY_CAMERA_ENABLED, false)
+
+    fun saveCameraUploadEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CAMERA_ENABLED, enabled).apply()
+    }
+
+    fun cameraFolderId(): String? = prefs.getString(KEY_CAMERA_FOLDER, null)?.takeIf { it.isNotBlank() }
+
+    fun saveCameraFolderId(folderId: String?) {
+        val editor = prefs.edit()
+        if (folderId.isNullOrBlank()) editor.remove(KEY_CAMERA_FOLDER) else editor.putString(KEY_CAMERA_FOLDER, folderId)
+        editor.apply()
+    }
+
+    fun cameraLastMediaId(): Long = prefs.getLong(KEY_CAMERA_LAST_ID, 0L)
+
+    fun saveCameraLastMediaId(id: Long) {
+        prefs.edit().putLong(KEY_CAMERA_LAST_ID, id).apply()
+    }
+
     private companion object {
         const val KEY_ORIGIN = "server_origin"
         const val KEY_EMAIL = "account_email"
@@ -62,5 +82,8 @@ class AppPrefs(context: Context) {
         const val KEY_SESSION = "session_snapshot"
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
         const val KEY_PUSH_ENDPOINT = "push_endpoint"
+        const val KEY_CAMERA_ENABLED = "camera_upload_enabled"
+        const val KEY_CAMERA_FOLDER = "camera_upload_folder"
+        const val KEY_CAMERA_LAST_ID = "camera_last_media_id"
     }
 }
