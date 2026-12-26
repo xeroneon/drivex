@@ -3006,3 +3006,160 @@ export function pruneRateLimits(db: Db, now: number, maxWindowMs: number): numbe
     .run(now, now - maxWindowMs)
   return res.changes
 }
+
+
+// ── M8.4: TOTP two-factor authentication ─────────────────────────────────────
+
+export type TotpRecord = {
+  userId: string
+  secret: string
+  pendingAt: number
+  enabledAt: number | null
+  recoveryHashes: string[]
+  lastUsedStep: number | null
+}
+
+function parseRecoveryHashes(raw: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function getTotp(db: Db, userId: string): TotpRecord | null {
+  const row = db
+    .prepare(
+      `SELECT user_id, secret, pending_at, enabled_at, recovery_hashes, last_used_step
+         FROM user_totp WHERE user_id = ?`,
+    )
+    .get(userId) as
+    | {
+        user_id: string
+        secret: string
+        pending_at: number
+        enabled_at: number | null
+        recovery_hashes: string
+        last_used_step: number | null
+      }
+    | undefined
+  if (!row) return null
+  return {
+    userId: row.user_id,
+    secret: row.secret,
+    pendingAt: row.pending_at,
+    enabledAt: row.enabled_at,
+    recoveryHashes: parseRecoveryHashes(row.recovery_hashes),
+    lastUsedStep: row.last_used_step,
+  }
+}
+
+export function upsertTotpSetup(
+  db: Db,
+  input: { userId: string; secret: string; recoveryHashes: string[]; now: number },
+): void {
+  db.prepare(
+    `INSERT INTO user_totp (user_id, secret, pending_at, enabled_at, recovery_hashes, last_used_step)
+     VALUES (?, ?, ?, NULL, ?, NULL)
+     ON CONFLICT(user_id) DO UPDATE SET
+       secret = excluded.secret,
+       pending_at = excluded.pending_at,
+       enabled_at = NULL,
+       recovery_hashes = excluded.recovery_hashes,
+       last_used_step = NULL`,
+  ).run(input.userId, input.secret, input.now, JSON.stringify(input.recoveryHashes))
+}
+
+export function enableTotp(db: Db, userId: string, now: number, step: number): void {
+  db.prepare(`UPDATE user_totp SET enabled_at = ?, last_used_step = ? WHERE user_id = ?`).run(
+    now,
+    step,
+    userId,
+  )
+}
+
+export function updateTotpLastStep(db: Db, userId: string, step: number): void {
+  db.prepare(`UPDATE user_totp SET last_used_step = ? WHERE user_id = ?`).run(step, userId)
+}
+
+/** Remove a recovery code hash; returns true when it existed. */
+export function consumeTotpRecovery(db: Db, userId: string, codeHash: string): boolean {
+  const record = getTotp(db, userId)
+  if (!record || !record.recoveryHashes.includes(codeHash)) return false
+  const remaining = record.recoveryHashes.filter((hash) => hash !== codeHash)
+  db.prepare(`UPDATE user_totp SET recovery_hashes = ? WHERE user_id = ?`).run(
+    JSON.stringify(remaining),
+    userId,
+  )
+  return true
+}
+
+export function deleteTotp(db: Db, userId: string): void {
+  db.prepare(`DELETE FROM user_totp WHERE user_id = ?`).run(userId)
+}
+
+export type TwoFactorChallengeRecord = {
+  tokenHash: string
+  userId: string
+  createdAt: number
+  expiresAt: number
+  consumedAt: number | null
+}
+
+export function createTwoFactorChallenge(
+  db: Db,
+  input: { tokenHash: string; userId: string; createdAt: number; expiresAt: number },
+): void {
+  db.prepare(
+    `INSERT INTO two_factor_challenges (token_hash, user_id, created_at, expires_at, consumed_at)
+     VALUES (?, ?, ?, ?, NULL)`,
+  ).run(input.tokenHash, input.userId, input.createdAt, input.expiresAt)
+}
+
+export function findTwoFactorChallenge(
+  db: Db,
+  tokenHash: string,
+  now: number,
+): TwoFactorChallengeRecord | null {
+  const row = db
+    .prepare(
+      `SELECT token_hash, user_id, created_at, expires_at, consumed_at
+         FROM two_factor_challenges
+        WHERE token_hash = ? AND consumed_at IS NULL AND expires_at > ?`,
+    )
+    .get(tokenHash, now) as
+    | {
+        token_hash: string
+        user_id: string
+        created_at: number
+        expires_at: number
+        consumed_at: number | null
+      }
+    | undefined
+  if (!row) return null
+  return {
+    tokenHash: row.token_hash,
+    userId: row.user_id,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    consumedAt: row.consumed_at,
+  }
+}
+
+export function consumeTwoFactorChallenge(db: Db, tokenHash: string, now: number): void {
+  db.prepare(
+    `UPDATE two_factor_challenges SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL`,
+  ).run(now, tokenHash)
+}
+
+export function deleteExpiredTwoFactorChallenges(db: Db, now: number): number {
+  const result = db
+    .prepare(`DELETE FROM two_factor_challenges WHERE expires_at <= ? OR consumed_at IS NOT NULL`)
+    .run(now)
+  return result.changes
+}
+
+export function deleteTwoFactorChallengesForUser(db: Db, userId: string): void {
+  db.prepare(`DELETE FROM two_factor_challenges WHERE user_id = ?`).run(userId)
+}

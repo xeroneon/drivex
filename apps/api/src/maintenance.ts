@@ -1,6 +1,7 @@
 import { existsSync, unlinkSync } from 'node:fs'
 import {
   deleteBlobRecord,
+  deleteExpiredTwoFactorChallenges,
   deleteUpload,
   listExpiredUploads,
   listUnreferencedBlobs,
@@ -44,6 +45,7 @@ export function runMaintenance(
 ): MaintenanceResult {
   const purgeCutoff = now - config.trashRetentionDays * DAY_MS
   pruneRateLimits(db, now, 24 * 60 * 60 * 1000)
+  deleteExpiredTwoFactorChallenges(db, now)
   const purgedTrash = purgeExpiredTrash(db, purgeCutoff)
 
   let expiredUploads = 0

@@ -25,6 +25,10 @@ import dev.xeroneon.drivex.data.GrantsData
 import dev.xeroneon.drivex.data.SharedWithMeItem
 import dev.xeroneon.drivex.data.ApiJson
 import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.data.AuthData
+import dev.xeroneon.drivex.data.TwoFactorEnabled
+import dev.xeroneon.drivex.data.TwoFactorSetup
+import dev.xeroneon.drivex.data.TwoFactorStatus
 import dev.xeroneon.drivex.data.MeData
 import dev.xeroneon.drivex.data.NodeSummary
 import dev.xeroneon.drivex.data.SessionListItem
@@ -45,6 +49,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+
+sealed interface LoginOutcome {
+    data object SignedIn : LoginOutcome
+    data class TwoFactorRequired(val challengeToken: String, val expiresAt: String) : LoginOutcome
+}
 
 sealed interface BootState {
     data object Checking : BootState
@@ -174,41 +183,91 @@ class DriveXController(private val app: DriveXApplication) {
         bootState = BootState.Setup
     }
 
-    suspend fun login(email: String, password: String): ApiResult<Unit> {
+    suspend fun login(email: String, password: String): ApiResult<LoginOutcome> {
         val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
-        val res = api.login(origin, email, password, deviceLabel())
-        return completeAuth(origin, email, res)
+        return when (val res = api.login(origin, email, password, deviceLabel())) {
+            is ApiResult.Ok -> {
+                val data = res.value
+                if (data.twoFactorRequired) {
+                    val challenge = data.challengeToken
+                        ?: return ApiResult.Err("The server did not return a two-factor challenge.")
+                    ApiResult.Ok(LoginOutcome.TwoFactorRequired(challenge, data.expiresAt.orEmpty()))
+                } else {
+                    val user = data.user ?: return ApiResult.Err("The server response was incomplete.")
+                    val sessionInfo = data.session ?: return ApiResult.Err("The server response was incomplete.")
+                    val storage = data.storage ?: return ApiResult.Err("The server response was incomplete.")
+                    val auth = AuthData(
+                        user = user,
+                        drives = data.drives.orEmpty(),
+                        storage = storage,
+                        session = sessionInfo,
+                        token = data.token,
+                    )
+                    when (val done = completeAuth(origin, email, auth)) {
+                        is ApiResult.Ok -> ApiResult.Ok(LoginOutcome.SignedIn)
+                        is ApiResult.Err -> done
+                    }
+                }
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loginTwoFactor(email: String, challengeToken: String, code: String): ApiResult<Unit> {
+        val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
+        val res = api.loginTwoFactor(origin, challengeToken, code, deviceLabel())
+        return when (res) {
+            is ApiResult.Ok -> completeAuth(origin, email, res.value)
+            is ApiResult.Err -> res
+        }
     }
 
     suspend fun signup(email: String, password: String, displayName: String): ApiResult<Unit> {
         val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
         val res = api.signup(origin, email, password, displayName.ifBlank { null }, deviceLabel())
-        return completeAuth(origin, email, res)
-    }
-
-    private suspend fun completeAuth(origin: String, email: String, res: ApiResult<dev.xeroneon.drivex.data.AuthData>): ApiResult<Unit> {
         return when (res) {
-            is ApiResult.Ok -> {
-                val data = res.value
-                val token = data.token
-                if (token == null) return ApiResult.Err("The server did not return a device token.")
-                val me = MeData(data.user, data.drives, data.storage, data.session)
-                tokens.saveToken(token)
-                prefs.saveEmail(email)
-                prefs.saveSessionJson(ApiJson.encodeToString(MeData.serializer(), me))
-                enterSession(origin, token, me)
-                offline = false
-                folderError = null
-                bootState = BootState.Ready
-                scope.launch {
-                    refreshMe()
-                    drainInbox()
-                    uploads.resumePending()
-                }
-                ApiResult.Ok(Unit)
-            }
+            is ApiResult.Ok -> completeAuth(origin, email, res.value)
             is ApiResult.Err -> res
         }
+    }
+
+    private suspend fun completeAuth(origin: String, email: String, data: AuthData): ApiResult<Unit> {
+        val token = data.token
+        if (token == null) return ApiResult.Err("The server did not return a device token.")
+        val me = MeData(data.user, data.drives, data.storage, data.session)
+        tokens.saveToken(token)
+        prefs.saveEmail(email)
+        prefs.saveSessionJson(ApiJson.encodeToString(MeData.serializer(), me))
+        enterSession(origin, token, me)
+        offline = false
+        folderError = null
+        bootState = BootState.Ready
+        scope.launch {
+            refreshMe()
+            drainInbox()
+            uploads.resumePending()
+        }
+        return ApiResult.Ok(Unit)
+    }
+
+    suspend fun loadTwoFactorStatus(): ApiResult<TwoFactorStatus> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.twoFactorStatus(s.origin, s.token)
+    }
+
+    suspend fun setupTwoFactor(): ApiResult<TwoFactorSetup> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.setupTwoFactor(s.origin, s.token)
+    }
+
+    suspend fun enableTwoFactor(code: String): ApiResult<TwoFactorEnabled> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.enableTwoFactor(s.origin, s.token, code)
+    }
+
+    suspend fun disableTwoFactor(password: String, code: String): ApiResult<TwoFactorEnabled> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.disableTwoFactor(s.origin, s.token, password, code)
     }
 
     fun signOut() {

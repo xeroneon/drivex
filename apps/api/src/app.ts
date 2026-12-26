@@ -2,9 +2,13 @@ import {
   API_PREFIX,
   ERROR_CODES,
   loginRequestSchema,
+  loginTwoFactorRequestSchema,
   signupRequestSchema,
+  twoFactorCodeRequestSchema,
+  twoFactorDisableRequestSchema,
   type AuthData,
   type MeData,
+  type TwoFactorChallengeData,
 } from '@drivex/contract'
 import {
   displayNameFromEmail,
@@ -18,11 +22,22 @@ import {
   verifyPassword,
 } from '@drivex/core'
 import {
+  consumeTotpRecovery,
+  consumeTwoFactorChallenge,
   countUsers,
   createSession,
+  createTwoFactorChallenge,
   createUserWithDrive,
+  deleteTotp,
+  deleteTwoFactorChallengesForUser,
+  enableTotp,
+  findTwoFactorChallenge,
   findUserByEmail,
   getDriveUsage,
+  getTotp,
+  getUser,
+  updateTotpLastStep,
+  upsertTotpSetup,
   listDrivesForUser,
   listSessionsForUser,
   rateLimitCheck,
@@ -57,6 +72,13 @@ import { registerUploadRoutes } from './routes/uploads.ts'
 import { registerWebDavRoutes } from './routes/webdav.ts'
 import { serializeSession, serializeStorage, serializeUser } from './serialize.ts'
 import { applyServerSettings } from './settings.ts'
+import {
+  generateRecoveryCodes,
+  generateTotpSecret,
+  hashRecoveryCode,
+  otpauthUrl,
+  verifyTotp,
+} from './totp.ts'
 
 export type AppOptions = {
   config: ApiConfig
@@ -80,6 +102,10 @@ function isUniqueViolation(err: unknown): boolean {
 
 const LOGIN_EMAIL_RULE = { limit: 5, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
 const LOGIN_IP_RULE = { limit: 20, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
+const TWO_FACTOR_USER_RULE = { limit: 10, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
+const TWO_FACTOR_IP_RULE = { limit: 30, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
+const TWO_FACTOR_CHALLENGE_TTL_MS = 5 * 60_000
+const TWO_FACTOR_PENDING_TTL_MS = 10 * 60_000
 
 function retryMessage(prefix: string, retryAfterMs: number): string {
   const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000))
@@ -153,6 +179,68 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       ...(kind === 'device' ? { token } : {}),
     }
     return reply.code(status).send({ ok: true, data })
+  }
+
+  const requireInteractive = (
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): ReturnType<typeof requireAuth> => {
+    const auth = requireAuth(req, reply, deps)
+    if (!auth) return null
+    if (!auth.session || !isInteractiveAuth(auth)) {
+      void fail(reply, 403, ERROR_CODES.forbidden, 'Use a signed-in session to manage two-factor authentication.')
+      return null
+    }
+    return auth
+  }
+
+  /** Verify a TOTP code or consume a one-time recovery code. */
+  const verifySecondFactor = (
+    userId: string,
+    rawCode: string,
+    ts: number,
+  ): { method: 'totp' | 'recovery' } | null => {
+    const record = getTotp(db, userId)
+    if (!record || record.enabledAt === null) return null
+    const totp = verifyTotp(record.secret, rawCode, ts, { lastUsedStep: record.lastUsedStep })
+    if (totp) {
+      updateTotpLastStep(db, userId, totp.step)
+      return { method: 'totp' }
+    }
+    if (consumeTotpRecovery(db, userId, hashRecoveryCode(rawCode))) return { method: 'recovery' }
+    return null
+  }
+
+  const twoFactorKeys = (userId: string, req: FastifyRequest): [string, string] => [
+    `login:2fa:user:${userId}`,
+    `login:2fa:ip:${req.ip ?? 'unknown'}`,
+  ]
+
+  const checkTwoFactorBlock = (
+    userId: string,
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): { seconds: number } | null => {
+    const ts = now()
+    const keys = twoFactorKeys(userId, req)
+    const userCheck = rateLimitCheck(db, keys[0], TWO_FACTOR_USER_RULE, ts)
+    const ipCheck = rateLimitCheck(db, keys[1], TWO_FACTOR_IP_RULE, ts)
+    const blocked = userCheck.blocked ? userCheck : ipCheck.blocked ? ipCheck : null
+    if (!blocked) return null
+    const seconds = Math.max(1, Math.ceil(blocked.retryAfterMs / 1000))
+    reply.header('retry-after', String(seconds))
+    return { seconds }
+  }
+
+  const hitTwoFactor = (userId: string, req: FastifyRequest): void => {
+    const ts = now()
+    const keys = twoFactorKeys(userId, req)
+    rateLimitFailure(db, keys[0], TWO_FACTOR_USER_RULE, ts)
+    rateLimitFailure(db, keys[1], TWO_FACTOR_IP_RULE, ts)
+  }
+
+  const clearTwoFactor = (userId: string, req: FastifyRequest): void => {
+    for (const key of twoFactorKeys(userId, req)) rateLimitClear(db, key)
   }
 
   // ── Health ────────────────────────────────────────────────────────────────
@@ -256,11 +344,203 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       return fail(reply, 403, ERROR_CODES.accountDisabled, 'This account is disabled.')
     }
     for (const key of loginKeys) rateLimitClear(db, key)
+    const totp = getTotp(db, user.id)
+    if (totp && totp.enabledAt !== null) {
+      const started = now()
+      const raw = newSessionToken()
+      createTwoFactorChallenge(db, {
+        tokenHash: hashToken(raw),
+        userId: user.id,
+        createdAt: started,
+        expiresAt: started + TWO_FACTOR_CHALLENGE_TTL_MS,
+      })
+      writeAudit(deps, req, user, 'auth.login_2fa_challenge', { type: 'user', id: user.id }, {
+        client: body.client ?? 'browser',
+      })
+      const data: TwoFactorChallengeData = {
+        twoFactorRequired: true,
+        challengeToken: raw,
+        expiresAt: new Date(started + TWO_FACTOR_CHALLENGE_TTL_MS).toISOString(),
+      }
+      return reply.send({ ok: true, data })
+    }
     const kind: SessionKind = body.client ?? 'browser'
     const ts = now()
     const { session, token } = issueSession(user.id, kind, body.deviceName, ts)
     writeAudit(deps, req, user, 'auth.login', { type: 'session', id: session.id }, { client: kind })
     return sendAuth(req, reply, 200, user, session, token, kind)
+  })
+
+  // POST /auth/login/2fa — finish a password login by proving a TOTP or recovery code.
+  app.post(`${API_PREFIX}/auth/login/2fa`, async (req, reply) => {
+    const parsed = parseBody(loginTwoFactorRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
+    }
+    const body = parsed.data
+    const ts = now()
+    const challenge = findTwoFactorChallenge(db, hashToken(body.challengeToken), ts)
+    if (!challenge) {
+      return fail(
+        reply,
+        401,
+        ERROR_CODES.twoFactorChallengeInvalid,
+        'Your sign-in challenge expired. Sign in again.',
+      )
+    }
+    const user = getUser(db, challenge.userId)
+    if (!user || user.status !== 'active') {
+      consumeTwoFactorChallenge(db, challenge.tokenHash, ts)
+      return fail(
+        reply,
+        401,
+        ERROR_CODES.twoFactorChallengeInvalid,
+        'Your sign-in challenge expired. Sign in again.',
+      )
+    }
+    const blocked = checkTwoFactorBlock(user.id, req, reply)
+    if (blocked) {
+      writeAudit(deps, req, user, 'auth.login_2fa_failed', { type: 'user', id: user.id }, {
+        reason: 'rate_limited',
+        retryAfterSeconds: blocked.seconds,
+      })
+      return fail(
+        reply,
+        429,
+        ERROR_CODES.rateLimited,
+        `Too many authentication attempts. Try again in ${blocked.seconds} second${blocked.seconds === 1 ? '' : 's'}.`,
+        { retryAfterSeconds: blocked.seconds },
+      )
+    }
+    const verified = verifySecondFactor(user.id, body.code, ts)
+    if (!verified) {
+      hitTwoFactor(user.id, req)
+      writeAudit(deps, req, user, 'auth.login_2fa_failed', { type: 'user', id: user.id }, {
+        reason: 'invalid_code',
+      })
+      return fail(reply, 401, ERROR_CODES.invalidTwoFactorCode, 'That authentication code is incorrect.')
+    }
+    consumeTwoFactorChallenge(db, challenge.tokenHash, ts)
+    clearTwoFactor(user.id, req)
+    const kind: SessionKind = body.client ?? 'browser'
+    const { session, token } = issueSession(user.id, kind, body.deviceName, ts)
+    writeAudit(deps, req, user, 'auth.login', { type: 'session', id: session.id }, {
+      client: kind,
+      method: `2fa:${verified.method}`,
+    })
+    return sendAuth(req, reply, 200, user, session, token, kind)
+  })
+
+  // ── Two-factor authentication management ─────────────────────────────────
+  app.get(`${API_PREFIX}/auth/2fa`, async (req, reply) => {
+    const auth = requireInteractive(req, reply)
+    if (!auth) return
+    const record = getTotp(db, auth.user.id)
+    return reply.send({
+      ok: true,
+      data: { enabled: Boolean(record && record.enabledAt !== null), pending: Boolean(record && record.enabledAt === null) },
+    })
+  })
+
+  app.post(`${API_PREFIX}/auth/2fa/setup`, async (req, reply) => {
+    const auth = requireInteractive(req, reply)
+    if (!auth) return
+    const existing = getTotp(db, auth.user.id)
+    if (existing && existing.enabledAt !== null) {
+      return fail(reply, 409, ERROR_CODES.conflict, 'Two-factor authentication is already enabled.')
+    }
+    const secret = generateTotpSecret()
+    const recoveryCodes = generateRecoveryCodes(8)
+    const ts = now()
+    upsertTotpSetup(db, {
+      userId: auth.user.id,
+      secret,
+      recoveryHashes: recoveryCodes.map(hashRecoveryCode),
+      now: ts,
+    })
+    writeAudit(deps, req, auth.user, 'auth.2fa_setup', { type: 'user', id: auth.user.id })
+    return reply.send({
+      ok: true,
+      data: { secret, otpauthUrl: otpauthUrl(secret, auth.user.email), recoveryCodes },
+    })
+  })
+
+  app.post(`${API_PREFIX}/auth/2fa/enable`, async (req, reply) => {
+    const auth = requireInteractive(req, reply)
+    if (!auth) return
+    const parsed = parseBody(twoFactorCodeRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Enter the 6-digit code from your authenticator app.', parsed.details)
+    }
+    const record = getTotp(db, auth.user.id)
+    if (!record || record.enabledAt !== null) {
+      return fail(
+        reply,
+        record ? 409 : 400,
+        record ? ERROR_CODES.conflict : ERROR_CODES.validation,
+        record ? 'Two-factor authentication is already enabled.' : 'Start two-factor setup first.',
+      )
+    }
+    const ts = now()
+    if (ts - record.pendingAt > TWO_FACTOR_PENDING_TTL_MS) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Two-factor setup expired. Start setup again.')
+    }
+    const blocked = checkTwoFactorBlock(auth.user.id, req, reply)
+    if (blocked) {
+      return fail(
+        reply,
+        429,
+        ERROR_CODES.rateLimited,
+        `Too many authentication attempts. Try again in ${blocked.seconds} second${blocked.seconds === 1 ? '' : 's'}.`,
+        { retryAfterSeconds: blocked.seconds },
+      )
+    }
+    const verified = verifyTotp(record.secret, parsed.data.code, ts, { lastUsedStep: record.lastUsedStep })
+    if (!verified) {
+      hitTwoFactor(auth.user.id, req)
+      return fail(reply, 401, ERROR_CODES.invalidTwoFactorCode, 'That authentication code is incorrect.')
+    }
+    enableTotp(db, auth.user.id, ts, verified.step)
+    clearTwoFactor(auth.user.id, req)
+    writeAudit(deps, req, auth.user, 'auth.2fa_enabled', { type: 'user', id: auth.user.id })
+    return reply.send({ ok: true, data: { enabled: true } })
+  })
+
+  app.post(`${API_PREFIX}/auth/2fa/disable`, async (req, reply) => {
+    const auth = requireInteractive(req, reply)
+    if (!auth) return
+    const parsed = parseBody(twoFactorDisableRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Enter your password and a current authentication code.', parsed.details)
+    }
+    const record = getTotp(db, auth.user.id)
+    if (!record || record.enabledAt === null) {
+      return fail(reply, 409, ERROR_CODES.conflict, 'Two-factor authentication is not enabled.')
+    }
+    const blocked = checkTwoFactorBlock(auth.user.id, req, reply)
+    if (blocked) {
+      return fail(
+        reply,
+        429,
+        ERROR_CODES.rateLimited,
+        `Too many authentication attempts. Try again in ${blocked.seconds} second${blocked.seconds === 1 ? '' : 's'}.`,
+        { retryAfterSeconds: blocked.seconds },
+      )
+    }
+    if (!verifyPassword(parsed.data.password, auth.user.passwordHash)) {
+      hitTwoFactor(auth.user.id, req)
+      return fail(reply, 401, ERROR_CODES.invalidCredentials, 'That password is incorrect.')
+    }
+    const verified = verifySecondFactor(auth.user.id, parsed.data.code, now())
+    if (!verified) {
+      hitTwoFactor(auth.user.id, req)
+      return fail(reply, 401, ERROR_CODES.invalidTwoFactorCode, 'That authentication code is incorrect.')
+    }
+    deleteTotp(db, auth.user.id)
+    deleteTwoFactorChallengesForUser(db, auth.user.id)
+    clearTwoFactor(auth.user.id, req)
+    writeAudit(deps, req, auth.user, 'auth.2fa_disabled', { type: 'user', id: auth.user.id })
+    return reply.send({ ok: true, data: { enabled: false } })
   })
 
   app.post(`${API_PREFIX}/auth/logout`, async (req, reply) => {

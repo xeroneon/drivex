@@ -1,12 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import type { AuthData, LoginResult, TwoFactorChallengeData } from '@drivex/contract'
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClientError, apiLogin, apiSignup } from '~/lib/api'
+import { ApiClientError, apiLogin, apiLoginTwoFactor, apiSignup } from '~/lib/api'
 import { AUTH_QUERY_KEY, useMe } from '~/hooks/useAuth'
 import { Logo } from './Logo'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 type Mode = 'login' | 'signup'
+
+function isTwoFactorChallenge(data: LoginResult): data is TwoFactorChallengeData {
+  return 'twoFactorRequired' in data && data.twoFactorRequired === true
+}
 
 export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('login')
@@ -16,6 +21,8 @@ export function AuthScreen() {
   const [displayName, setDisplayName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [challenge, setChallenge] = useState<{ token: string; expiresAt: string } | null>(null)
+  const [code, setCode] = useState('')
 
   const me = useMe()
   const navigate = useNavigate()
@@ -29,12 +36,49 @@ export function AuthScreen() {
     setMode(next)
     setError(null)
     setShowPassword(false)
+    setChallenge(null)
+    setCode('')
+  }
+
+  function resetChallenge() {
+    setChallenge(null)
+    setCode('')
+    setError(null)
+  }
+
+  async function finishSignIn(data: AuthData) {
+    queryClient.setQueryData(AUTH_QUERY_KEY, data)
+    await navigate({ to: '/', replace: true })
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
     setError(null)
+    if (challenge) {
+      if (!code.trim()) {
+        setError('Enter the code from your authenticator app or a recovery code.')
+        return
+      }
+      setPending(true)
+      try {
+        const data = await apiLoginTwoFactor({
+          challengeToken: challenge.token,
+          code: code.trim(),
+          client: 'browser',
+        })
+        await finishSignIn(data)
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === 'two_factor_challenge_invalid') {
+          setChallenge(null)
+          setCode('')
+        }
+        setError(err instanceof ApiClientError ? err.message : 'Something went wrong. Try again.')
+      } finally {
+        setPending(false)
+      }
+      return
+    }
     const cleanEmail = email.trim()
     if (!cleanEmail || !password) {
       setError('Enter your email and password.')
@@ -46,17 +90,24 @@ export function AuthScreen() {
     }
     setPending(true)
     try {
-      const data =
-        mode === 'signup'
-          ? await apiSignup({
-              email: cleanEmail,
-              password,
-              ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
-              client: 'browser',
-            })
-          : await apiLogin({ email: cleanEmail, password, client: 'browser' })
-      queryClient.setQueryData(AUTH_QUERY_KEY, data)
-      await navigate({ to: '/', replace: true })
+      if (mode === 'signup') {
+        const data = await apiSignup({
+          email: cleanEmail,
+          password,
+          ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
+          client: 'browser',
+        })
+        await finishSignIn(data)
+      } else {
+        const data = await apiLogin({ email: cleanEmail, password, client: 'browser' })
+        if (isTwoFactorChallenge(data)) {
+          setChallenge({ token: data.challengeToken, expiresAt: data.expiresAt })
+          setCode('')
+          setPassword('')
+          return
+        }
+        await finishSignIn(data)
+      }
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Something went wrong. Try again.')
     } finally {
@@ -74,11 +125,13 @@ export function AuthScreen() {
 
         <form className="dx-auth-card" onSubmit={onSubmit} noValidate>
           <div className="dx-auth-head">
-            <h1 className="dx-auth-title">{mode === 'login' ? 'Welcome back' : 'Create your drive'}</h1>
+            <h1 className="dx-auth-title">{challenge ? 'Two-factor verification' : mode === 'login' ? 'Welcome back' : 'Create your drive'}</h1>
             <p className="dx-auth-sub">
-              {mode === 'login'
-                ? 'Sign in to your files on your own server.'
-                : 'The first account on this server becomes its administrator.'}
+              {challenge
+                ? 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'
+                : mode === 'login'
+                  ? 'Sign in to your files on your own server.'
+                  : 'The first account on this server becomes its administrator.'}
             </p>
           </div>
 
@@ -88,6 +141,26 @@ export function AuthScreen() {
             </div>
           ) : null}
 
+          {challenge ? (
+            <div className="dx-field">
+              <label htmlFor="dx-2fa-code">Authentication code</label>
+              <input
+                id="dx-2fa-code"
+                className="dx-input"
+                type="text"
+                inputMode="text"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="123456 or abcd-1234"
+                maxLength={64}
+                autoFocus
+                required
+              />
+              <p className="dx-auth-hint">Signed in as {email}. Recovery codes work once each.</p>
+            </div>
+          ) : (
+            <>
           {mode === 'signup' ? (
             <div className="dx-field">
               <label htmlFor="dx-display-name">
@@ -147,25 +220,43 @@ export function AuthScreen() {
             </div>
           </div>
 
+            </>
+          )}
+
           <button className="dx-btn dx-btn-primary dx-auth-submit" type="submit" disabled={pending}>
             {pending
-              ? mode === 'login'
-                ? 'Signing in…'
-                : 'Creating account…'
-              : mode === 'login'
-                ? 'Sign in'
-                : 'Create account'}
+              ? challenge
+                ? 'Verifying…'
+                : mode === 'login'
+                  ? 'Signing in…'
+                  : 'Creating account…'
+              : challenge
+                ? 'Verify'
+                : mode === 'login'
+                  ? 'Sign in'
+                  : 'Create account'}
           </button>
 
           <p className="dx-auth-switch">
-            {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
-            <button
-              type="button"
-              className="dx-link"
-              onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
-            >
-              {mode === 'login' ? 'Create one' : 'Sign in'}
-            </button>
+            {challenge ? (
+              <>
+                Wrong account?{' '}
+                <button type="button" className="dx-link" onClick={resetChallenge}>
+                  Start over
+                </button>
+              </>
+            ) : (
+              <>
+                {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+                <button
+                  type="button"
+                  className="dx-link"
+                  onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+                >
+                  {mode === 'login' ? 'Create one' : 'Sign in'}
+                </button>
+              </>
+            )}
           </p>
         </form>
 

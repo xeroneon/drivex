@@ -44,14 +44,18 @@ import type {
   CreateUploadRequest,
   ListNodesData,
   LoginRequest,
+  LoginResult,
+  LoginTwoFactorRequest,
   LogoutResponse,
+  TwoFactorEnabled,
+  TwoFactorSetup,
+  TwoFactorStatus,
   MeData,
   NodeDetailData,
   NodeListData,
   NodeSummary,
   RevokeResponse,
   SearchData,
-  SessionListItem,
   SessionsData,
   SignupRequest,
   SortField,
@@ -143,8 +147,28 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeData | null> {
   }
 }
 
-export function apiLogin(payload: LoginRequest): Promise<AuthData> {
-  return apiRequest<AuthData>('/api/v1/auth/login', { method: 'POST', body: payload })
+export function apiLogin(payload: LoginRequest): Promise<LoginResult> {
+  return apiRequest<LoginResult>('/api/v1/auth/login', { method: 'POST', body: payload })
+}
+
+export function apiLoginTwoFactor(payload: LoginTwoFactorRequest): Promise<AuthData> {
+  return apiRequest<AuthData>('/api/v1/auth/login/2fa', { method: 'POST', body: payload })
+}
+
+export function fetchTwoFactorStatus(signal?: AbortSignal): Promise<TwoFactorStatus> {
+  return apiRequest<TwoFactorStatus>('/api/v1/auth/2fa', { signal })
+}
+
+export function apiTwoFactorSetup(): Promise<TwoFactorSetup> {
+  return apiRequest<TwoFactorSetup>('/api/v1/auth/2fa/setup', { method: 'POST', body: {} })
+}
+
+export function apiTwoFactorEnable(code: string): Promise<TwoFactorEnabled> {
+  return apiRequest<TwoFactorEnabled>('/api/v1/auth/2fa/enable', { method: 'POST', body: { code } })
+}
+
+export function apiTwoFactorDisable(password: string, code: string): Promise<TwoFactorEnabled> {
+  return apiRequest<TwoFactorEnabled>('/api/v1/auth/2fa/disable', { method: 'POST', body: { password, code } })
 }
 
 export function apiSignup(payload: SignupRequest): Promise<AuthData> {

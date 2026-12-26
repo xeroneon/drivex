@@ -49,11 +49,53 @@ class ApiClient(
         executeData(request, HealthData.serializer())
     }
 
-    suspend fun login(origin: String, email: String, password: String, deviceName: String): ApiResult<AuthData> =
+    suspend fun login(origin: String, email: String, password: String, deviceName: String): ApiResult<LoginResult> =
         withContext(Dispatchers.IO) {
             val body = json.encodeToString(LoginRequest.serializer(), LoginRequest(email.trim(), password, "device", deviceName))
-            executeData(postJson(origin, "/api/v1/auth/login", null, body), AuthData.serializer())
+            executeData(postJson(origin, "/api/v1/auth/login", null, body), LoginResult.serializer())
         }
+
+    suspend fun loginTwoFactor(
+        origin: String,
+        challengeToken: String,
+        code: String,
+        deviceName: String,
+    ): ApiResult<AuthData> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(
+            LoginTwoFactorRequest.serializer(),
+            LoginTwoFactorRequest(challengeToken, code.trim(), "device", deviceName),
+        )
+        executeData(postJson(origin, "/api/v1/auth/login/2fa", null, body), AuthData.serializer())
+    }
+
+    suspend fun twoFactorStatus(origin: String, token: String): ApiResult<TwoFactorStatus> =
+        withContext(Dispatchers.IO) {
+            executeData(get(origin, "/api/v1/auth/2fa", token), TwoFactorStatus.serializer())
+        }
+
+    suspend fun setupTwoFactor(origin: String, token: String): ApiResult<TwoFactorSetup> =
+        withContext(Dispatchers.IO) {
+            executeData(postJson(origin, "/api/v1/auth/2fa/setup", token, "{}"), TwoFactorSetup.serializer())
+        }
+
+    suspend fun enableTwoFactor(origin: String, token: String, code: String): ApiResult<TwoFactorEnabled> =
+        withContext(Dispatchers.IO) {
+            val body = json.encodeToString(TwoFactorCodeRequest.serializer(), TwoFactorCodeRequest(code.trim()))
+            executeData(postJson(origin, "/api/v1/auth/2fa/enable", token, body), TwoFactorEnabled.serializer())
+        }
+
+    suspend fun disableTwoFactor(
+        origin: String,
+        token: String,
+        password: String,
+        code: String,
+    ): ApiResult<TwoFactorEnabled> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(
+            TwoFactorDisableRequest.serializer(),
+            TwoFactorDisableRequest(password, code.trim()),
+        )
+        executeData(postJson(origin, "/api/v1/auth/2fa/disable", token, body), TwoFactorEnabled.serializer())
+    }
 
     suspend fun signup(
         origin: String,

@@ -378,6 +378,46 @@ data class LoginRequest(
 )
 
 @Serializable
+data class LoginTwoFactorRequest(
+    val challengeToken: String,
+    val code: String,
+    val client: String = "device",
+    val deviceName: String? = null,
+)
+
+/** /auth/login may return AuthData fields directly or a two-factor challenge. */
+@Serializable
+data class LoginResult(
+    val user: PublicUser? = null,
+    val drives: List<DriveSummary>? = null,
+    val storage: Storage? = null,
+    val session: SessionInfo? = null,
+    val token: String? = null,
+    val twoFactorRequired: Boolean = false,
+    val challengeToken: String? = null,
+    val expiresAt: String? = null,
+)
+
+@Serializable
+data class TwoFactorStatus(val enabled: Boolean = false, val pending: Boolean = false)
+
+@Serializable
+data class TwoFactorSetup(
+    val secret: String,
+    val otpauthUrl: String = "",
+    val recoveryCodes: List<String> = emptyList(),
+)
+
+@Serializable
+data class TwoFactorEnabled(val enabled: Boolean = false)
+
+@Serializable
+data class TwoFactorCodeRequest(val code: String)
+
+@Serializable
+data class TwoFactorDisableRequest(val password: String, val code: String)
+
+@Serializable
 data class SignupRequest(
     val email: String,
     val password: String,

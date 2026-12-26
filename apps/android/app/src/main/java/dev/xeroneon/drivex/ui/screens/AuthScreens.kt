@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.ui.LoginOutcome
 import dev.xeroneon.drivex.domain.OriginRules
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.AutofillTextField
@@ -151,9 +152,41 @@ fun AuthScreen(controller: DriveXController) {
     var passwordEdit by remember { mutableStateOf<EditText?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var challengeToken by rememberSaveable { mutableStateOf<String?>(null) }
+    var code by rememberSaveable { mutableStateOf("") }
+
+    fun commitAutofill() {
+        // Let the system autofill service show its "save password" prompt.
+        runCatching {
+            context.getSystemService(android.view.autofill.AutofillManager::class.java)?.commit()
+        }
+    }
 
     fun submit() {
         if (busy) return
+        val token = challengeToken
+        if (token != null) {
+            if (code.isBlank()) {
+                error = "Enter the code from your authenticator app or a recovery code."
+                return
+            }
+            scope.launch {
+                busy = true
+                error = null
+                when (val res = controller.loginTwoFactor(email.trim(), token, code.trim())) {
+                    is ApiResult.Ok -> commitAutofill()
+                    is ApiResult.Err -> {
+                        error = res.message
+                        if (res.code == "two_factor_challenge_invalid") {
+                            challengeToken = null
+                            code = ""
+                        }
+                    }
+                }
+                busy = false
+            }
+            return
+        }
         if (email.isBlank() || password.isBlank()) {
             error = "Enter your email and password."
             return
@@ -161,18 +194,26 @@ fun AuthScreen(controller: DriveXController) {
         scope.launch {
             busy = true
             error = null
-            val res = if (signup) controller.signup(email.trim(), password, displayName.trim())
-            else controller.login(email.trim(), password)
-            busy = false
-            when (res) {
-                is ApiResult.Ok -> {
-                    // Let the system autofill service show its "save password" prompt.
-                    runCatching {
-                        context.getSystemService(android.view.autofill.AutofillManager::class.java)?.commit()
-                    }
+            if (signup) {
+                when (val res = controller.signup(email.trim(), password, displayName.trim())) {
+                    is ApiResult.Ok -> commitAutofill()
+                    is ApiResult.Err -> error = res.message
                 }
-                is ApiResult.Err -> error = res.message
+            } else {
+                when (val res = controller.login(email.trim(), password)) {
+                    is ApiResult.Ok -> when (val outcome = res.value) {
+                        is LoginOutcome.SignedIn -> commitAutofill()
+                        is LoginOutcome.TwoFactorRequired -> {
+                            challengeToken = outcome.challengeToken
+                            code = ""
+                            password = ""
+                            error = null
+                        }
+                    }
+                    is ApiResult.Err -> error = res.message
+                }
             }
+            busy = false
         }
     }
 
@@ -192,7 +233,8 @@ fun AuthScreen(controller: DriveXController) {
         Text("DriveX", style = MaterialTheme.typography.headlineMedium, color = colors.text)
         Spacer(Modifier.height(4.dp))
         Text(
-            if (signup) "Create your account" else "Sign in to your files on your own server.",
+            if (challengeToken != null) "Two-factor verification"
+            else if (signup) "Create your account" else "Sign in to your files on your own server.",
             color = colors.textMuted,
             fontSize = 13.5.sp,
             textAlign = TextAlign.Center,
@@ -205,6 +247,7 @@ fun AuthScreen(controller: DriveXController) {
             }
         }
         Spacer(Modifier.height(10.dp))
+        if (challengeToken == null) {
         val nameInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME
         val emailInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         val passwordInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -261,16 +304,33 @@ fun AuthScreen(controller: DriveXController) {
                 }
             },
         )
+        } else {
+            DxTextField(
+                value = code,
+                onValueChange = { code = it },
+                label = "Authentication or recovery code",
+                enabled = !busy,
+                onDone = { submit() },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Signed in as ${email.trim()}. Enter a 6-digit authenticator code, or a one-time recovery code.",
+                color = colors.textSubtle,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         PillButton(
             label = when {
                 busy -> "Please wait…"
+                challengeToken != null -> "Verify"
                 signup -> "Create account"
                 else -> "Sign in"
             },
             onClick = { submit() },
             primary = true,
-            enabled = !busy && email.isNotBlank() && password.isNotBlank(),
+            enabled = !busy && if (challengeToken != null) code.isNotBlank() else (email.isNotBlank() && password.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
         )
         if (error != null) {
@@ -278,29 +338,47 @@ fun AuthScreen(controller: DriveXController) {
             Text(error!!, color = colors.danger, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                if (signup) "Already have an account?" else "Don't have an account?",
-                color = colors.textMuted,
-                fontSize = 13.sp,
-            )
+        if (challengeToken != null) {
             TextButton(
                 onClick = {
-                    signup = !signup
+                    challengeToken = null
+                    code = ""
                     error = null
-                    passwordVisible = false
                 },
                 enabled = !busy,
             ) {
                 Text(
-                    if (signup) "Sign in" else "Create one",
+                    "Use a different account",
                     color = colors.accentStrong,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                 )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    if (signup) "Already have an account?" else "Don't have an account?",
+                    color = colors.textMuted,
+                    fontSize = 13.sp,
+                )
+                TextButton(
+                    onClick = {
+                        signup = !signup
+                        error = null
+                        passwordVisible = false
+                    },
+                    enabled = !busy,
+                ) {
+                    Text(
+                        if (signup) "Sign in" else "Create one",
+                        color = colors.accentStrong,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(24.dp))

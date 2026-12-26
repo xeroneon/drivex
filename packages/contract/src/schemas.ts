@@ -13,6 +13,8 @@ export const ERROR_CODES = {
   validation: 'validation_error',
   authRequired: 'auth_required',
   invalidCredentials: 'invalid_credentials',
+  invalidTwoFactorCode: 'invalid_two_factor_code',
+  twoFactorChallengeInvalid: 'two_factor_challenge_invalid',
   emailTaken: 'email_taken',
   signupDisabled: 'signup_disabled',
   accountDisabled: 'account_disabled',
@@ -105,6 +107,17 @@ export const loginRequestSchema = z.object({
   client: clientKindSchema.optional(),
   deviceName: z.string().max(80).optional(),
 })
+export const loginTwoFactorRequestSchema = z.object({
+  challengeToken: z.string().min(10).max(200),
+  code: z.string().min(1).max(64),
+  client: clientKindSchema.optional(),
+  deviceName: z.string().max(80).optional(),
+})
+export const twoFactorCodeRequestSchema = z.object({ code: z.string().min(1).max(64) })
+export const twoFactorDisableRequestSchema = z.object({
+  password: z.string().min(1).max(200),
+  code: z.string().min(1).max(64),
+})
 
 // ── Auth responses ───────────────────────────────────────────────────────────
 export const authDataSchema = z.object({
@@ -116,6 +129,20 @@ export const authDataSchema = z.object({
   token: z.string().optional(),
 })
 export const authResponseSchema = okEnvelope(authDataSchema)
+export const twoFactorChallengeDataSchema = z.object({
+  twoFactorRequired: z.literal(true),
+  challengeToken: z.string(),
+  expiresAt: isoTimestampSchema,
+})
+export const loginResultSchema = z.union([authDataSchema, twoFactorChallengeDataSchema])
+export const loginResponseSchema = okEnvelope(loginResultSchema)
+export const twoFactorStatusSchema = z.object({ enabled: z.boolean(), pending: z.boolean() })
+export const twoFactorSetupSchema = z.object({
+  secret: z.string(),
+  otpauthUrl: z.string(),
+  recoveryCodes: z.array(z.string()),
+})
+export const twoFactorEnabledSchema = z.object({ enabled: z.boolean() })
 
 export const meDataSchema = z.object({
   user: publicUserSchema,
@@ -609,6 +636,14 @@ export type DriveSummary = z.infer<typeof driveSummarySchema>
 export type SessionInfo = z.infer<typeof sessionInfoSchema>
 export type SignupRequest = z.infer<typeof signupRequestSchema>
 export type LoginRequest = z.infer<typeof loginRequestSchema>
+export type LoginTwoFactorRequest = z.infer<typeof loginTwoFactorRequestSchema>
+export type TwoFactorCodeRequest = z.infer<typeof twoFactorCodeRequestSchema>
+export type TwoFactorDisableRequest = z.infer<typeof twoFactorDisableRequestSchema>
+export type TwoFactorChallengeData = z.infer<typeof twoFactorChallengeDataSchema>
+export type LoginResult = z.infer<typeof loginResultSchema>
+export type TwoFactorStatus = z.infer<typeof twoFactorStatusSchema>
+export type TwoFactorSetup = z.infer<typeof twoFactorSetupSchema>
+export type TwoFactorEnabled = z.infer<typeof twoFactorEnabledSchema>
 export type AuthData = z.infer<typeof authDataSchema>
 export type AuthResponse = z.infer<typeof authResponseSchema>
 export type MeData = z.infer<typeof meDataSchema>

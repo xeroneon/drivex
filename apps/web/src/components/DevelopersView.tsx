@@ -1,9 +1,16 @@
-import type { ApiTokenScope, ApiTokenSummary, SessionListItem } from '@drivex/contract'
+import type { ApiTokenScope, ApiTokenSummary, SessionListItem, TwoFactorSetup } from '@drivex/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useCreateApiToken, useApiTokens, useRevokeApiToken } from '~/hooks/developers'
 import { useMe } from '~/hooks/useAuth'
-import { apiRevokeSession, fetchSessions } from '~/lib/api'
+import {
+  apiRevokeSession,
+  apiTwoFactorDisable,
+  apiTwoFactorEnable,
+  apiTwoFactorSetup,
+  fetchSessions,
+  fetchTwoFactorStatus,
+} from '~/lib/api'
 import { formatDate } from '~/lib/format'
 import { CopyIcon } from './icons'
 import { useShell } from './ShellContext'
@@ -106,6 +113,69 @@ export function DevelopersView() {
     queryFn: ({ signal }) => fetchSessions(signal),
   })
   const [revokingId, setRevokingId] = useState<string | null>(null)
+  const twoFactorQuery = useQuery({
+    queryKey: ['auth-2fa'] as const,
+    queryFn: ({ signal }) => fetchTwoFactorStatus(signal),
+  })
+  const [setupData, setSetupData] = useState<TwoFactorSetup | null>(null)
+  const [enableCode, setEnableCode] = useState('')
+  const [disablePassword, setDisablePassword] = useState('')
+  const [disableCode, setDisableCode] = useState('')
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null)
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false)
+
+  async function startTwoFactorSetup() {
+    setTwoFactorError(null)
+    setTwoFactorBusy(true)
+    try {
+      const data = await apiTwoFactorSetup()
+      setSetupData(data)
+      setEnableCode('')
+    } catch (err) {
+      setTwoFactorError(err instanceof Error ? err.message : 'Could not start two-factor setup.')
+    } finally {
+      setTwoFactorBusy(false)
+    }
+  }
+
+  async function enableTwoFactor(event: React.FormEvent) {
+    event.preventDefault()
+    if (!setupData || twoFactorBusy) return
+    setTwoFactorError(null)
+    setTwoFactorBusy(true)
+    try {
+      await apiTwoFactorEnable(enableCode.trim())
+      toast('Two-factor authentication enabled', 'success')
+      setSetupData(null)
+      setEnableCode('')
+      setDisablePassword('')
+      setDisableCode('')
+      void queryClient.invalidateQueries({ queryKey: ['auth-2fa'] })
+    } catch (err) {
+      setTwoFactorError(err instanceof Error ? err.message : 'Could not enable two-factor authentication.')
+    } finally {
+      setTwoFactorBusy(false)
+    }
+  }
+
+  async function disableTwoFactor(event: React.FormEvent) {
+    event.preventDefault()
+    if (twoFactorBusy) return
+    setTwoFactorError(null)
+    setTwoFactorBusy(true)
+    try {
+      await apiTwoFactorDisable(disablePassword, disableCode.trim())
+      toast('Two-factor authentication disabled', 'success')
+      setDisablePassword('')
+      setDisableCode('')
+      setSetupData(null)
+      void queryClient.invalidateQueries({ queryKey: ['auth-2fa'] })
+    } catch (err) {
+      setTwoFactorError(err instanceof Error ? err.message : 'Could not disable two-factor authentication.')
+    } finally {
+      setTwoFactorBusy(false)
+    }
+  }
 
   async function revokeDevice(session: SessionListItem) {
     if (session.current || revokingId) return
@@ -236,6 +306,153 @@ export function DevelopersView() {
             </code>
           </div>
         </div>
+      </section>
+
+      <section className="dx-dev-card">
+        <div className="dx-dev-card-head">
+          <div>
+            <h2 className="dx-dev-card-title">Two-factor authentication</h2>
+            <p className="dx-dev-card-sub">
+              Require a 6-digit code from an authenticator app (or a one-time recovery code) when signing in with
+              your password.
+            </p>
+          </div>
+          {twoFactorQuery.data?.enabled ? (
+            <span className="dx-chip dx-chip-accent">Enabled</span>
+          ) : (
+            <span className="dx-chip">Not enabled</span>
+          )}
+        </div>
+        {twoFactorError ? (
+          <div className="dx-alert" role="alert">
+            {twoFactorError}
+          </div>
+        ) : null}
+        {twoFactorQuery.isPending ? (
+          <p className="dx-dev-empty">Checking two-factor status…</p>
+        ) : twoFactorQuery.isError ? (
+          <p className="dx-dev-empty">
+            {twoFactorQuery.error instanceof Error
+              ? twoFactorQuery.error.message
+              : 'Could not load two-factor status.'}
+          </p>
+        ) : twoFactorQuery.data?.enabled ? (
+          <form className="dx-2fa-form" onSubmit={disableTwoFactor}>
+            <p className="dx-dev-empty">
+              Two-factor authentication is on. To turn it off, confirm your password and a current authenticator
+              or recovery code.
+            </p>
+            <div className="dx-2fa-fields">
+              <div className="dx-field">
+                <label htmlFor="dx-2fa-disable-password">Password</label>
+                <input
+                  id="dx-2fa-disable-password"
+                  className="dx-input"
+                  type="password"
+                  autoComplete="current-password"
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="dx-field">
+                <label htmlFor="dx-2fa-disable-code">Authentication or recovery code</label>
+                <input
+                  id="dx-2fa-disable-code"
+                  className="dx-input"
+                  type="text"
+                  autoComplete="one-time-code"
+                  value={disableCode}
+                  onChange={(e) => setDisableCode(e.target.value)}
+                  placeholder="123456 or abcd-1234"
+                  required
+                />
+              </div>
+            </div>
+            <button type="submit" className="dx-btn dx-btn-danger dx-btn-sm" disabled={twoFactorBusy}>
+              {twoFactorBusy ? 'Disabling…' : 'Disable two-factor authentication'}
+            </button>
+          </form>
+        ) : setupData ? (
+          <div className="dx-2fa-setup">
+            <ol className="dx-2fa-steps">
+              <li>
+                Add this account in your authenticator app using the setup key, or open the setup link on your
+                phone:
+                <div className="dx-2fa-secret-row">
+                  <code className="dx-code dx-2fa-secret">{setupData.secret}</code>
+                  <CopyButton text={setupData.secret} label="Copy key" />
+                  <a className="dx-btn dx-btn-secondary dx-btn-sm" href={setupData.otpauthUrl}>
+                    Open setup link
+                  </a>
+                </div>
+              </li>
+              <li>
+                Save these one-time recovery codes somewhere safe. They are shown only once and each works once:
+                <div className="dx-2fa-codes">
+                  {setupData.recoveryCodes.map((recoveryCode) => (
+                    <code key={recoveryCode} className="dx-code">
+                      {recoveryCode}
+                    </code>
+                  ))}
+                </div>
+                <CopyButton text={setupData.recoveryCodes.join('\n')} label="Copy recovery codes" />
+              </li>
+              <li>
+                <form className="dx-2fa-enable-form" onSubmit={enableTwoFactor}>
+                  <div className="dx-field">
+                    <label htmlFor="dx-2fa-enable-code">Enter a code from the app to finish</label>
+                    <input
+                      id="dx-2fa-enable-code"
+                      className="dx-input"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={enableCode}
+                      onChange={(e) => setEnableCode(e.target.value)}
+                      placeholder="123456"
+                      maxLength={6}
+                      required
+                    />
+                  </div>
+                  <div className="dx-2fa-actions">
+                    <button type="submit" className="dx-btn dx-btn-primary dx-btn-sm" disabled={twoFactorBusy}>
+                      {twoFactorBusy ? 'Enabling…' : 'Enable two-factor authentication'}
+                    </button>
+                    <button
+                      type="button"
+                      className="dx-btn dx-btn-secondary dx-btn-sm"
+                      disabled={twoFactorBusy}
+                      onClick={() => {
+                        setSetupData(null)
+                        setEnableCode('')
+                        setTwoFactorError(null)
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </li>
+            </ol>
+          </div>
+        ) : (
+          <div className="dx-2fa-start">
+            <p className="dx-dev-empty">
+              {twoFactorQuery.data?.pending
+                ? 'A setup is already in progress. Start setup again to get a fresh key and recovery codes.'
+                : 'Protect your account with an authenticator app such as Aegis, Ente Auth or 1Password.'}
+            </p>
+            <button
+              type="button"
+              className="dx-btn dx-btn-primary dx-btn-sm"
+              disabled={twoFactorBusy}
+              onClick={() => void startTwoFactorSetup()}
+            >
+              {twoFactorBusy ? 'Preparing…' : twoFactorQuery.data?.pending ? 'Restart setup' : 'Set up two-factor'}
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="dx-dev-card">

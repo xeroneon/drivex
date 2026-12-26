@@ -23,6 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -33,9 +36,12 @@ import dev.xeroneon.drivex.BuildConfig
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.data.SessionListItem
 import dev.xeroneon.drivex.data.StorageOverviewData
+import dev.xeroneon.drivex.data.TwoFactorSetup
+import dev.xeroneon.drivex.data.TwoFactorStatus
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.DangerButton
+import dev.xeroneon.drivex.ui.components.DxTextField
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.MonogramAvatar
 import dev.xeroneon.drivex.ui.components.PillButton
@@ -56,6 +62,23 @@ fun SettingsScreen(controller: DriveXController) {
     var busyId by remember { mutableStateOf<String?>(null) }
     var overview by remember { mutableStateOf<StorageOverviewData?>(null) }
     var overviewError by remember { mutableStateOf<String?>(null) }
+    var twoFactor by remember { mutableStateOf<TwoFactorStatus?>(null) }
+    var twoFactorError by remember { mutableStateOf<String?>(null) }
+    var setupData by remember { mutableStateOf<TwoFactorSetup?>(null) }
+    var enableCode by remember { mutableStateOf("") }
+    var disablePassword by remember { mutableStateOf("") }
+    var disableCode by remember { mutableStateOf("") }
+    var twoFactorBusy by remember { mutableStateOf(false) }
+
+    fun loadTwoFactor() {
+        twoFactorError = null
+        scope.launch {
+            when (val res = controller.loadTwoFactorStatus()) {
+                is ApiResult.Ok -> twoFactor = res.value
+                is ApiResult.Err -> twoFactorError = res.message
+            }
+        }
+    }
 
     fun loadOverview() {
         overviewError = null
@@ -80,6 +103,7 @@ fun SettingsScreen(controller: DriveXController) {
     LaunchedEffect(Unit) {
         loadSessions()
         loadOverview()
+        loadTwoFactor()
     }
 
     Column(
@@ -178,6 +202,195 @@ fun SettingsScreen(controller: DriveXController) {
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Two-factor authentication",
+                        color = colors.textMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(
+                        when {
+                            twoFactor?.enabled == true -> "On"
+                            twoFactor?.pending == true -> "Pending"
+                            else -> "Off"
+                        },
+                        if (twoFactor?.enabled == true) colors.success else colors.textSubtle,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (twoFactorError != null) {
+                    Text(twoFactorError!!, color = colors.danger, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                }
+                when {
+                    twoFactor == null -> Text("Checking two-factor status…", color = colors.textSubtle, fontSize = 12.sp)
+                    twoFactor?.enabled == true -> {
+                        Text(
+                            "Two-factor authentication is on. To turn it off, confirm your password and a current authenticator or recovery code.",
+                            color = colors.textSubtle,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        DxTextField(
+                            value = disablePassword,
+                            onValueChange = { disablePassword = it },
+                            label = "Password",
+                            enabled = !twoFactorBusy,
+                            keyboardType = KeyboardType.Password,
+                            visualTransformation = PasswordVisualTransformation(),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        DxTextField(
+                            value = disableCode,
+                            onValueChange = { disableCode = it },
+                            label = "Authenticator or recovery code",
+                            enabled = !twoFactorBusy,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        PillButton(
+                            label = if (twoFactorBusy) "Disabling…" else "Disable 2FA",
+                            enabled = !twoFactorBusy && disablePassword.isNotBlank() && disableCode.isNotBlank(),
+                            onClick = {
+                                if (twoFactorBusy) return@PillButton
+                                twoFactorBusy = true
+                                twoFactorError = null
+                                scope.launch {
+                                    when (val res = controller.disableTwoFactor(disablePassword, disableCode.trim())) {
+                                        is ApiResult.Ok -> {
+                                            twoFactor = TwoFactorStatus(enabled = false, pending = false)
+                                            setupData = null
+                                            disablePassword = ""
+                                            disableCode = ""
+                                            enableCode = ""
+                                            controller.showNotice("Two-factor authentication disabled")
+                                        }
+                                        is ApiResult.Err -> twoFactorError = res.message
+                                    }
+                                    twoFactorBusy = false
+                                }
+                            },
+                        )
+                    }
+                    setupData != null -> {
+                        val setup = setupData!!
+                        Text(
+                            "1. Add this key to your authenticator app (or open the setup link on your phone):",
+                            color = colors.textSubtle,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        SelectionContainer {
+                            Column {
+                                Text(setup.secret, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                if (setup.otpauthUrl.isNotBlank()) {
+                                    Text(setup.otpauthUrl, color = colors.accentStrong, fontSize = 10.5.sp, lineHeight = 14.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "2. Save these one-time recovery codes somewhere safe (shown once):",
+                            color = colors.textSubtle,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        SelectionContainer {
+                            Text(
+                                setup.recoveryCodes.joinToString("   "),
+                                color = colors.text,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        DxTextField(
+                            value = enableCode,
+                            onValueChange = { enableCode = it.filter(Char::isDigit).take(6) },
+                            label = "3. Enter a 6-digit code from the app",
+                            enabled = !twoFactorBusy,
+                            keyboardType = KeyboardType.Number,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillButton(
+                                label = if (twoFactorBusy) "Enabling…" else "Enable 2FA",
+                                enabled = !twoFactorBusy && enableCode.length == 6,
+                                primary = true,
+                                onClick = {
+                                    if (twoFactorBusy) return@PillButton
+                                    twoFactorBusy = true
+                                    twoFactorError = null
+                                    scope.launch {
+                                        when (val res = controller.enableTwoFactor(enableCode)) {
+                                            is ApiResult.Ok -> {
+                                                twoFactor = TwoFactorStatus(enabled = true, pending = false)
+                                                setupData = null
+                                                enableCode = ""
+                                                controller.showNotice("Two-factor authentication enabled")
+                                            }
+                                            is ApiResult.Err -> twoFactorError = res.message
+                                        }
+                                        twoFactorBusy = false
+                                    }
+                                },
+                            )
+                            PillButton(
+                                label = "Cancel",
+                                enabled = !twoFactorBusy,
+                                onClick = {
+                                    setupData = null
+                                    enableCode = ""
+                                    twoFactorError = null
+                                },
+                            )
+                        }
+                    }
+                    else -> {
+                        Text(
+                            if (twoFactor?.pending == true) {
+                                "A setup is in progress. Restart setup to get a fresh key and recovery codes."
+                            } else {
+                                "Require a 6-digit code from an authenticator app whenever you sign in with your password."
+                            },
+                            color = colors.textSubtle,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        PillButton(
+                            label = when {
+                                twoFactorBusy -> "Preparing…"
+                                twoFactor?.pending == true -> "Restart setup"
+                                else -> "Set up two-factor"
+                            },
+                            enabled = !twoFactorBusy,
+                            onClick = {
+                                if (twoFactorBusy) return@PillButton
+                                twoFactorBusy = true
+                                twoFactorError = null
+                                scope.launch {
+                                    when (val res = controller.setupTwoFactor()) {
+                                        is ApiResult.Ok -> {
+                                            setupData = res.value
+                                            twoFactor = TwoFactorStatus(enabled = false, pending = true)
+                                            enableCode = ""
+                                        }
+                                        is ApiResult.Err -> twoFactorError = res.message
+                                    }
+                                    twoFactorBusy = false
+                                }
+                            },
+                        )
                     }
                 }
             }

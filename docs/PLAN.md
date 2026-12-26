@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.7.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.8.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -311,6 +311,39 @@ TanStack Start web app — talk to one versioned API through one origin.
   changed this slice (v1.7.0 remains current; it already has device sessions and surfaces the
   new errors). Remaining M8: 2FA, share-link toggles beyond throttling, AI ask-your-drive,
   Google Takeout import, offline write queue, camera auto-upload, folder upload on Android.
+
+- **M8.4 — TOTP two-factor authentication + recovery codes (2026-12-26).** DB additive
+  `user_totp(user_id PK, secret, pending_at, enabled_at, recovery_hashes JSON, last_used_step)`
+  and `two_factor_challenges(token_hash PK, user_id, created_at, expires_at, consumed_at)`;
+  maintenance prunes expired/consumed challenges. `apps/api/src/totp.ts` implements RFC 4648
+  base32, RFC 6238 SHA-1 6-digit 30s TOTP (±1 step, timing-safe compare, `last_used_step`
+  replay rejection), `otpauth://` URI, 8 recovery codes (`xxxx-xxxx`) hashed SHA-256 and
+  consumed one at a time. Endpoints: `POST /auth/login` returns
+  `{twoFactorRequired:true, challengeToken, expiresAt}` when 2FA is enabled (5 min challenge);
+  `POST /auth/login/2fa` accepts TOTP or a recovery code and issues the normal session/token;
+  `GET /auth/2fa` status; `POST /auth/2fa/setup` (10 min pending, returns secret/otpauth URL/8
+  recovery codes once); `POST /auth/2fa/enable`; `POST /auth/2fa/disable` (password + TOTP or
+  recovery code). Second-factor attempts rate-limited 10/user and 30/IP per 15 min → 15 min
+  lock (`429 rate_limited`, `Retry-After`); successes clear keys; audit actions
+  `auth.2fa_setup`, `auth.2fa_enabled`, `auth.2fa_disabled`, `auth.login_2fa_challenge`,
+  `auth.login_2fa_failed`, `auth.login` detail `method: 2fa:totp|recovery`. Error codes
+  `invalid_two_factor_code` and `two_factor_challenge_invalid`; contract adds `LoginResult`
+  union and 2FA schemas/types. Web: login two-step screen with code/recovery input and
+  start-over; Developers **Two-factor authentication** card (setup key/otpauth link/copy,
+  recovery codes, enable code, disable form). Android: `LoginResult`/2FA models + ApiClient +
+  controller `LoginOutcome`, `AuthScreen` challenge step, Settings **Two-factor authentication**
+  card (setup key + otpauth URL selectable, recovery codes, enable/disable). Tests: **187 TS**
+  (core 35, contract 33, db 18, web 12, api 85, agent 4) + Android JVM 37, including
+  `totp.test.ts` (RFC 6238 vector, window/replay, recovery normalization) and
+  `m8-2fa.test.ts` (enroll → challenge → wrong code → TOTP/recovery single use → replay/
+  expiry rejection → rate limit → disable). Live QA on Tower: temp user setup/enable,
+  password challenge, wrong 401, recovery login + single-use rejection, TOTP login next step,
+  disable with recovery, plain login restored; QA rows cleaned. Note: Hermes VM clock was
+  ~242s behind Tower during QA, so TOTP test codes were generated with the measured offset
+  (normal clients rely on system clock sync). Android **v1.8.0** release 168/asset 150:
+  `drivex-native-v1.8.0.apk` 9,849,758 B, SHA-256
+  `3a5c0e1e04bc28e5a4601f101a0fd87853784b59f26e78b79fa0a29e963d2e4a`, versionCode 10800, same
+  cert. Web API docs include the 2FA endpoints.
 
 ---
 

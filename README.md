@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M8 (admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 (admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -20,11 +20,13 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.7.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.8.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
 versions/activity, storage overview, offline folder cache.
+**M8 adds two-factor authentication:** TOTP (6-digit, SHA-1, 30s) with 8 one-time recovery codes, a 5-minute password-login challenge, replay protection, enrollment/disable in web Developers and Android Settings, and second-factor rate limiting; APIs are `GET/POST /api/v1/auth/2fa*`, `POST /api/v1/auth/login/2fa`. Login responses may now be `{twoFactorRequired, challengeToken, expiresAt}` instead of `AuthData`.
+
 **M8 adds sharing/security & upload polish:** persisted rate limits now lock sign-in after 5 failed passwords per email (15 min) and link password unlock after 10 failed attempts per link (15 min), returning `429 rate_limited` with `Retry-After`; Web Developers adds **Devices & sessions** (list sessions, current badge, sign out other devices); Web supports **Upload folder** / dragging folders with recursive folder-tree creation and uploads. Android already has device sessions and shows the new rate-limit errors.
 
 **M8 adds content-text search:** uploaded/restored/copied files are text-indexed for full-text search — plain text/code/markdown/CSV/JSON/HTML, PDF (literal/Flate content streams), and Office OOXML (docx/xlsx/pptx); renames preserve indexed text and new versions replace it; `/api/v1/search` matches both names and inside-file text on web and Android. Mounted volumes and pre-existing files are not backfilled yet.
@@ -39,7 +41,7 @@ drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
 drives** + member/trash management; the sidebar lists mount/shared drives and
 read-only mounts disable write actions in Web and Android. New `apps/agent`
 package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.7.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.8.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 
