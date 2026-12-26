@@ -3,6 +3,17 @@ import { resolve } from 'node:path'
 export const DRIVEX_VERSION = '0.1.0'
 export const DEFAULT_SESSION_TTL_DAYS = 30
 
+export type OnlyOfficeSettings = {
+  /** Public URL the browser loads the editor from (e.g. https://office.xeroneon.dev). */
+  publicUrl: string
+  /** Internal URL the API uses to reach DocumentServer (e.g. http://onlyoffice-documentserver). */
+  internalUrl: string
+  /** Shared HS256 JWT secret configured in DocumentServer local.json. */
+  jwtSecret: string
+  /** Base URL DocumentServer uses to reach this API (document download + callback). */
+  apiBaseUrl: string
+}
+
 export type ApiConfig = {
   port: number
   host: string
@@ -17,6 +28,9 @@ export type ApiConfig = {
   trashRetentionDays: number
   logLevel: string
   version: string
+  onlyOffice: OnlyOfficeSettings | null
+  /** Max time to wait on a UnifiedPush endpoint POST before dropping it. */
+  pushTimeoutMs: number
 }
 
 const MIB = 1024 * 1024
@@ -43,8 +57,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const chunkBytes = intFromEnv(env.DRIVEX_UPLOAD_CHUNK_BYTES, 4 * MIB)
   const ttlHours = Number(env.DRIVEX_UPLOAD_TTL_HOURS)
   const trashDays = Number(env.DRIVEX_TRASH_RETENTION_DAYS)
+  const port = intFromEnv(env.DRIVEX_PORT, 3201)
+  const stripSlash = (value: string) => value.replace(/\/+$/, '')
+  const onlyOfficePublic = env.DRIVEX_ONLYOFFICE_PUBLIC_URL?.trim()
+  const onlyOfficeInternal = env.DRIVEX_ONLYOFFICE_URL?.trim()
+  const onlyOfficeSecret = env.DRIVEX_ONLYOFFICE_JWT_SECRET?.trim()
+  const internalApiUrl = stripSlash(env.DRIVEX_INTERNAL_URL?.trim() || `http://127.0.0.1:${port}`)
+  const onlyOffice: OnlyOfficeSettings | null =
+    onlyOfficePublic && onlyOfficeInternal && onlyOfficeSecret
+      ? {
+          publicUrl: stripSlash(onlyOfficePublic),
+          internalUrl: stripSlash(onlyOfficeInternal),
+          jwtSecret: onlyOfficeSecret,
+          apiBaseUrl: internalApiUrl,
+        }
+      : null
   return {
-    port: intFromEnv(env.DRIVEX_PORT, 3201),
+    port,
     host: env.DRIVEX_HOST?.trim() || '127.0.0.1',
     dataDir: resolve(env.DRIVEX_DATA_DIR?.trim() || '.data'),
     publicUrl,
@@ -63,6 +92,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       Number.isFinite(trashDays) && trashDays >= 1 ? Math.floor(trashDays) : 30,
     logLevel: env.DRIVEX_LOG_LEVEL?.trim() || 'info',
     version: env.DRIVEX_VERSION?.trim() || DRIVEX_VERSION,
+    onlyOffice,
+    pushTimeoutMs: intFromEnv(env.DRIVEX_PUSH_TIMEOUT_MS, 4000),
   }
 }
 

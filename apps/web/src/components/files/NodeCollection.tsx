@@ -17,7 +17,7 @@ import {
   StarIcon,
 } from '../icons'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
-import { DetailsPanel } from './DetailsPanel'
+import { DetailsPanel, isOnlyOfficeEditable } from './DetailsPanel'
 import { FileGlyph } from './FileGlyph'
 import { MoveDialog } from './MoveDialog'
 import { NameDialog } from './NameDialog'
@@ -375,6 +375,11 @@ export function NodeCollection({
           onStar={() => void toggleStar(menu.node)}
           onCopy={() => void makeCopy(menu.node)}
           onShare={() => setShareNode(menu.node)}
+          onOnlyOffice={
+            isOnlyOfficeEditable(menu.node)
+              ? () => void navigate({ to: '/edit/$nodeId', params: { nodeId: menu.node.id }, search: { ticket: undefined } })
+              : undefined
+          }
           onRename={() => {
             setDialogError(null)
             setRenameNode(menu.node)

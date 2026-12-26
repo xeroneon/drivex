@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import dev.xeroneon.drivex.ui.DriveXApp
 import dev.xeroneon.drivex.ui.DriveXController
+import org.unifiedpush.android.connector.UnifiedPush
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -21,7 +22,21 @@ class MainActivity : ComponentActivity() {
         controller = DriveXController(app)
         enableEdgeToEdge()
         handleShareIntent(intent)
+        registerUnifiedPush()
         setContent { DriveXApp(controller) }
+    }
+
+    /** Register with the user's UnifiedPush distributor when one is installed (e.g. ntfy). */
+    private fun registerUnifiedPush() {
+        runCatching {
+            if (UnifiedPush.getDistributors(this).isNotEmpty()) {
+                UnifiedPush.tryUseCurrentOrDefaultDistributor(this) { success ->
+                    if (success) {
+                        runCatching { UnifiedPush.register(this) }
+                    }
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

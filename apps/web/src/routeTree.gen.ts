@@ -18,6 +18,7 @@ import { Route as AppSearchRouteImport } from './routes/_app/search'
 import { Route as AppSharedRouteImport } from './routes/_app/shared'
 import { Route as AppStarredRouteImport } from './routes/_app/starred'
 import { Route as AppTrashRouteImport } from './routes/_app/trash'
+import { Route as EditNodeIdRouteImport } from './routes/edit.$nodeId'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as AppFNodeIdRouteImport } from './routes/_app/f.$nodeId'
 
@@ -65,6 +66,11 @@ const AppTrashRoute = AppTrashRouteImport.update({
   path: '/trash',
   getParentRoute: () => AppRoute,
 } as any)
+const EditNodeIdRoute = EditNodeIdRouteImport.update({
+  id: '/edit/$nodeId',
+  path: '/edit/$nodeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/shared': typeof AppSharedRoute
   '/starred': typeof AppStarredRoute
   '/trash': typeof AppTrashRoute
+  '/edit/$nodeId': typeof EditNodeIdRoute
   '/s/$token': typeof STokenRoute
   '/f/$nodeId': typeof AppFNodeIdRoute
 }
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/shared': typeof AppSharedRoute
   '/starred': typeof AppStarredRoute
   '/trash': typeof AppTrashRoute
+  '/edit/$nodeId': typeof EditNodeIdRoute
   '/s/$token': typeof STokenRoute
   '/': typeof AppIndexRoute
   '/f/$nodeId': typeof AppFNodeIdRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/_app/shared': typeof AppSharedRoute
   '/_app/starred': typeof AppStarredRoute
   '/_app/trash': typeof AppTrashRoute
+  '/edit/$nodeId': typeof EditNodeIdRoute
   '/s/$token': typeof STokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/f/$nodeId': typeof AppFNodeIdRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/shared'
     | '/starred'
     | '/trash'
+    | '/edit/$nodeId'
     | '/s/$token'
     | '/f/$nodeId'
   fileRoutesByTo: FileRoutesByTo
@@ -136,6 +146,7 @@ export interface FileRouteTypes {
     | '/shared'
     | '/starred'
     | '/trash'
+    | '/edit/$nodeId'
     | '/s/$token'
     | '/'
     | '/f/$nodeId'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/_app/shared'
     | '/_app/starred'
     | '/_app/trash'
+    | '/edit/$nodeId'
     | '/s/$token'
     | '/_app/'
     | '/_app/f/$nodeId'
@@ -157,6 +169,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
+  EditNodeIdRoute: typeof EditNodeIdRoute
   STokenRoute: typeof STokenRoute
 }
 
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTrashRouteImport
       parentRoute: typeof AppRoute
     }
+    '/edit/$nodeId': {
+      id: '/edit/$nodeId'
+      path: '/edit/$nodeId'
+      fullPath: '/edit/$nodeId'
+      preLoaderRoute: typeof EditNodeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -269,6 +289,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
+  EditNodeIdRoute: EditNodeIdRoute,
   STokenRoute: STokenRoute,
 }
 export const routeTree = rootRouteImport

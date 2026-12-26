@@ -4,6 +4,9 @@ import { createContext, useContext } from 'react'
 export type FolderActions = {
   newFolder: () => void
   uploadFiles: () => void
+  newDocument: () => void
+  newSpreadsheet: () => void
+  newPresentation: () => void
 }
 
 export type ShellContextValue = {

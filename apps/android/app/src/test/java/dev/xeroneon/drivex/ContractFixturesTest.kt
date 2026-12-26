@@ -1,6 +1,7 @@
 package dev.xeroneon.drivex
 
 import dev.xeroneon.drivex.data.ActivityData
+import dev.xeroneon.drivex.data.CommentsData
 import dev.xeroneon.drivex.data.AdminUsersData
 import dev.xeroneon.drivex.data.GrantsData
 import dev.xeroneon.drivex.data.AuthData
@@ -9,10 +10,12 @@ import dev.xeroneon.drivex.data.ListNodesData
 import dev.xeroneon.drivex.data.MeData
 import dev.xeroneon.drivex.data.NodeListData
 import dev.xeroneon.drivex.data.NodeEnvelope
+import dev.xeroneon.drivex.data.NotificationsData
 import dev.xeroneon.drivex.data.SearchData
 import dev.xeroneon.drivex.data.SharedWithMeData
 import dev.xeroneon.drivex.data.SessionsData
 import dev.xeroneon.drivex.data.StorageOverviewData
+import dev.xeroneon.drivex.data.OnlyOfficeLinkData
 import dev.xeroneon.drivex.data.TrashData
 import dev.xeroneon.drivex.data.UploadEnvelope
 import dev.xeroneon.drivex.data.VersionsData
@@ -207,5 +210,23 @@ class ContractFixturesTest {
         assertEquals(12, data.users[0].fileCount)
         assertEquals("disabled", data.users[1].status)
         assertEquals(0L, data.users[1].usedBytes)
+    }
+
+    @Test
+    fun commentsFixtureDecodes() {
+        val data = dataOf<CommentsData>("comments.json")
+        assertEquals(2, data.threads.size)
+        assertEquals(1, data.threads[0].replies.size)
+        assertEquals("Bob", data.threads[0].createdBy.displayName)
+        assertTrue(data.threads[1].resolvedAt != null)
+    }
+
+    @Test
+    fun notificationsFixtureDecodes() {
+        val data = dataOf<NotificationsData>("notifications.json")
+        assertEquals(1, data.unreadCount)
+        assertEquals(2, data.items.size)
+        assertEquals("share", data.items[0].kind)
+        assertTrue(data.items[1].readAt != null)
     }
 }

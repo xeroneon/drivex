@@ -1,5 +1,7 @@
 import type { NodeSummary } from '@drivex/contract'
 import { useRef, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { CommentsPanel } from '../CommentsPanel'
 import { useActivity, useCopyNode, useRestoreVersion, useStarNode, useVersions } from '~/hooks/files'
 import { nodeContentUrl, versionContentUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
@@ -16,6 +18,8 @@ import {
   StarFilledIcon,
   StarIcon,
   UsersIcon,
+  CommentIcon,
+  PencilIcon,
 } from '../icons'
 import { FileGlyph } from './FileGlyph'
 
@@ -29,6 +33,19 @@ const ACTION_LABELS: Record<string, string> = {
   copied: 'Copied',
   new_version: 'New version',
   version_restored: 'Restored an older version',
+  comment_added: 'Commented',
+  comment_replied: 'Replied to a comment',
+  comment_resolved: 'Resolved a comment',
+  comment_reopened: 'Reopened a comment',
+  comment_deleted: 'Deleted a comment',
+}
+
+const OFFICE_EXTENSIONS = ['docx', 'doc', 'odt', 'rtf', 'xlsx', 'xls', 'ods', 'csv', 'pptx', 'ppt', 'odp']
+
+export function isOnlyOfficeEditable(node: NodeSummary): boolean {
+  if (node.kind !== 'file') return false
+  const ext = node.name.split('.').pop()?.toLowerCase() ?? ''
+  return OFFICE_EXTENSIONS.includes(ext)
 }
 
 export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: () => void }) {
@@ -43,6 +60,7 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
   const versionInputRef = useRef<HTMLInputElement>(null)
   const [busyVersion, setBusyVersion] = useState<number | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [tab, setTab] = useState<'details' | 'comments'>('details')
 
   async function toggleStar() {
     try {
@@ -110,6 +128,34 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
           {node.shared ? <span className="dx-chip dx-chip-accent">Shared</span> : null}
         </div>
       </div>
+      <div className="dx-details-tabs" role="tablist" aria-label="Item panel">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'details'}
+          className={`dx-details-tab${tab === 'details' ? ' is-active' : ''}`}
+          onClick={() => setTab('details')}
+        >
+          Details
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'comments'}
+          className={`dx-details-tab${tab === 'comments' ? ' is-active' : ''}`}
+          onClick={() => setTab('comments')}
+        >
+          <CommentIcon size={14} />
+          Comments
+        </button>
+      </div>
+
+      {tab === 'comments' ? (
+        <div className="dx-details-comments">
+          <CommentsPanel nodeId={node.id} />
+        </div>
+      ) : (
+        <>
       <dl className="dx-details-list">
         {node.kind === 'file' ? (
           <>
@@ -157,6 +203,17 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
           <UsersIcon size={14} />
           Share
         </button>
+        {isOnlyOfficeEditable(node) ? (
+          <Link
+            to="/edit/$nodeId"
+            params={{ nodeId: node.id }}
+            search={{ ticket: undefined }}
+            className="dx-btn dx-btn-secondary dx-btn-sm"
+          >
+            <PencilIcon size={14} />
+            Open in OnlyOffice
+          </Link>
+        ) : null}
       </div>
 
       {node.kind === 'file' ? (
@@ -258,6 +315,8 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
           </ul>
         )}
       </section>
+        </>
+      )}
       {shareOpen ? <ShareDialog node={node} onClose={() => setShareOpen(false)} /> : null}
     </aside>
   )

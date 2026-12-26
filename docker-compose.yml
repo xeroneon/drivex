@@ -19,6 +19,10 @@ services:
       DRIVEX_ALLOW_SIGNUP: ${DRIVEX_ALLOW_SIGNUP:-true}
       DRIVEX_SESSION_TTL_DAYS: ${DRIVEX_SESSION_TTL_DAYS:-30}
       DRIVEX_LOG_LEVEL: ${DRIVEX_LOG_LEVEL:-info}
+      DRIVEX_ONLYOFFICE_PUBLIC_URL: ${DRIVEX_ONLYOFFICE_PUBLIC_URL:-}
+      DRIVEX_ONLYOFFICE_URL: ${DRIVEX_ONLYOFFICE_URL:-}
+      DRIVEX_ONLYOFFICE_JWT_SECRET: ${DRIVEX_ONLYOFFICE_JWT_SECRET:-}
+      DRIVEX_INTERNAL_URL: ${DRIVEX_INTERNAL_URL:-}
     volumes:
       - ./data:/data
     healthcheck:
@@ -42,6 +46,7 @@ services:
       NODE_ENV: production
       PORT: "3200"
       HOST: "0.0.0.0"
+      DRIVEX_ONLYOFFICE_PUBLIC_URL: ${DRIVEX_ONLYOFFICE_PUBLIC_URL:-}
     depends_on:
       api:
         condition: service_healthy

@@ -46,11 +46,21 @@ class AppPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
     }
 
+    /** UnifiedPush endpoint for this device (registered with the server after login). */
+    fun pushEndpoint(): String? = prefs.getString(KEY_PUSH_ENDPOINT, null)?.takeIf { it.isNotBlank() }
+
+    fun savePushEndpoint(endpoint: String?) {
+        val editor = prefs.edit()
+        if (endpoint.isNullOrBlank()) editor.remove(KEY_PUSH_ENDPOINT) else editor.putString(KEY_PUSH_ENDPOINT, endpoint)
+        editor.apply()
+    }
+
     private companion object {
         const val KEY_ORIGIN = "server_origin"
         const val KEY_EMAIL = "account_email"
         const val KEY_THEME = "theme_mode"
         const val KEY_SESSION = "session_snapshot"
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
+        const val KEY_PUSH_ENDPOINT = "push_endpoint"
     }
 }

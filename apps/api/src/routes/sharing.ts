@@ -45,6 +45,7 @@ import { nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
+import { notifyUsers } from '../notify.ts'
 import { iso, serializeNode } from '../serialize.ts'
 
 function notFound(reply: FastifyReply) {
@@ -185,6 +186,9 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
       granteeId = groupId
       detail = { granteeType: 'group', groupName: group.name, role: parsed.data.role }
     }
+    const existing = listGrantsForNode(db, id).find(
+      (item) => item.granteeType === granteeType && item.granteeId === granteeId,
+    )
     const grant = upsertPeopleGrant(db, {
       nodeId: id,
       granteeType,
@@ -194,6 +198,19 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
       now: deps.now(),
     })
     log(id, auth.user.id, 'shared', detail)
+    if (!existing) {
+      const recipients =
+        granteeType === 'user' ? [granteeId] : listGroupMembers(db, granteeId).map((m) => m.userId)
+      notifyUsers(db, config, {
+        userIds: recipients,
+        actorId: auth.user.id,
+        kind: 'share',
+        title: `${auth.user.displayName} shared “${access.node.name}” with you`,
+        body: `You now have ${parsed.data.role} access.`,
+        nodeId: id,
+        now: deps.now(),
+      })
+    }
     return reply.code(201).send({
       ok: true,
       data: {

@@ -41,11 +41,14 @@ import dev.xeroneon.drivex.ui.screens.DiscoveryMode
 import dev.xeroneon.drivex.ui.screens.DiscoveryScreen
 import dev.xeroneon.drivex.ui.screens.NodeDetailsScreen
 import dev.xeroneon.drivex.ui.screens.AdminScreen
+import dev.xeroneon.drivex.ui.screens.CommentsScreen
+import dev.xeroneon.drivex.ui.screens.NotificationsScreen
 import dev.xeroneon.drivex.ui.screens.ShareScreen
 import dev.xeroneon.drivex.ui.screens.SharedScreen
 import dev.xeroneon.drivex.ui.screens.TrashScreen
 import dev.xeroneon.drivex.ui.theme.DriveXTheme
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import kotlinx.coroutines.delay
 
 @Composable
 fun DriveXApp(controller: DriveXController) {
@@ -55,6 +58,18 @@ fun DriveXApp(controller: DriveXController) {
         val context = LocalContext.current
         val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         val drawerState = rememberDrawerState(DrawerValue.Closed)
+
+        // Poll notifications while signed in and re-register any saved UnifiedPush endpoint.
+        LaunchedEffect(controller.bootState, controller.session?.me?.user?.id) {
+            if (controller.bootState == BootState.Ready && controller.session != null) {
+                controller.registerStoredPush()
+                controller.refreshNotificationsQuiet()
+                while (true) {
+                    delay(30_000)
+                    controller.refreshNotificationsQuiet()
+                }
+            }
+        }
 
         // The sidebar drawer is controlled by controller.drawerOpen; closing by swipe/scrim
         // feeds the state back so the two never drift apart.
@@ -114,6 +129,8 @@ fun DriveXApp(controller: DriveXController) {
                                 Screen.Shared -> SharedScreen(controller)
                                 is Screen.Share -> ShareScreen(controller, screen.node)
                                 Screen.Admin -> AdminScreen(controller)
+                                is Screen.Comments -> CommentsScreen(controller, screen.nodeId, screen.name)
+                                Screen.Notifications -> NotificationsScreen(controller)
                             }
                         }
                     }

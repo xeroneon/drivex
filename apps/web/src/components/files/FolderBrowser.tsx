@@ -1,8 +1,10 @@
 import type { NodeSummary, SortField, SortOrder } from '@drivex/contract'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { ShareDialog } from '../ShareDialog'
 import { useMe } from '~/hooks/useAuth'
+import { createTemplate } from '~/lib/api'
 import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
 import { ApiClientError, nodeContentUrl } from '~/lib/api'
 import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
@@ -26,7 +28,7 @@ import {
   UsersIcon,
 } from '../icons'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
-import { DetailsPanel } from './DetailsPanel'
+import { DetailsPanel, isOnlyOfficeEditable } from './DetailsPanel'
 import { FileGlyph } from './FileGlyph'
 import { MoveDialog } from './MoveDialog'
 import { NameDialog } from './NameDialog'
@@ -57,6 +59,7 @@ type DialogState = { mode: 'folder' } | { mode: 'rename'; node: NodeSummary } | 
 
 export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const toast = useToast()
   const { enqueue } = useUploads()
   const { setBreadcrumb, setFolderActions } = useShell()
@@ -129,15 +132,29 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
   // Sidebar "New" button drives this folder's actions.
   useEffect(() => {
+    const makeTemplate = (kind: 'doc' | 'sheet' | 'slide') => {
+      void createTemplate({ parentId: nodeId, kind })
+        .then((res) => {
+          toast(`Created “${res.node.name}”`, 'success')
+          void queryClient.invalidateQueries({ queryKey: ['nodes', nodeId] })
+          void navigate({ to: '/edit/$nodeId', params: { nodeId: res.node.id }, search: { ticket: undefined } })
+        })
+        .catch((err: unknown) => {
+          toast(err instanceof Error ? err.message : 'Could not create the file.', 'error')
+        })
+    }
     setFolderActions({
       newFolder: () => {
         setDialogError(null)
         setDialog({ mode: 'folder' })
       },
       uploadFiles: () => fileInputRef.current?.click(),
+      newDocument: () => makeTemplate('doc'),
+      newSpreadsheet: () => makeTemplate('sheet'),
+      newPresentation: () => makeTemplate('slide'),
     })
     return () => setFolderActions(null)
-  }, [setFolderActions])
+  }, [setFolderActions, nodeId, navigate, queryClient, toast])
 
   const selectedNodes = useMemo(
     () => children.filter((child) => selection.has(child.id)),
@@ -942,6 +959,11 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
           onStar={() => void toggleStar(menuNode)}
           onCopy={() => void copyNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
           onShare={() => setShareNode(menuNode)}
+          onOnlyOffice={
+            isOnlyOfficeEditable(menuNode)
+              ? () => void navigate({ to: '/edit/$nodeId', params: { nodeId: menuNode.id }, search: { ticket: undefined } })
+              : undefined
+          }
           onTrash={() => void trashNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
         />
       ) : null}

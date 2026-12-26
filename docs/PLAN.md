@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.2.1 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.3.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -130,7 +130,34 @@ TanStack Start web app — talk to one versioned API through one origin.
   link-public, shared-with-me, admin-users. Release `android-v1.2.0`; `android-v1.2.1` replaces
   the Android 3-dot overflow with a sidebar navigation drawer mirroring the web app
   (My Drive, Recent, Starred, Shared with me, Trash, Admin, Settings, account + storage).
-- **Next:** M5 — collaboration (comments, OnlyOffice, templates, pushes).
+- **M5 — shipped 2026-12-25.** Collaboration (API + web + Android). DB: additive
+  `comment_threads`, `comments`, `notifications`, `push_subscriptions`; activity actions
+  `comment_added/replied/resolved/reopened/deleted`. API: `GET/POST /nodes/:id/comments`,
+  `POST /threads/:id/replies`, `PATCH/DELETE /threads/:id` (viewer reads only; commenter
+  posts/replies/resolves; author/editor deletes), `POST /nodes/templates` (docx/xlsx/pptx
+  blank OOXML templates bundled under `apps/api/templates`), OnlyOffice
+  `POST /nodes/:id/onlyoffice/config` (signed editor config; ticket variant for Android),
+  `POST /nodes/:id/onlyoffice/link` (15-min browser ticket), `GET /onlyoffice/files/:id`
+  (short-lived JWT source), `POST /onlyoffice/callback/:id` (verifies DS JWT signature,
+  downloads edited file, creates a new version with note "Edited in OnlyOffice", updates
+  node size/hash/version, activity `new_version` detail `{editor:"onlyoffice"}`, notifies the
+  owner), notifications `GET /notifications`, `POST /notifications/:id/read|read-all`,
+  `POST /push/register|unregister`; share/reply/new-version notifications fan out to
+  UnifiedPush endpoints. Web: Details tabs Details/Comments, New → Document/Spreadsheet/
+  Presentation, full-page `/edit/$nodeId` OnlyOffice editor (DocsAPI dynamic script, CSP
+  extended for the configured editor origin via `DRIVEX_ONLYOFFICE_PUBLIC_URL`), "Open in
+  OnlyOffice"/"Edit in OnlyOffice" actions, notification bell with unread badge/panel/
+  mark-all/click-through. Android v1.3.0: sidebar Notifications with badge, Notifications
+  centre, Comments screen (role-aware), Edit in browser via ticket link, UnifiedPush
+  connector 3.0.10 + `DrivePushService` (registers endpoint, local notification, re-register
+  on launch). Tests: **152 TS** (core 35, contract 31, db 18, api 58, web 10) + **35 Android
+  JVM**; live QA: docx template → OnlyOffice edit → callback created v2 (40,731 B, note
+  "Edited in OnlyOffice", edited text in word/document.xml); comments posted/resolved/
+  reopened/replied in web UI; share → notification bell badge → comment notification →
+  mark read; OnlyOffice reachable at https://office.xeroneon.dev (tunnel ingress + CNAME)
+  with API→DS internal URL `http://192.168.1.108:8435`; tower JWT secret stored root-only at
+  `/mnt/user/appdata/drivex/onlyoffice.env` (not in repo). Release `android-v1.3.0`.
+- **Next:** M7 — WebDAV, app tokens / PWA, mounts/agent/shared drives.
 
 ---
 

@@ -1,10 +1,12 @@
 import type { NodeSummary } from '@drivex/contract'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from '@tanstack/react-router'
 import { nodeContentUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes } from '~/lib/format'
-import { CloseIcon, DownloadIcon } from '../icons'
+import { CloseIcon, DownloadIcon, PencilIcon } from '../icons'
 import { FileGlyph } from './FileGlyph'
+import { isOnlyOfficeEditable } from './DetailsPanel'
 
 const TEXT_PREVIEW_LIMIT = 256 * 1024
 
@@ -115,6 +117,18 @@ export function PreviewModal({ node, onClose }: { node: NodeSummary; onClose: ()
             <span className="dx-preview-meta">{formatBytes(node.sizeBytes ?? 0)}</span>
           </div>
           <div className="dx-preview-actions">
+            {isOnlyOfficeEditable(node) ? (
+              <Link
+                to="/edit/$nodeId"
+                params={{ nodeId: node.id }}
+                search={{ ticket: undefined }}
+                className="dx-btn dx-btn-primary dx-btn-sm"
+                onClick={onClose}
+              >
+                <PencilIcon size={14} />
+                Edit in OnlyOffice
+              </Link>
+            ) : null}
             <a className="dx-btn dx-btn-secondary dx-btn-sm" href={downloadUrl} download={node.name}>
               <DownloadIcon size={15} />
               Download

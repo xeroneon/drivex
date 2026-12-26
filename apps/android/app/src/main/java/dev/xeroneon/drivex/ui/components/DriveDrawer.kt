@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -143,6 +144,13 @@ fun DriveXDrawer(controller: DriveXController) {
                     icon = { tint -> Icon(Icons.Default.Share, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
                 )
                 DrawerItem(
+                    label = "Notifications",
+                    selected = current == Screen.Notifications,
+                    onClick = { controller.drawerNavigate(Screen.Notifications) },
+                    badge = controller.unreadNotifications,
+                    icon = { tint -> Icon(Icons.Default.Notifications, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp)) },
+                )
+                DrawerItem(
                     label = "Trash",
                     selected = current == Screen.Trash,
                     onClick = { controller.drawerNavigate(Screen.Trash) },
@@ -182,6 +190,7 @@ private fun DrawerItem(
     selected: Boolean,
     onClick: () -> Unit,
     icon: @Composable (Color) -> Unit,
+    badge: Int = 0,
 ) {
     val colors = LocalDx.current
     val shape = RoundedCornerShape(11.dp)
@@ -204,7 +213,20 @@ private fun DrawerItem(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (badge > 0) {
+            Text(
+                if (badge > 99) "99+" else badge.toString(),
+                color = colors.onAccent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.accentFill)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 

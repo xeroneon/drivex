@@ -47,6 +47,15 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- UnifiedPush receiver: new endpoints + push messages from the distributor (e.g. ntfy). -->
+        <service
+            android:name=".push.DrivePushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

@@ -1,25 +1,47 @@
 import { createMiddleware, createStart } from '@tanstack/react-start'
 import { setResponseHeader } from '@tanstack/react-start/server'
 
-const SECURITY_HEADERS: Record<string, string> = {
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
-  'Cross-Origin-Opener-Policy': 'same-origin',
-  // No third-party origins. SSR emits inline hydration scripts/styles.
-  'Content-Security-Policy': [
+/** OnlyOffice origin (editor script + iframe); empty when not configured. */
+const officeOrigin = (() => {
+  const raw = process.env.DRIVEX_ONLYOFFICE_PUBLIC_URL?.trim()
+  if (!raw) return ''
+  try {
+    return new URL(raw).origin
+  } catch {
+    return ''
+  }
+})()
+
+function cspDirectives(): string {
+  const office = officeOrigin ? [officeOrigin] : []
+  const list = (base: string[]) => [...base, ...office].join(' ')
+  return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "connect-src 'self'",
+    `script-src ${list(["'self'", "'unsafe-inline'"])}`,
+    `style-src ${list(["'self'", "'unsafe-inline'"])}`,
+    `img-src ${list(["'self'", "data:", "blob:"])}`,
+    `font-src ${list(["'self'", "data:"])}`,
+    `connect-src ${list(["'self'"])}`,
+    `frame-src ${list(["'self'"])}`,
+    `worker-src ${list(["'self'", "blob:"])}`,
     "form-action 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "object-src 'none'",
-  ].join('; '),
+  ].join('; ')
+}
+
+function securityHeadersMap(): Record<string, string> {
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    // No third-party origins except the configured OnlyOffice editor (SSR emits inline
+    // hydration scripts/styles, hence 'unsafe-inline').
+    'Content-Security-Policy': cspDirectives(),
+  }
 }
 
 /**
@@ -41,7 +63,7 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ ne
 
   const result = await next()
   try {
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    for (const [name, value] of Object.entries(securityHeadersMap())) {
       setResponseHeader(name, value)
     }
     if (host && forwarded === 'https') {

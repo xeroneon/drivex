@@ -11,6 +11,11 @@ import androidx.core.content.FileProvider
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.data.ActivityItem
 import dev.xeroneon.drivex.data.AdminUser
+import dev.xeroneon.drivex.data.Comment
+import dev.xeroneon.drivex.data.CommentThread
+import dev.xeroneon.drivex.data.NodeDetailData
+import dev.xeroneon.drivex.data.NotificationItem
+import dev.xeroneon.drivex.data.NotificationsData
 import dev.xeroneon.drivex.data.GrantSummary
 import dev.xeroneon.drivex.data.GrantsData
 import dev.xeroneon.drivex.data.SharedWithMeItem
@@ -75,6 +80,8 @@ class DriveXController(private val app: DriveXApplication) {
         private set
     var nav by mutableStateOf<NavState?>(null)
     var drawerOpen by mutableStateOf(false)
+        private set
+    var unreadNotifications by mutableStateOf(0)
         private set
     var folderSyncing by mutableStateOf(false)
         private set
@@ -379,6 +386,29 @@ class DriveXController(private val app: DriveXApplication) {
         nav = nav?.push(Screen.Admin)
     }
 
+    fun openComments(nodeId: String, name: String) {
+        nav = nav?.push(Screen.Comments(nodeId, name))
+    }
+
+    fun openNotifications() {
+        nav = nav?.push(Screen.Notifications)
+    }
+
+    /** Open an Office document in the device browser through the OnlyOffice editor. */
+    fun openOnlyOffice(context: Context, node: NodeSummary) {
+        val s = session ?: return
+        scope.launch {
+            when (val res = api.onlyOfficeLink(s.origin, s.token, node.id)) {
+                is ApiResult.Ok -> {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.value.url)))
+                    }.onFailure { showNotice("No browser available to open the editor") }
+                }
+                is ApiResult.Err -> showNotice(res.message)
+            }
+        }
+    }
+
     // ── Sidebar drawer navigation ───────────────────────────────────────────
 
     fun openDrawer() {
@@ -669,6 +699,105 @@ class DriveXController(private val app: DriveXApplication) {
             is ApiResult.Ok -> ApiResult.Ok(res.value.users)
             is ApiResult.Err -> res
         }
+    }
+
+    // ── Collaboration (M5) ─────────────────────────────────────────────────
+
+    suspend fun loadNodeDetail(nodeId: String): ApiResult<NodeDetailData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.nodeDetail(s.origin, s.token, nodeId)
+    }
+
+    suspend fun loadComments(nodeId: String): ApiResult<List<CommentThread>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.comments(s.origin, s.token, nodeId)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.threads)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun createComment(nodeId: String, body: String): ApiResult<CommentThread> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.createComment(s.origin, s.token, nodeId, body)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.thread)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun replyComment(threadId: String, body: String): ApiResult<Comment> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.replyComment(s.origin, s.token, threadId, body)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.comment)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun resolveComment(threadId: String, resolved: Boolean): ApiResult<CommentThread> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.resolveCommentThread(s.origin, s.token, threadId, resolved)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.thread)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun deleteComment(threadId: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.deleteCommentThread(s.origin, s.token, threadId)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadNotifications(): ApiResult<NotificationsData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val res = api.notifications(s.origin, s.token)
+        if (res is ApiResult.Ok) unreadNotifications = res.value.unreadCount
+        return res
+    }
+
+    suspend fun refreshNotificationsQuiet() {
+        val s = session ?: return
+        when (val res = api.notifications(s.origin, s.token)) {
+            is ApiResult.Ok -> unreadNotifications = res.value.unreadCount
+            is ApiResult.Err -> Unit
+        }
+    }
+
+    suspend fun markNotificationRead(id: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.markNotificationRead(s.origin, s.token, id)) {
+            is ApiResult.Ok -> {
+                if (unreadNotifications > 0) unreadNotifications -= 1
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun markAllNotificationsRead(): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.markAllNotificationsRead(s.origin, s.token)) {
+            is ApiResult.Ok -> {
+                unreadNotifications = 0
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun resolveNotificationNode(nodeId: String): ApiResult<NodeSummary> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.nodeDetail(s.origin, s.token, nodeId)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.node)
+            is ApiResult.Err -> res
+        }
+    }
+
+    /** Re-register the saved UnifiedPush endpoint with the server after sign-in. */
+    suspend fun registerStoredPush() {
+        val s = session ?: return
+        val endpoint = prefs.pushEndpoint() ?: return
+        api.registerPush(s.origin, s.token, endpoint, "default")
     }
 
     suspend fun updateAdminUser(

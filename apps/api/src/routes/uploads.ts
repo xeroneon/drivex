@@ -28,6 +28,7 @@ import { nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
+import { notifyUsers } from '../notify.ts'
 import { iso, serializeNode } from '../serialize.ts'
 import { ensureDataDirs, storeBlobFromTemp, tempUploadPath } from '../storage/blobs.ts'
 
@@ -386,6 +387,17 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
         return updated
       })
       const updated = finishVersion()
+      if (existing.ownerId !== auth.user.id) {
+        notifyUsers(db, config, {
+          userIds: [existing.ownerId],
+          actorId: auth.user.id,
+          kind: 'version',
+          title: `New version of “${updated.name}”`,
+          body: `${auth.user.displayName} uploaded a new version.`,
+          nodeId: updated.id,
+          now: deps.now(),
+        })
+      }
       return reply.send({
         ok: true,
         data: {

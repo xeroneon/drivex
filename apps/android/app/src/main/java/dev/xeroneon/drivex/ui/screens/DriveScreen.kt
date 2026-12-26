@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
@@ -84,6 +85,7 @@ import dev.xeroneon.drivex.domain.FileCategory
 import dev.xeroneon.drivex.domain.FileVisuals
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.domain.NodeSort
+import dev.xeroneon.drivex.domain.OfficeRules
 import dev.xeroneon.drivex.domain.SortField
 import dev.xeroneon.drivex.domain.SortOrder
 import dev.xeroneon.drivex.upload.TaskStatus
@@ -557,6 +559,16 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                 ) {
                     sheetNode = null
                     if (node.kind == "folder") controller.openFolder(node.id) else controller.openPreview(node)
+                }
+                if (node.kind == "file" && OfficeRules.isOfficeEditable(node.name)) {
+                    SheetAction(label = "Edit in browser", icon = Icons.Default.Edit) {
+                        sheetNode = null
+                        controller.openOnlyOffice(context, node)
+                    }
+                }
+                SheetAction(label = "Comments", icon = Icons.Default.Email) {
+                    sheetNode = null
+                    controller.openComments(node.id, node.name)
                 }
                 SheetAction(label = "Rename", icon = Icons.Default.Edit) {
                     sheetNode = null

@@ -24,6 +24,7 @@ export const ERROR_CODES = {
   payloadTooLarge: 'payload_too_large',
   linkPasswordRequired: 'link_password_required',
   invalidLinkPassword: 'invalid_link_password',
+  onlyOfficeUnavailable: 'onlyoffice_unavailable',
   internal: 'internal_error',
 } as const
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -436,6 +437,93 @@ export const adminUpdateUserRequestSchema = z
     { message: 'Provide at least one field to update' },
   )
 
+
+// ── Collaboration (M5): comments, templates, OnlyOffice, notifications ───────
+export const commentAuthorSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  email: z.string(),
+})
+export const commentSchema = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  author: commentAuthorSchema,
+  body: z.string(),
+  createdAt: isoTimestampSchema,
+})
+export const commentThreadSchema = z.object({
+  id: z.string(),
+  nodeId: z.string(),
+  body: z.string(),
+  createdBy: commentAuthorSchema,
+  createdAt: isoTimestampSchema,
+  resolvedAt: isoTimestampSchema.nullable(),
+  resolvedBy: commentAuthorSchema.nullable(),
+  replies: z.array(commentSchema),
+})
+export const commentsDataSchema = z.object({ threads: z.array(commentThreadSchema) })
+export const commentsResponseSchema = okEnvelope(commentsDataSchema)
+export const createCommentRequestSchema = z.object({ body: z.string().trim().min(1).max(4000) })
+export const commentThreadResponseSchema = okEnvelope(z.object({ thread: commentThreadSchema }))
+export const commentReplyResponseSchema = okEnvelope(z.object({ comment: commentSchema }))
+export const resolveCommentRequestSchema = z.object({ resolved: z.boolean() })
+export const deleteCommentResponseSchema = okEnvelope(z.object({ id: z.string(), deleted: z.boolean() }))
+
+export const templateKindSchema = z.enum(['doc', 'sheet', 'slide'])
+export const createTemplateRequestSchema = z.object({
+  parentId: z.string().min(1),
+  kind: templateKindSchema,
+  name: z.string().min(1).max(255).optional(),
+})
+export const createTemplateResponseSchema = okEnvelope(z.object({ node: nodeSummarySchema }))
+
+export const onlyOfficeConfigDataSchema = z.object({
+  documentServerUrl: z.string(),
+  documentType: z.enum(['word', 'cell', 'slide']),
+  mode: z.enum(['edit', 'view']),
+  config: z.record(z.string(), z.unknown()),
+})
+export const onlyOfficeConfigResponseSchema = okEnvelope(onlyOfficeConfigDataSchema)
+export const onlyOfficeCallbackAckSchema = z.object({ error: z.literal(0) })
+export const onlyOfficeLinkDataSchema = z.object({
+  url: z.string(),
+  expiresAt: isoTimestampSchema,
+})
+export const onlyOfficeLinkResponseSchema = okEnvelope(onlyOfficeLinkDataSchema)
+
+export const notificationActorSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  email: z.string(),
+})
+export const notificationSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  body: z.string(),
+  nodeId: z.string().nullable(),
+  threadId: z.string().nullable(),
+  createdAt: isoTimestampSchema,
+  readAt: isoTimestampSchema.nullable(),
+  actor: notificationActorSchema.nullable(),
+})
+export const notificationsDataSchema = z.object({
+  items: z.array(notificationSchema),
+  unreadCount: z.number().int().nonnegative(),
+})
+export const notificationsResponseSchema = okEnvelope(notificationsDataSchema)
+export const notificationReadDataSchema = z.object({ id: z.string(), read: z.boolean() })
+export const notificationReadResponseSchema = okEnvelope(notificationReadDataSchema)
+export const markAllNotificationsReadDataSchema = z.object({ updated: z.number().int().nonnegative() })
+export const markAllNotificationsReadResponseSchema = okEnvelope(markAllNotificationsReadDataSchema)
+export const pushRegisterRequestSchema = z.object({
+  endpoint: z.string().url().max(1000),
+  instance: z.string().max(200).optional(),
+})
+export const pushRegisterResponseSchema = okEnvelope(z.object({ id: z.string() }))
+export const pushUnregisterRequestSchema = z.object({ endpoint: z.string().min(1).max(1000) })
+export const pushUnregisterResponseSchema = okEnvelope(z.object({ removed: z.boolean() }))
+
 // ── Inferred types ───────────────────────────────────────────────────────────
 export type ApiError = z.infer<typeof apiErrorSchema>
 export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>
@@ -522,3 +610,18 @@ export type UploadStatus = z.infer<typeof uploadStatusSchema>
 export type UploadStatusResponse = z.infer<typeof uploadStatusResponseSchema>
 export type CompleteUploadResponse = z.infer<typeof completeUploadResponseSchema>
 export type DeleteUploadResponse = z.infer<typeof deleteUploadResponseSchema>
+export type CommentAuthor = z.infer<typeof commentAuthorSchema>
+export type Comment = z.infer<typeof commentSchema>
+export type CommentThread = z.infer<typeof commentThreadSchema>
+export type CommentsData = z.infer<typeof commentsDataSchema>
+export type CommentsResponse = z.infer<typeof commentsResponseSchema>
+export type CreateCommentRequest = z.infer<typeof createCommentRequestSchema>
+export type TemplateKind = z.infer<typeof templateKindSchema>
+export type CreateTemplateRequest = z.infer<typeof createTemplateRequestSchema>
+export type OnlyOfficeConfigData = z.infer<typeof onlyOfficeConfigDataSchema>
+export type OnlyOfficeLinkData = z.infer<typeof onlyOfficeLinkDataSchema>
+export type NotificationItem = z.infer<typeof notificationSchema>
+export type NotificationsData = z.infer<typeof notificationsDataSchema>
+export type NotificationsResponse = z.infer<typeof notificationsResponseSchema>
+export type PushRegisterRequest = z.infer<typeof pushRegisterRequestSchema>
+export type PushUnregisterRequest = z.infer<typeof pushUnregisterRequestSchema>

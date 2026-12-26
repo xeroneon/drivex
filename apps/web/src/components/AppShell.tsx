@@ -4,18 +4,22 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLogout } from '~/hooks/useAuth'
 import { formatBytes, initialsOf, usagePercent } from '~/lib/format'
 import { Logo } from './Logo'
+import { NotificationsBell } from './NotificationsBell'
 import { ShellContext, type FolderActions } from './ShellContext'
 import { StorageModal } from './StorageModal'
 import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
   ClockIcon,
+  DocumentIcon,
   FolderIcon,
   FolderPlusIcon,
   LogOutIcon,
   MenuIcon,
   PlusIcon,
+  PresentationIcon,
   SearchIcon,
+  SpreadsheetIcon,
   ShieldIcon,
   StarIcon,
   TrashIcon,
@@ -161,6 +165,43 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                   <UploadIcon size={15} />
                   Upload files
                 </button>
+                <div className="dx-new-menu-sep" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.newDocument()
+                  }}
+                >
+                  <DocumentIcon size={15} />
+                  Document
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.newSpreadsheet()
+                  }}
+                >
+                  <SpreadsheetIcon size={15} />
+                  Spreadsheet
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.newPresentation()
+                  }}
+                >
+                  <PresentationIcon size={15} />
+                  Presentation
+                </button>
               </div>
             ) : null}
           </div>
@@ -292,6 +333,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               })}
             </nav>
             <div className="dx-topbar-right">
+              <NotificationsBell />
               <Link
                 to="/search"
                 className={`dx-search-pill${onSearch ? ' is-active' : ''}`}

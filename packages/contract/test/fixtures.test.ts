@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import {
   activityResponseSchema,
+  commentsResponseSchema,
+  notificationsResponseSchema,
+  onlyOfficeConfigResponseSchema,
+  createTemplateResponseSchema,
   adminUsersResponseSchema,
   apiErrorEnvelopeSchema,
   authResponseSchema,
@@ -50,6 +54,10 @@ const cases: Array<[string, z.ZodType]> = [
   ['shared-with-me', sharedWithMeResponseSchema],
   ['link-public', publicLinkResponseSchema],
   ['admin-users', adminUsersResponseSchema],
+  ['comments', commentsResponseSchema],
+  ['notifications', notificationsResponseSchema],
+  ['onlyoffice-config', onlyOfficeConfigResponseSchema],
+  ['template-node', createTemplateResponseSchema],
 ]
 
 describe('contract fixtures', () => {
@@ -80,5 +88,22 @@ describe('contract fixtures', () => {
   it('device auth responses carry the bearer token', () => {
     const data = authResponseSchema.parse(fixture('auth-device'))
     expect(data.ok && typeof data.data.token).toBe('string')
+  })
+
+  it('comment threads keep replies and resolution metadata', () => {
+    const data = commentsResponseSchema.parse(fixture('comments'))
+    if (!data.ok) throw new Error('expected ok')
+    const [first, second] = data.data.threads
+    expect(first?.replies).toHaveLength(1)
+    expect(first?.resolvedAt).toBeNull()
+    expect(second?.resolvedBy?.email).toBe('jane@example.com')
+  })
+
+  it('notification fixtures carry unread counts and nullable actors', () => {
+    const data = notificationsResponseSchema.parse(fixture('notifications'))
+    if (!data.ok) throw new Error('expected ok')
+    expect(data.data.unreadCount).toBe(1)
+    expect(data.data.items[0]?.kind).toBe('share')
+    expect(data.data.items[1]?.readAt).toBeTruthy()
   })
 })

@@ -1,4 +1,4 @@
-# apps/android — native Android client (M4 · v1.2.1)
+# apps/android — native Android client (M5 · v1.3.0)
 
 Kotlin + Jetpack Compose client for DriveX (`dev.xeroneon.drivex`). It is a first-class
 client, not a WebView wrapper: it talks directly to a DriveX server's `/api/v1` API with a
@@ -31,7 +31,14 @@ revocable device bearer token.
 - **Navigation sidebar:** a modal sidebar drawer mirroring the web app (hamburger in the
   top bar on top-level screens, or swipe from the left edge) with account header, My Drive,
   Recent, Starred, Shared with me, Trash, Users & quotas (admins only), Settings and a
-  storage summary. Top bar keeps Search.
+  storage summary, Notifications (with unread badge) and Settings. Top bar keeps Search.
+- **Collaboration (M5):** Comments screen from the item sheet or Details (threads, replies,
+  resolve/reopen, delete; viewers read-only); Notifications centre (shares, comments,
+  replies, new versions; mark read / mark all read; tap opens the folder or preview);
+  UnifiedPush receiver (`DrivePushService`, connector 3.0.10) registers the distributor
+  endpoint with the server, posts local notifications for incoming pushes, and re-registers
+  on launch (requires a UnifiedPush distributor such as the ntfy app); Office files get
+  "Edit in browser" using a short-lived ticket link to the web OnlyOffice editor.
 - **Sharing (M4):** Share screen from the item sheet or Details adds/removes people by
   email with viewer/commenter/editor roles, creates and manages public links (copy/open in
   browser, expiry in days, password, downloads toggle, revoke); Shared with me is grouped

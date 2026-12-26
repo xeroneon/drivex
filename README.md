@@ -5,19 +5,24 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M4 (sharing & permissions).** Web + API files core plus discovery and sharing:
+**Status: M5 (collaboration).** Web + API files core plus discovery, sharing and collaboration:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
-me, shared badges, admin users & quotas. Plus Starred, Recent, FTS search with operators
-(`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with restore +
-new-version upload, activity feed, trash retention countdown with delete-forever /
-empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.2.0) ships the same surface: first-class login (autofill + eye-toggle
-password), browse/upload/preview/manage, Starred/Recent/Search, Shared with me, Share
-screen, admin users & quotas, Trash purge, details with versions/activity, storage
-overview, offline folder cache.
+me, shared badges, admin users & quotas. M5 adds **comments** (threads, replies, resolve,
+viewer read-only), **OnlyOffice editing** for docx/xlsx/pptx (open/save-as-version via
+callback, new Document/Spreadsheet/Presentation templates), an **in-app notification
+centre** (bell on web, Notifications screen on Android, shares/comments/replies/versions)
+and **UnifiedPush** push delivery through ntfy. Plus Starred, Recent, FTS search with
+operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
+restore + new-version upload, activity feed, trash retention countdown with delete-forever
+/ empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
+(Kotlin/Compose, v1.3.0) ships the same surface: first-class login (autofill + eye-toggle
+password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
+with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
+admin users & quotas, Trash purge, details with versions/activity, storage overview,
+offline folder cache.
 Signed APK:
-[`drivex-native-v1.2.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.3.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 
@@ -30,14 +35,20 @@ source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone 
   storage overview), Starred / Recent / Search pages, version history + activity in Details,
   copy, Trash countdown + delete-forever / empty-trash, Share dialog (people + link
   sharing with expiry/password/download toggle), Shared with me, admin users & quotas,
-  public `/s/:token` viewer.
+  public `/s/:token` viewer, comments tab in Details (threads/replies/resolve), New →
+  Document/Spreadsheet/Presentation templates, full-page OnlyOffice editor at
+  `/edit/$nodeId`, notification bell with unread count and mark-all-read.
 - **API** — Fastify 5 + SQLite (WAL + FTS5, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
   `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, copy, star, content with
   Range/ETag, versions + restore, activity), `/api/v1/uploads/*` (chunked resumable uploads +
   completion, `replaceNodeId` for new versions), `/api/v1/trash` (+ permanent delete, empty,
   retention),  `/api/v1/starred`, `/api/v1/recent`, `/api/v1/search`, `/api/v1/storage`, sharing
   (`/api/v1/nodes/:id/grants`, `/api/v1/nodes/:id/link`, `/api/v1/links/:token*`,
-  `/api/v1/shared-with-me`) and admin (`/api/v1/admin/users`). Cookie
+  `/api/v1/shared-with-me`), admin (`/api/v1/admin/users`), comments
+  (`/api/v1/nodes/:id/comments`, `/api/v1/threads/:id*`), templates
+  (`/api/v1/nodes/templates`), OnlyOffice (`/api/v1/nodes/:id/onlyoffice/config|link`,
+  `/api/v1/onlyoffice/files/:id`, `/api/v1/onlyoffice/callback/:id`) and notifications +
+  UnifiedPush (`/api/v1/notifications*`, `/api/v1/push/register|unregister`). Cookie
   sessions for the web, Bearer device sessions for the Android app. In-process hourly
   maintenance sweep purges expired trash, expired upload staging and unreferenced blobs.
 - **Android** — native Kotlin + Jetpack Compose client (`apps/android`, `dev.xeroneon.drivex`):
@@ -98,6 +109,14 @@ docker compose up -d --build
 
 Then expose port `3200` through your reverse proxy / tunnel. First user to sign up becomes the
 administrator; set `DRIVEX_ALLOW_SIGNUP=false` afterwards to lock the instance.
+
+**Optional OnlyOffice editing:** point DriveX at an OnlyOffice DocumentServer by setting
+`DRIVEX_ONLYOFFICE_PUBLIC_URL` (browser-facing editor origin, e.g. `https://office.xeroneon.dev`),
+`DRIVEX_ONLYOFFICE_URL` (internal origin the API uses to fetch saved files, e.g.
+`http://192.168.1.108:8435`), `DRIVEX_ONLYOFFICE_JWT_SECRET` (must match DocumentServer's JWT
+secret) and `DRIVEX_INTERNAL_URL` (origin DocumentServer uses to fetch `/api/v1/onlyoffice/*`,
+usually your public DriveX origin). Without these the editor endpoints return
+`503 onlyoffice_unavailable` and the rest of DriveX works normally.
 
 ## License
 

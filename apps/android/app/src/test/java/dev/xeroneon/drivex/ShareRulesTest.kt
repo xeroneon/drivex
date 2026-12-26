@@ -1,5 +1,6 @@
 package dev.xeroneon.drivex
 
+import dev.xeroneon.drivex.domain.OfficeRules
 import dev.xeroneon.drivex.domain.ShareRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,5 +39,14 @@ class ShareRulesTest {
         assertNull(ShareRules.gbToBytes("abc"))
         assertEquals("15", ShareRules.bytesToGbText(15L * ShareRules.GB))
         assertEquals("1.50", ShareRules.bytesToGbText(1536L * 1024L * 1024L))
+    }
+
+    @Test
+    fun officeRulesCoverWordSheetSlide() {
+        assertEquals(true, OfficeRules.isOfficeEditable("Plan.docx"))
+        assertEquals(true, OfficeRules.isOfficeEditable("budget.XLSX"))
+        assertEquals(true, OfficeRules.isOfficeEditable("deck.pptx"))
+        assertEquals(false, OfficeRules.isOfficeEditable("notes.txt"))
+        assertEquals(false, OfficeRules.isOfficeEditable("noext"))
     }
 }

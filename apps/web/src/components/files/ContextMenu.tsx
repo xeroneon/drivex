@@ -27,6 +27,7 @@ export function ContextMenu({
   onStar,
   onCopy,
   onShare,
+  onOnlyOffice,
 }: {
   state: ContextMenuState
   onClose: () => void
@@ -39,6 +40,7 @@ export function ContextMenu({
   onStar?: () => void
   onCopy?: () => void
   onShare?: () => void
+  onOnlyOffice?: () => void
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -97,6 +99,17 @@ export function ContextMenu({
         >
           <DownloadIcon size={15} />
           Download
+        </button>
+      ) : null}
+      {onOnlyOffice ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dx-menu-item"
+          onClick={() => run(onOnlyOffice)}
+        >
+          <PencilIcon size={15} />
+          Open in OnlyOffice
         </button>
       ) : null}
       {onStar ? (

@@ -1,12 +1,24 @@
 import type {
   ActivityItem,
+  Comment,
+  CommentThread,
   NodeSummary,
+  NotificationItem,
   PublicUser,
   SessionInfo,
   Storage,
   VersionSummary,
 } from '@drivex/contract'
-import type { ActivityRecord, NodeRecord, NodeVersionRecord, Session, User } from '@drivex/db'
+import type {
+  ActivityRecord,
+  CommentRecord,
+  CommentThreadRecord,
+  NodeRecord,
+  NodeVersionRecord,
+  NotificationRecord,
+  Session,
+  User,
+} from '@drivex/db'
 
 export const iso = (ms: number): string => new Date(ms).toISOString()
 
@@ -86,5 +98,43 @@ export function serializeActivity(record: ActivityRecord): ActivityItem {
             displayName: record.actorName ?? '',
             email: record.actorEmail ?? '',
           },
+  }
+}
+
+
+export function serializeComment(record: CommentRecord): Comment {
+  return {
+    id: record.id,
+    threadId: record.threadId,
+    author: record.author,
+    body: record.body,
+    createdAt: iso(record.createdAt),
+  }
+}
+
+export function serializeCommentThread(record: CommentThreadRecord): CommentThread {
+  return {
+    id: record.id,
+    nodeId: record.nodeId,
+    body: record.body,
+    createdBy: record.createdBy,
+    createdAt: iso(record.createdAt),
+    resolvedAt: record.resolvedAt === null ? null : iso(record.resolvedAt),
+    resolvedBy: record.resolvedBy,
+    replies: record.replies.map(serializeComment),
+  }
+}
+
+export function serializeNotification(record: NotificationRecord): NotificationItem {
+  return {
+    id: record.id,
+    kind: record.kind,
+    title: record.title,
+    body: record.body,
+    nodeId: record.nodeId,
+    threadId: record.threadId,
+    createdAt: iso(record.createdAt),
+    readAt: record.readAt === null ? null : iso(record.readAt),
+    actor: record.actor,
   }
 }

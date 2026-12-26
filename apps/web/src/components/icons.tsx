@@ -323,3 +323,56 @@ export function LockIcon(props: IconProps) {
     </Svg>
   )
 }
+
+export function BellIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6.2 9.8a5.8 5.8 0 0 1 11.6 0c0 4 1.4 5.5 2.1 6.2H4.1c.7-.7 2.1-2.2 2.1-6.2Z" />
+      <path d="M10 19.2a2.2 2.2 0 0 0 4 0" />
+    </Svg>
+  )
+}
+
+export function CommentIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4.5 6.2A2.2 2.2 0 0 1 6.7 4h10.6a2.2 2.2 0 0 1 2.2 2.2v7.6a2.2 2.2 0 0 1-2.2 2.2H10l-4 3.2V16h-.1a1.4 1.4 0 0 1-1.4-1.4Z" />
+    </Svg>
+  )
+}
+
+export function DocumentIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6.5 3.5h7l4 4v13h-11z" />
+      <path d="M13.5 3.5v4h4M9 12h6M9 15.5h6" />
+    </Svg>
+  )
+}
+
+export function SpreadsheetIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="4" y="5" width="16" height="14" rx="2" />
+      <path d="M4 10h16M4 14.5h16M9.5 5v14M14.5 5v14" />
+    </Svg>
+  )
+}
+
+export function PresentationIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3.5" y="4.5" width="17" height="11" rx="2" />
+      <path d="M12 15.5V20M8.5 20h7M7.5 12l2.6-2.6 2 2 3.4-3.9" />
+    </Svg>
+  )
+}
+
+export function LogInIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M13 4.5h4.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H13" />
+      <path d="M4.5 12h10M11 8.5 14.5 12 11 15.5" />
+    </Svg>
+  )
+}

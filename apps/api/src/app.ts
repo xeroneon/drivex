@@ -36,6 +36,10 @@ import type { ApiConfig } from './config.ts'
 import { clearCookieFor, cookieShouldBeSecure, fail, requireAuth, serializeSessionCookie } from './auth.ts'
 import { parseBody } from './body.ts'
 import { registerAdminRoutes } from './routes/admin.ts'
+import { registerCommentRoutes } from './routes/comments.ts'
+import { registerNotificationRoutes } from './routes/notifications.ts'
+import { registerOnlyOfficeRoutes } from './routes/onlyoffice.ts'
+import { registerTemplateRoutes } from './routes/templates.ts'
 import { registerContentRoutes } from './routes/content.ts'
 import { registerDiscoveryRoutes } from './routes/discovery.ts'
 import { registerPublicLinkRoutes } from './routes/links.ts'
@@ -273,6 +277,10 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   registerSharingRoutes(app, deps)
   registerPublicLinkRoutes(app, deps)
   registerAdminRoutes(app, deps)
+  registerCommentRoutes(app, deps)
+  registerTemplateRoutes(app, deps)
+  registerOnlyOfficeRoutes(app, deps)
+  registerNotificationRoutes(app, deps)
 
   // ── Fallbacks ─────────────────────────────────────────────────────────────
   app.setNotFoundHandler((_req, reply) => fail(reply, 404, ERROR_CODES.notFound, 'Not found.'))

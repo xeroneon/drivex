@@ -41,6 +41,7 @@ import dev.xeroneon.drivex.data.NodeSummary
 import dev.xeroneon.drivex.data.VersionSummary
 import dev.xeroneon.drivex.domain.FileVisuals
 import dev.xeroneon.drivex.domain.Format
+import dev.xeroneon.drivex.domain.OfficeRules
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.FileBadge
@@ -198,6 +199,16 @@ fun NodeDetailsScreen(controller: DriveXController, initial: NodeSummary) {
                         label = "Share",
                         onClick = { controller.openShare(node) },
                     )
+                    PillButton(
+                        label = "Comments",
+                        onClick = { controller.openComments(node.id, node.name) },
+                    )
+                    if (node.kind == "file" && OfficeRules.isOfficeEditable(node.name)) {
+                        PillButton(
+                            label = "Edit in browser",
+                            onClick = { controller.openOnlyOffice(context, node) },
+                        )
+                    }
                 }
             }
 

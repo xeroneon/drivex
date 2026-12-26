@@ -1889,3 +1889,413 @@ export function updateUser(db: Db, id: string, input: UpdateUserInput): User | n
   db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...values)
   return getUser(db, id)
 }
+
+
+// ── M5 collaboration: comments, notifications, push subscriptions ────────────
+
+export type CommentAuthor = { id: string; displayName: string; email: string }
+export type CommentRecord = {
+  id: string
+  threadId: string
+  author: CommentAuthor
+  body: string
+  createdAt: number
+}
+export type CommentThreadRecord = {
+  id: string
+  nodeId: string
+  body: string
+  createdBy: CommentAuthor
+  createdAt: number
+  resolvedAt: number | null
+  resolvedBy: CommentAuthor | null
+  replies: CommentRecord[]
+}
+
+type CommentThreadRow = {
+  id: string
+  node_id: string
+  created_by: string
+  body: string
+  resolved_at: number | null
+  resolved_by: string | null
+  created_at: number
+  author_name: string | null
+  author_email: string | null
+  resolver_name: string | null
+  resolver_email: string | null
+}
+type CommentRow = {
+  id: string
+  thread_id: string
+  author_id: string
+  body: string
+  created_at: number
+  author_name: string | null
+  author_email: string | null
+}
+
+const THREAD_SELECT = `
+  SELECT t.*, a.display_name AS author_name, a.email AS author_email,
+         r.display_name AS resolver_name, r.email AS resolver_email
+    FROM comment_threads t
+    JOIN users a ON a.id = t.created_by
+    LEFT JOIN users r ON r.id = t.resolved_by`
+
+function commentReplies(db: Db, threadId: string): CommentRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT c.*, u.display_name AS author_name, u.email AS author_email
+         FROM comments c JOIN users u ON u.id = c.author_id
+        WHERE c.thread_id = ? ORDER BY c.created_at ASC, c.id ASC`,
+    )
+    .all(threadId) as CommentRow[]
+  return rows.map((row) => ({
+    id: row.id,
+    threadId: row.thread_id,
+    author: { id: row.author_id, displayName: row.author_name ?? '', email: row.author_email ?? '' },
+    body: row.body,
+    createdAt: row.created_at,
+  }))
+}
+
+function toCommentThread(db: Db, row: CommentThreadRow): CommentThreadRecord {
+  return {
+    id: row.id,
+    nodeId: row.node_id,
+    body: row.body,
+    createdBy: { id: row.created_by, displayName: row.author_name ?? '', email: row.author_email ?? '' },
+    createdAt: row.created_at,
+    resolvedAt: row.resolved_at,
+    resolvedBy:
+      row.resolved_by === null
+        ? null
+        : { id: row.resolved_by, displayName: row.resolver_name ?? '', email: row.resolver_email ?? '' },
+    replies: commentReplies(db, row.id),
+  }
+}
+
+export function createCommentThread(
+  db: Db,
+  input: { nodeId: string; authorId: string; body: string; now: number },
+): CommentThreadRecord {
+  const id = newId('cth')
+  db.prepare(
+    `INSERT INTO comment_threads (id, node_id, created_by, body, created_at) VALUES (?, ?, ?, ?, ?)`,
+  ).run(id, input.nodeId, input.authorId, input.body, input.now)
+  return getCommentThread(db, id) as CommentThreadRecord
+}
+
+export function getCommentThread(db: Db, id: string): CommentThreadRecord | null {
+  const row = db.prepare(`${THREAD_SELECT} WHERE t.id = ?`).get(id) as CommentThreadRow | undefined
+  return row ? toCommentThread(db, row) : null
+}
+
+export function getCommentThreadRow(db: Db, id: string): CommentThreadRow | null {
+  const row = db.prepare(`${THREAD_SELECT} WHERE t.id = ?`).get(id) as CommentThreadRow | undefined
+  return row ?? null
+}
+
+export function listCommentThreadsForNode(db: Db, nodeId: string): CommentThreadRecord[] {
+  const rows = db
+    .prepare(`${THREAD_SELECT} WHERE t.node_id = ? ORDER BY t.created_at ASC, t.id ASC`)
+    .all(nodeId) as CommentThreadRow[]
+  return rows.map((row) => toCommentThread(db, row))
+}
+
+export function addCommentReply(
+  db: Db,
+  input: { threadId: string; authorId: string; body: string; now: number },
+): CommentRecord | null {
+  const thread = getCommentThreadRow(db, input.threadId)
+  if (!thread) return null
+  const id = newId('cmt')
+  db.prepare(
+    `INSERT INTO comments (id, thread_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)`,
+  ).run(id, input.threadId, input.authorId, input.body, input.now)
+  const row = db
+    .prepare(
+      `SELECT c.*, u.display_name AS author_name, u.email AS author_email
+         FROM comments c JOIN users u ON u.id = c.author_id WHERE c.id = ?`,
+    )
+    .get(id) as CommentRow
+  return {
+    id: row.id,
+    threadId: row.thread_id,
+    author: { id: row.author_id, displayName: row.author_name ?? '', email: row.author_email ?? '' },
+    body: row.body,
+    createdAt: row.created_at,
+  }
+}
+
+export function setCommentThreadResolved(
+  db: Db,
+  id: string,
+  resolved: boolean,
+  byUserId: string,
+  now: number,
+): CommentThreadRecord | null {
+  const res = db
+    .prepare(`UPDATE comment_threads SET resolved_at = ?, resolved_by = ? WHERE id = ?`)
+    .run(resolved ? now : null, resolved ? byUserId : null, id)
+  if (res.changes === 0) return null
+  return getCommentThread(db, id)
+}
+
+export function deleteCommentThread(db: Db, id: string): boolean {
+  return db.prepare(`DELETE FROM comment_threads WHERE id = ?`).run(id).changes > 0
+}
+
+/** Users who authored the thread or replied — for notification targeting. */
+export function listCommentThreadParticipantIds(db: Db, threadId: string): string[] {
+  const rows = db
+    .prepare(
+      `SELECT created_by AS user_id FROM comment_threads WHERE id = ?
+       UNION SELECT author_id AS user_id FROM comments WHERE thread_id = ?`,
+    )
+    .all(threadId, threadId) as Array<{ user_id: string }>
+  return rows.map((row) => row.user_id)
+}
+
+// ── Notifications ────────────────────────────────────────────────────────────
+
+export type NotificationKind = 'share' | 'comment' | 'reply' | 'version' | 'system'
+export type NotificationRecord = {
+  id: string
+  userId: string
+  actorId: string | null
+  actor: CommentAuthor | null
+  kind: string
+  title: string
+  body: string
+  nodeId: string | null
+  threadId: string | null
+  createdAt: number
+  readAt: number | null
+}
+
+type NotificationRow = {
+  id: string
+  user_id: string
+  actor_id: string | null
+  kind: string
+  title: string
+  body: string
+  node_id: string | null
+  thread_id: string | null
+  created_at: number
+  read_at: number | null
+  actor_name: string | null
+  actor_email: string | null
+}
+
+function toNotification(row: NotificationRow): NotificationRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    actorId: row.actor_id,
+    actor:
+      row.actor_id === null
+        ? null
+        : { id: row.actor_id, displayName: row.actor_name ?? '', email: row.actor_email ?? '' },
+    kind: row.kind,
+    title: row.title,
+    body: row.body,
+    nodeId: row.node_id,
+    threadId: row.thread_id,
+    createdAt: row.created_at,
+    readAt: row.read_at,
+  }
+}
+
+const NOTIFICATION_SELECT = `
+  SELECT n.*, u.display_name AS actor_name, u.email AS actor_email
+    FROM notifications n
+    LEFT JOIN users u ON u.id = n.actor_id`
+
+export function createNotification(
+  db: Db,
+  input: {
+    userId: string
+    actorId?: string | null
+    kind: string
+    title: string
+    body: string
+    nodeId?: string | null
+    threadId?: string | null
+    now: number
+  },
+): NotificationRecord {
+  const id = newId('ntf')
+  db.prepare(
+    `INSERT INTO notifications (id, user_id, actor_id, kind, title, body, node_id, thread_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    input.userId,
+    input.actorId ?? null,
+    input.kind,
+    input.title,
+    input.body,
+    input.nodeId ?? null,
+    input.threadId ?? null,
+    input.now,
+  )
+  const row = db.prepare(`${NOTIFICATION_SELECT} WHERE n.id = ?`).get(id) as NotificationRow
+  return toNotification(row)
+}
+
+export function listNotificationsForUser(db: Db, userId: string, limit = 50): NotificationRecord[] {
+  const rows = db
+    .prepare(`${NOTIFICATION_SELECT} WHERE n.user_id = ? ORDER BY n.created_at DESC, n.id DESC LIMIT ?`)
+    .all(userId, limit) as NotificationRow[]
+  return rows.map(toNotification)
+}
+
+export function unreadNotificationCount(db: Db, userId: string): number {
+  const row = db
+    .prepare(`SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL`)
+    .get(userId) as { count: number }
+  return row.count
+}
+
+export function markNotificationRead(db: Db, userId: string, id: string, now: number): boolean {
+  const res = db
+    .prepare(`UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL`)
+    .run(now, id, userId)
+  return res.changes > 0
+}
+
+export function markAllNotificationsRead(db: Db, userId: string, now: number): number {
+  return db
+    .prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL`)
+    .run(now, userId).changes
+}
+
+// ── Push subscriptions (UnifiedPush endpoints) ───────────────────────────────
+
+export type PushSubscriptionRecord = {
+  id: string
+  userId: string
+  endpoint: string
+  instance: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+type PushRow = {
+  id: string
+  user_id: string
+  endpoint: string
+  instance: string | null
+  created_at: number
+  updated_at: number
+}
+
+const toPush = (r: PushRow): PushSubscriptionRecord => ({
+  id: r.id,
+  userId: r.user_id,
+  endpoint: r.endpoint,
+  instance: r.instance,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+})
+
+export function upsertPushSubscription(
+  db: Db,
+  input: { userId: string; endpoint: string; instance?: string | null; now: number },
+): PushSubscriptionRecord {
+  const existing = db
+    .prepare(`SELECT * FROM push_subscriptions WHERE endpoint = ?`)
+    .get(input.endpoint) as PushRow | undefined
+  if (existing) {
+    db.prepare(
+      `UPDATE push_subscriptions SET user_id = ?, instance = ?, updated_at = ? WHERE id = ?`,
+    ).run(input.userId, input.instance ?? null, input.now, existing.id)
+    return toPush(db.prepare(`SELECT * FROM push_subscriptions WHERE id = ?`).get(existing.id) as PushRow)
+  }
+  const id = newId('psh')
+  db.prepare(
+    `INSERT INTO push_subscriptions (id, user_id, endpoint, instance, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(id, input.userId, input.endpoint, input.instance ?? null, input.now, input.now)
+  return toPush(db.prepare(`SELECT * FROM push_subscriptions WHERE id = ?`).get(id) as PushRow)
+}
+
+export function deletePushSubscription(db: Db, userId: string, endpoint: string): boolean {
+  return (
+    db.prepare(`DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`).run(userId, endpoint)
+      .changes > 0
+  )
+}
+
+export function listPushSubscriptionsForUser(db: Db, userId: string): PushSubscriptionRecord[] {
+  const rows = db
+    .prepare(`SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at ASC`)
+    .all(userId) as PushRow[]
+  return rows.map(toPush)
+}
+
+
+export type NodeAudienceMember = { userId: string; role: string }
+
+/**
+ * Everyone with a role on a node: the personal-drive owner / drive members,
+ * plus user grants and group-member grants on the node or any ancestor.
+ * Used to target comment/version notifications.
+ */
+export function listNodeAudience(db: Db, nodeId: string, now: number): NodeAudienceMember[] {
+  const node = db.prepare(`SELECT drive_id FROM nodes WHERE id = ?`).get(nodeId) as
+    | { drive_id: string }
+    | undefined
+  if (!node) return []
+  const members = new Map<string, string>()
+  const add = (userId: string, role: string) => {
+    const existing = members.get(userId)
+    if (!existing || roleRank(role) > roleRank(existing)) members.set(userId, role)
+  }
+  const drive = db.prepare(`SELECT owner_id FROM drives WHERE id = ?`).get(node.drive_id) as
+    | { owner_id: string | null }
+    | undefined
+  if (drive?.owner_id) add(drive.owner_id, 'owner')
+  const driveMembers = db
+    .prepare(`SELECT user_id, role FROM drive_members WHERE drive_id = ?`)
+    .all(node.drive_id) as Array<{ user_id: string; role: string }>
+  for (const member of driveMembers) add(member.user_id, member.role)
+  const chain = db
+    .prepare(
+      `WITH RECURSIVE chain(id) AS (
+         SELECT ? UNION ALL
+         SELECT n.parent_id FROM nodes n JOIN chain c ON n.id = c.id WHERE n.parent_id IS NOT NULL
+       ) SELECT id FROM chain`,
+    )
+    .all(nodeId) as Array<{ id: string }>
+  if (chain.length > 0) {
+    const placeholders = chain.map(() => '?').join(', ')
+    const grants = db
+      .prepare(
+        `SELECT grantee_type, grantee_id, role FROM grants
+          WHERE node_id IN (${placeholders}) AND grantee_type IN ('user', 'group')
+            AND (expires_at IS NULL OR expires_at > ?)`,
+      )
+      .all(...chain.map((row) => row.id), now) as Array<{
+      grantee_type: string
+      grantee_id: string | null
+      role: string
+    }>
+    for (const grant of grants) {
+      if (!grant.grantee_id) continue
+      if (grant.grantee_type === 'user') add(grant.grantee_id, grant.role)
+      else {
+        const groupMembers = listGroupMembers(db, grant.grantee_id)
+        for (const member of groupMembers) add(member.userId, grant.role)
+      }
+    }
+  }
+  return [...members.entries()].map(([userId, role]) => ({ userId, role }))
+}
+
+function roleRank(role: string): number {
+  const order = ['viewer', 'commenter', 'editor', 'organizer', 'owner']
+  return Math.max(0, order.indexOf(role))
+}

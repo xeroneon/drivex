@@ -1,5 +1,13 @@
 import type {
   ActivityData,
+  Comment,
+  CommentThread,
+  CommentsData,
+  CreateCommentRequest,
+  CreateTemplateRequest,
+  NotificationsData,
+  OnlyOfficeConfigData,
+  PushRegisterRequest,
   AddGrantRequest,
   AdminCreateUserRequest,
   AdminUpdateUserRequest,
@@ -457,5 +465,85 @@ export function putUploadChunk(
       )
     xhr.onabort = () => reject(new UploadAbortedError())
     xhr.send(chunk)
+  })
+}
+
+
+// ── Collaboration (M5) ───────────────────────────────────────────────────────
+
+export function fetchComments(nodeId: string, signal?: AbortSignal): Promise<CommentsData> {
+  return apiRequest<CommentsData>(`/api/v1/nodes/${nodeId}/comments`, { signal })
+}
+
+export function createComment(nodeId: string, body: string): Promise<{ thread: CommentThread }> {
+  return apiRequest<{ thread: CommentThread }>(`/api/v1/nodes/${nodeId}/comments`, {
+    method: 'POST',
+    body: { body } satisfies CreateCommentRequest,
+  })
+}
+
+export function replyComment(threadId: string, body: string): Promise<{ comment: Comment }> {
+  return apiRequest<{ comment: Comment }>(`/api/v1/threads/${threadId}/replies`, {
+    method: 'POST',
+    body: { body } satisfies CreateCommentRequest,
+  })
+}
+
+export function resolveCommentThread(threadId: string, resolved: boolean): Promise<{ thread: CommentThread }> {
+  return apiRequest<{ thread: CommentThread }>(`/api/v1/threads/${threadId}`, {
+    method: 'PATCH',
+    body: { resolved },
+  })
+}
+
+export function deleteCommentThread(threadId: string): Promise<{ id: string; deleted: boolean }> {
+  return apiRequest<{ id: string; deleted: boolean }>(`/api/v1/threads/${threadId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function createTemplate(
+  body: CreateTemplateRequest,
+): Promise<{ node: NodeSummary }> {
+  return apiRequest<{ node: NodeSummary }>('/api/v1/nodes/templates', {
+    method: 'POST',
+    body,
+  })
+}
+
+export function fetchOnlyOfficeConfig(nodeId: string, ticket?: string): Promise<OnlyOfficeConfigData> {
+  const query = ticket ? `?ticket=${encodeURIComponent(ticket)}` : ''
+  return apiRequest<OnlyOfficeConfigData>(`/api/v1/nodes/${nodeId}/onlyoffice/config${query}`, {
+    method: 'POST',
+    body: {},
+  })
+}
+
+export function fetchNotifications(signal?: AbortSignal): Promise<NotificationsData> {
+  return apiRequest<NotificationsData>('/api/v1/notifications', { signal })
+}
+
+export function markNotificationRead(id: string): Promise<{ id: string; read: boolean }> {
+  return apiRequest<{ id: string; read: boolean }>(`/api/v1/notifications/${id}/read`, {
+    method: 'POST',
+    body: {},
+  })
+}
+
+export function markAllNotificationsRead(): Promise<{ updated: number }> {
+  return apiRequest<{ updated: number }>('/api/v1/notifications/read-all', {
+    method: 'POST',
+    body: {},
+  })
+}
+
+export function registerPushEndpoint(body: PushRegisterRequest): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>('/api/v1/push/register', { method: 'POST', body })
+}
+
+export function unregisterPushEndpoint(endpoint: string): Promise<{ removed: boolean }> {
+  return apiRequest<{ removed: boolean }>('/api/v1/push/unregister', {
+    method: 'POST',
+    body: { endpoint },
   })
 }
