@@ -9,7 +9,6 @@ import {
   listVolumes,
   updateVolumeState,
   type Db,
-  type Drive,
   type VolumeRecord,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'

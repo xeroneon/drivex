@@ -252,7 +252,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                         DiscoveryMode.STARRED -> "Star files and folders to keep them handy here."
                         DiscoveryMode.RECENT -> "Files you open show up here, most recent first."
                         DiscoveryMode.SEARCH -> if (query.isBlank()) {
-                            "Start typing to search file and folder names, or pick a filter like type:image or is:starred."
+                            "Start typing to search names and file contents (text, PDF, Office), or pick a filter like type:image or is:starred."
                         } else {
                             "Try fewer words or a different filter."
                         }

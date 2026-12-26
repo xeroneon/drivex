@@ -81,7 +81,7 @@ function SearchPage() {
           type="search"
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Search by name, then refine with filters…"
+          placeholder="Search names and file contents, then refine with filters…"
           aria-label="Search your drive"
           autoFocus
           autoComplete="off"
@@ -127,8 +127,8 @@ function SearchPage() {
       emptyTitle={q.trim() ? 'No matching files' : 'Search your drive'}
       emptyText={
         q.trim()
-          ? 'Try fewer words or a different filter. Search covers file and folder names in your drives.'
-          : 'Start typing to search file and folder names, or pick a filter like type:image, is:starred or owner:me.'
+          ? 'Try fewer words or a different filter. Search covers file and folder names plus text inside supported files (text, PDF, Word/Excel/PowerPoint).'
+          : 'Start typing to search names and file contents, or pick a filter like type:image, is:starred or owner:me.'
       }
       emptyIcon={<SearchIcon size={30} />}
       live={q.trim().length > 0}

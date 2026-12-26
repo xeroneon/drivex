@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.6.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.7.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -265,6 +265,27 @@ TanStack Start web app — talk to one versioned API through one origin.
   `drivex-native-v1.6.0.apk` 9,833,374 B, SHA-256
   `ddb6a6f6550465a9e47c3f6d5fe4831af06eb0bad163c7abf3ce51a2d4bb458d`, versionCode 10600,
   same release cert.
+
+- **M8.2 — content-text search extraction (2026-12-26).** `apps/api/src/extract.ts` extracts
+  text from uploaded/versioned/copied managed blobs and writes it into `node_fts.text`
+  (name still in `node_fts.name`): plain text/code/markdown/CSV/JSON/XML/HTML (markup stripped),
+  PDF (content-stream literal/hex strings, FlateDecode inflate), and OOXML ZIP parts
+  (`word/*.xml`, `xl/sharedStrings.xml` + inline sheet cells, `ppt/slides/*.xml`) using a
+  dependency-free central-directory ZIP reader. Caps: 12 MiB input, 200k indexed chars; invalid
+  text/unsupported binary skipped; indexing is best-effort and never fails the request.
+  `ftsIndexNode(db, id, name, text?)` now preserves existing text when `text` is omitted so
+  rename/metadata updates no longer wipe content matches. Indexing fires after upload complete
+  (new file + new version), OnlyOffice save callback, version restore, and file copy. Search
+  UI copy updated on web/Android to mention contents. Tests: **177 TS** (core 35, contract 33,
+  db 18, web 10, api 77, agent 4) + **37 Android JVM**, including `extract.test.ts` (text/HTML,
+  PDF plain+Flate, docx/xlsx/pptx, caps/binary) and `m8-search.test.ts` (content match without
+  name, rename preserves, copy indexes, new version replaces, trash excludes, PDF upload).
+  Live QA on Tower: temp user uploaded text → content search found it; rename preserved;
+  v2 replaced old token with new; PDF upload searchable; QA user/blobs/audit cleaned.
+  Android **v1.7.0** release 163/asset 145: `drivex-native-v1.7.0.apk` 9,833,374 B, SHA-256
+  `0b3ed431afc41c154512774ed164a2094d6477b4c22844e2f61ec365c40ed046`, versionCode 10700, same
+  cert. Note: PDF extraction is heuristic (no external parser); mounted-volume files and files
+  uploaded before M8.2 are not content-indexed until re-uploaded/reindexed.
 
 ---
 

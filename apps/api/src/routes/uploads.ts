@@ -26,6 +26,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
+import { indexNodeContent } from '../extract.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
 import { notifyUsers } from '../notify.ts'
@@ -399,6 +400,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
         return updated
       })
       const updated = finishVersion()
+      indexNodeContent(deps, updated)
       if (existing.ownerId !== auth.user.id) {
         notifyUsers(db, config, {
           userIds: [existing.ownerId],
@@ -464,6 +466,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       return node
     })
     const node = finish()
+    indexNodeContent(deps, node)
     return reply.send({
       ok: true,
       data: {

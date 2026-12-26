@@ -39,6 +39,7 @@ import {
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { accessibleBreadcrumb, driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
+import { indexNodeContent } from '../extract.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
 import { serializeActivity, serializeNode, serializeVersion } from '../serialize.ts'
@@ -420,6 +421,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       now: deps.now(),
     })
     if (!copied) return notFound(reply)
+    if (copied.kind === 'file') indexNodeContent(deps, copied)
     log(copied.id, auth.user.id, 'copied', { fromId: source.node.id, name: copied.name })
     return reply.code(201).send({ ok: true, data: { node: serializeNode(copied, false, isNodeShared(db, copied.id)) } })
   })
@@ -515,6 +517,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       note: `Restored from version ${versionNumber}`,
     })
     if (!updated) return notFound(reply)
+    indexNodeContent(deps, updated)
     log(id, auth.user.id, 'version_restored', {
       fromVersion: versionNumber,
       version: updated.version,

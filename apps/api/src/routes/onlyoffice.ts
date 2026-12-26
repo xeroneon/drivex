@@ -16,6 +16,7 @@ import {
 import type { FastifyInstance } from 'fastify'
 import { driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
+import { indexNodeContent } from '../extract.ts'
 import type { OnlyOfficeSettings } from '../config.ts'
 import type { RouteDeps } from '../deps.ts'
 import { signJwt, verifyJwt } from '../jwt.ts'
@@ -346,6 +347,7 @@ export function registerOnlyOfficeRoutes(app: FastifyInstance, deps: RouteDeps):
       return next
     })()
     if (!updated) return reply.send({ error: 0 })
+    indexNodeContent(deps, updated)
     notifyUsers(db, config, {
       userIds: [updated.ownerId],
       actorId: actor.id,

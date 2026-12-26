@@ -30,7 +30,7 @@ import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
 import { iso, serializeNode } from '../serialize.ts'
 
-function accessibleDrive(db: Db, user: User, driveId: string, now: number): { drive: Drive; role: string } | null {
+function accessibleDrive(db: Db, user: User, driveId: string, _now: number): { drive: Drive; role: string } | null {
   const drive = getDrive(db, driveId)
   if (!drive) return null
   const role = driveRole(db, user, drive)

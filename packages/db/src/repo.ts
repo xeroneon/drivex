@@ -787,10 +787,21 @@ export function deleteUpload(db: Db, id: string): void {
 
 // ── M3 discovery: FTS, stars, recent, activity, versions, copy, purge ────────
 
-/** Replace a node's row in the FTS index (name is indexed; text reserved for extraction). */
-export function ftsIndexNode(db: Db, nodeId: string, name: string, text: string = ''): void {
+/**
+ * Upsert a node's row in the FTS index. When `text` is omitted only the name is
+ * updated and any previously extracted content text is preserved (renames and
+ * metadata updates must not drop content search).
+ */
+export function ftsIndexNode(db: Db, nodeId: string, name: string, text?: string): void {
+  let nextText = text
+  if (nextText === undefined) {
+    const existing = db.prepare(`SELECT text FROM node_fts WHERE node_id = ?`).get(nodeId) as
+      | { text: string }
+      | undefined
+    nextText = existing?.text ?? ''
+  }
   db.prepare(`DELETE FROM node_fts WHERE node_id = ?`).run(nodeId)
-  db.prepare(`INSERT INTO node_fts (node_id, name, text) VALUES (?, ?, ?)`).run(nodeId, name, text)
+  db.prepare(`INSERT INTO node_fts (node_id, name, text) VALUES (?, ?, ?)`).run(nodeId, name, nextText)
 }
 
 export function ftsDeleteNode(db: Db, nodeId: string): void {
