@@ -141,4 +141,15 @@ class DomainLogicTest {
         assertEquals(Screen.Trash, withSettings.current)
         assertEquals(Screen.Settings, withSettings.back()!!.current)
     }
+
+    @Test
+    fun rootWithBuildsTopLevelDestination() {
+        val myDrive = NavState.rootWith("root", null)
+        assertEquals(NavState.root("root"), myDrive)
+        val starred = NavState.rootWith("root", Screen.Starred)
+        assertEquals(Screen.Folder("root"), starred.stack.first())
+        assertEquals(Screen.Starred, starred.current)
+        assertEquals(2, starred.stack.size)
+        assertTrue(starred.canGoBack)
+    }
 }

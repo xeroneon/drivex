@@ -88,7 +88,7 @@ fun SettingsScreen(controller: DriveXController) {
             .background(colors.bg)
             .statusBarsPadding(),
     ) {
-        DxTopBar(title = "Settings", onBack = { controller.back() })
+        DxTopBar(title = "Settings", onMenu = { controller.openDrawer() })
         Column(
             modifier = Modifier
                 .weight(1f)

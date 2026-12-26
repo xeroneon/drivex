@@ -87,7 +87,7 @@ fun TrashScreen(controller: DriveXController) {
     ) {
         DxTopBar(
             title = "Trash",
-            onBack = { controller.back() },
+            onMenu = { controller.openDrawer() },
             actions = {
                 IconButton(onClick = { load() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh trash", tint = colors.textMuted)

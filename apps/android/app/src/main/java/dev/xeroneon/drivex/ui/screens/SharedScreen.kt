@@ -95,7 +95,7 @@ fun SharedScreen(controller: DriveXController) {
     ) {
         DxTopBar(
             title = "Shared with me",
-            onBack = { controller.back() },
+            onMenu = { controller.openDrawer() },
             actions = {
                 IconButton(onClick = { load() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = colors.textMuted)

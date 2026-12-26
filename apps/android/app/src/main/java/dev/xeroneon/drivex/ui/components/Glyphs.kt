@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -213,6 +214,7 @@ fun UploadGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.onA
 fun DxTopBar(
     title: String? = null,
     onBack: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
     Row(
@@ -221,7 +223,15 @@ fun DxTopBar(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) {
+        if (onMenu != null) {
+            IconButton(onClick = onMenu) {
+                Icon(
+                    Icons.Default.Menu,
+                    contentDescription = "Open navigation",
+                    tint = LocalDx.current.text,
+                )
+            }
+        } else if (onBack != null) {
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.Default.ArrowBack,

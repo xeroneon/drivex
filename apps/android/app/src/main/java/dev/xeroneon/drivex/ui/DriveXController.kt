@@ -69,12 +69,12 @@ class DriveXController(private val app: DriveXApplication) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var bootState by mutableStateOf<BootState>(BootState.Checking)
-        private set
-    var session by mutableStateOf<Session?>(null)
+            var session by mutableStateOf<Session?>(null)
         private set
     var offline by mutableStateOf(false)
         private set
     var nav by mutableStateOf<NavState?>(null)
+    var drawerOpen by mutableStateOf(false)
         private set
     var folderSyncing by mutableStateOf(false)
         private set
@@ -286,6 +286,7 @@ class DriveXController(private val app: DriveXApplication) {
         prefs.clearSessionJson()
         session = null
         nav = null
+        drawerOpen = false
         offline = false
         bootState = BootState.Login
     }
@@ -376,6 +377,24 @@ class DriveXController(private val app: DriveXApplication) {
 
     fun openAdmin() {
         nav = nav?.push(Screen.Admin)
+    }
+
+    // ── Sidebar drawer navigation ───────────────────────────────────────────
+
+    fun openDrawer() {
+        if (session != null && bootState == BootState.Ready) drawerOpen = true
+    }
+
+    fun closeDrawer() {
+        drawerOpen = false
+    }
+
+    /** Quick navigation from the sidebar: root folder + destination (null = My Drive). */
+    fun drawerNavigate(screen: Screen?) {
+        drawerOpen = false
+        val s = session ?: return
+        nav = NavState.rootWith(s.rootId, screen)
+        folderError = null
     }
 
     fun back(): Boolean {

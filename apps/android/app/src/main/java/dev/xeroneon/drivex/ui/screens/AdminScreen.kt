@@ -104,7 +104,7 @@ fun AdminScreen(controller: DriveXController) {
     ) {
         DxTopBar(
             title = "Users & quotas",
-            onBack = { controller.back() },
+            onMenu = { controller.openDrawer() },
             actions = {
                 if (isAdmin) {
                     IconButton(onClick = { load() }) {

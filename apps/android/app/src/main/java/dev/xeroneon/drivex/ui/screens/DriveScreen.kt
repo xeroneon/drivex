@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -133,7 +134,6 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
     var deleteTarget by remember { mutableStateOf<NodeSummary?>(null) }
     var sheetNode by remember { mutableStateOf<NodeSummary?>(null) }
     var uploadsSheet by remember { mutableStateOf(false) }
-    var topMenu by remember { mutableStateOf(false) }
 
     val uploadTasks by controller.uploadsRef.tasks.collectAsStateWithLifecycle()
     val completedTick by controller.uploadsRef.completedTick.collectAsStateWithLifecycle()
@@ -187,7 +187,9 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = colors.text)
                 }
             } else {
-                Spacer(Modifier.size(8.dp))
+                IconButton(onClick = { controller.openDrawer() }) {
+                    Icon(Icons.Default.Menu, contentDescription = "Open navigation", tint = colors.text)
+                }
             }
             Row(
                 modifier = Modifier
@@ -225,48 +227,6 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             }
             IconButton(onClick = { controller.openSearch() }) {
                 Icon(Icons.Default.Search, contentDescription = "Search", tint = colors.textMuted)
-            }
-            Box {
-                IconButton(onClick = { topMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More", tint = colors.textMuted)
-                }
-                DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Shared with me") },
-                        onClick = {
-                            topMenu = false
-                            controller.openShared()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Starred") },
-                        onClick = {
-                            topMenu = false
-                            controller.openStarred()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Recent") },
-                        onClick = {
-                            topMenu = false
-                            controller.openRecent()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Trash") },
-                        onClick = {
-                            topMenu = false
-                            controller.openTrash()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Settings") },
-                        onClick = {
-                            topMenu = false
-                            controller.openSettings()
-                        },
-                    )
-                }
             }
         }
 

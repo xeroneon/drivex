@@ -159,7 +159,8 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
     ) {
         DxTopBar(
             title = title,
-            onBack = { controller.back() },
+            onMenu = if (mode == DiscoveryMode.SEARCH) null else ({ controller.openDrawer() }),
+            onBack = if (mode == DiscoveryMode.SEARCH) ({ controller.back() }) else null,
             actions = {
                 if (mode != DiscoveryMode.SEARCH) {
                     IconButton(onClick = { reloadTick += 1 }) {

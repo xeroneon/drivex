@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.domain.Screen
+import dev.xeroneon.drivex.ui.components.DriveXDrawer
 import dev.xeroneon.drivex.ui.screens.AuthScreen
 import dev.xeroneon.drivex.ui.screens.DriveScreen
 import dev.xeroneon.drivex.ui.screens.MoveScreen
@@ -50,6 +54,19 @@ fun DriveXApp(controller: DriveXController) {
         val colors = LocalDx.current
         val context = LocalContext.current
         val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        val drawerState = rememberDrawerState(DrawerValue.Closed)
+
+        // The sidebar drawer is controlled by controller.drawerOpen; closing by swipe/scrim
+        // feeds the state back so the two never drift apart.
+        LaunchedEffect(controller.drawerOpen) {
+            if (controller.drawerOpen && drawerState.isClosed) drawerState.open()
+            else if (!controller.drawerOpen && drawerState.isOpen) drawerState.close()
+        }
+        LaunchedEffect(drawerState.isOpen) {
+            if (drawerState.isOpen != controller.drawerOpen) {
+                if (drawerState.isOpen) controller.openDrawer() else controller.closeDrawer()
+            }
+        }
 
         // Ask for notification permission once, when the user first reaches their drive
         // (upload progress notifications need it on Android 13+).
@@ -64,6 +81,15 @@ fun DriveXApp(controller: DriveXController) {
         }
 
         Surface(modifier = Modifier.fillMaxSize(), color = colors.bg) {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = controller.bootState == BootState.Ready && controller.session != null,
+                drawerContent = {
+                    if (controller.bootState == BootState.Ready && controller.session != null) {
+                        DriveXDrawer(controller)
+                    }
+                },
+            ) {
             Box(Modifier.fillMaxSize()) {
                 when (controller.bootState) {
                     BootState.Checking -> SplashBox("Loading your drive…")
@@ -74,7 +100,7 @@ fun DriveXApp(controller: DriveXController) {
                         if (nav == null || controller.session == null) {
                             SplashBox("Loading your drive…")
                         } else {
-                            BackHandler(enabled = nav.canGoBack) { controller.back() }
+                            BackHandler(enabled = nav.canGoBack && !drawerState.isOpen) { controller.back() }
                             when (val screen = nav.current) {
                                 is Screen.Folder -> DriveScreen(controller, screen.id)
                                 is Screen.Preview -> PreviewScreen(controller, screen.node)
@@ -115,6 +141,7 @@ fun DriveXApp(controller: DriveXController) {
                         )
                     }
                 }
+            }
             }
         }
     }

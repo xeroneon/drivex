@@ -39,5 +39,9 @@ data class NavState(val stack: List<Screen>) {
 
     companion object {
         fun root(rootId: String): NavState = NavState(listOf(Screen.Folder(rootId)))
+
+        /** Top-level drawer destination: root folder plus the destination (null = My Drive). */
+        fun rootWith(rootId: String, screen: Screen?): NavState =
+            if (screen == null) root(rootId) else NavState(listOf(Screen.Folder(rootId), screen))
     }
 }

@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.2.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.2.1 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -127,7 +127,9 @@ TanStack Start web app — talk to one versioned API through one origin.
   and Details. Tests: **139 TS** (core 35, contract 25, db 18, api 51, web 10) + **31
   Android JVM**; browser QA covered admin create/quota, share dialog, public password link
   + revoke 404, Bob's shared-with-me and admin denial. Contract fixtures added: grants,
-  link-public, shared-with-me, admin-users. Release `android-v1.2.0`.
+  link-public, shared-with-me, admin-users. Release `android-v1.2.0`; `android-v1.2.1` replaces
+  the Android 3-dot overflow with a sidebar navigation drawer mirroring the web app
+  (My Drive, Recent, Starred, Shared with me, Trash, Admin, Settings, account + storage).
 - **Next:** M5 — collaboration (comments, OnlyOffice, templates, pushes).
 
 ---

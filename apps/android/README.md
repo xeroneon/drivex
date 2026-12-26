@@ -1,4 +1,4 @@
-# apps/android — native Android client (M4 · v1.2.0)
+# apps/android — native Android client (M4 · v1.2.1)
 
 Kotlin + Jetpack Compose client for DriveX (`dev.xeroneon.drivex`). It is a first-class
 client, not a WebView wrapper: it talks directly to a DriveX server's `/api/v1` API with a
@@ -28,13 +28,16 @@ revocable device bearer token.
   `is:starred`, `owner:me`, `modified:>2026-01-01`), reachable from the folder-browser top bar.
   Search runs live as you type with a 350 ms debounce; starred state is cached with folders
   (Room schema v2).
-- **Sharing (M4):** top-bar overflow menu opens Shared with me (grouped by owner with
-  role chips), Starred, Recent, Trash and Settings; Share screen from the item sheet or
-  Details adds/removes people by email with viewer/commenter/editor roles, creates and
-  manages public links (copy/open in browser, expiry in days, password, downloads toggle,
-  revoke); admin users see Settings → Users & quotas (quota edit, make admin/user,
-  disable/enable; new users are created on the web admin page). Public links open in the
-  device browser.
+- **Navigation sidebar:** a modal sidebar drawer mirroring the web app (hamburger in the
+  top bar on top-level screens, or swipe from the left edge) with account header, My Drive,
+  Recent, Starred, Shared with me, Trash, Users & quotas (admins only), Settings and a
+  storage summary. Top bar keeps Search.
+- **Sharing (M4):** Share screen from the item sheet or Details adds/removes people by
+  email with viewer/commenter/editor roles, creates and manages public links (copy/open in
+  browser, expiry in days, password, downloads toggle, revoke); Shared with me is grouped
+  by owner with role chips; admin users manage quotas, roles and disabled status from the
+  sidebar / Settings (new users are created on the web admin page). Public links open in
+  the device browser.
 - **Offline:** Room caches listings of visited folders (offline banner when the server is
   unreachable); network mutations require a connection.
 - **Logo/icon:** adaptive icon (gradient background + cloud foreground + monochrome layer)
