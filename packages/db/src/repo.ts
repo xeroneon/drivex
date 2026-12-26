@@ -418,19 +418,24 @@ export function listSessionsForUser(db: Db, userId: string): Session[] {
 export function listDrivesForUser(db: Db, userId: string): DriveSummaryRecord[] {
   const rows = db
     .prepare(
-      `SELECT d.id AS id, d.kind AS kind, d.name AS name, 'owner' AS role, r.id AS root_node_id
+      `SELECT d.id AS id, d.kind AS kind, d.name AS name,
+              CASE WHEN d.kind = 'personal' THEN 'owner' ELSE 'organizer' END AS role,
+              r.id AS root_node_id,
+              CASE WHEN d.kind = 'personal' THEN 0 ELSE 1 END AS sort_order
          FROM drives d
          JOIN nodes r ON r.drive_id = d.id AND r.parent_id IS NULL
-        WHERE d.kind = 'personal' AND d.owner_id = ?
+        WHERE d.owner_id = ? AND d.kind IN ('personal', 'shared', 'mount')
        UNION ALL
-       SELECT d.id AS id, d.kind AS kind, d.name AS name, m.role AS role, r.id AS root_node_id
+       SELECT d.id AS id, d.kind AS kind, d.name AS name, m.role AS role, r.id AS root_node_id,
+              1 AS sort_order
          FROM drives d
          JOIN nodes r ON r.drive_id = d.id AND r.parent_id IS NULL
          JOIN drive_members m ON m.drive_id = d.id
         WHERE m.user_id = ?
-       ORDER BY name COLLATE NOCASE, id`,
+          AND (d.owner_id IS NULL OR d.owner_id != ?)
+       ORDER BY sort_order ASC, name COLLATE NOCASE, id`,
     )
-    .all(userId, userId) as DropdownDriveRow[]
+    .all(userId, userId, userId) as DropdownDriveRow[]
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind as Drive['kind'],
@@ -464,7 +469,7 @@ export function getDriveUsage(db: Db, userId: string): number {
   const row = db
     .prepare(
       `SELECT COALESCE(SUM(COALESCE(size_bytes, 0)), 0) AS used
-         FROM nodes WHERE owner_id = ? AND kind = 'file'`,
+         FROM nodes WHERE owner_id = ? AND kind = 'file' AND volume_id = 'vol_managed'`,
     )
     .get(userId) as { used: number }
   return row.used
@@ -1415,26 +1420,26 @@ export function getStorageStats(db: Db, userId: string): StorageStats {
     .prepare(
       `SELECT COALESCE(SUM(COALESCE(size_bytes, 0)), 0) AS bytes,
               COUNT(*) AS count
-         FROM nodes WHERE owner_id = ? AND trashed_at IS NOT NULL AND kind = 'file'`,
+         FROM nodes WHERE owner_id = ? AND trashed_at IS NOT NULL AND kind = 'file' AND volume_id = 'vol_managed'`,
     )
     .get(userId) as { bytes: number; count: number }
   const trashedNodes = db
     .prepare(
-      `SELECT COUNT(*) AS count FROM nodes WHERE owner_id = ? AND trashed_at IS NOT NULL`,
+      `SELECT COUNT(*) AS count FROM nodes WHERE owner_id = ? AND trashed_at IS NOT NULL AND volume_id = 'vol_managed'`,
     )
     .get(userId) as { count: number }
   const versions = db
     .prepare(
       `SELECT COALESCE(SUM(v.size_bytes), 0) AS bytes
          FROM node_versions v JOIN nodes n ON n.id = v.node_id
-        WHERE n.owner_id = ? AND n.kind = 'file' AND v.version < n.version`,
+        WHERE n.owner_id = ? AND n.kind = 'file' AND n.volume_id = 'vol_managed' AND v.version < n.version`,
     )
     .get(userId) as { bytes: number }
   const live = db
     .prepare(
       `SELECT COALESCE(SUM(CASE WHEN kind = 'file' THEN 1 ELSE 0 END), 0) AS files,
               COALESCE(SUM(CASE WHEN kind = 'folder' THEN 1 ELSE 0 END), 0) AS folders
-         FROM nodes WHERE owner_id = ? AND in_trash = 0 AND present = 1`,
+         FROM nodes WHERE owner_id = ? AND in_trash = 0 AND present = 1 AND volume_id = 'vol_managed'`,
     )
     .get(userId) as { files: number; folders: number }
   return {
@@ -2396,5 +2401,343 @@ export function revokeApiTokenForUser(
         WHERE id = ? AND user_id = ? AND revoked_at IS NULL`,
     )
     .run(revokedAt, id, userId)
+  return res.changes > 0
+}
+
+
+// ── M7: mounted volumes, mount nodes, shared drives ─────────────────────────
+
+export type VolumeDriver = 'managed' | 'local' | 'agent'
+export type VolumeStatus = 'online' | 'scanning' | 'offline'
+
+export type VolumeRecord = {
+  id: string
+  name: string
+  driver: VolumeDriver
+  driverConfig: string
+  readOnly: boolean
+  status: VolumeStatus
+  lastScanAt: number | null
+  createdAt: number
+}
+
+type VolumeRow = {
+  id: string
+  name: string
+  driver: string
+  driver_config: string
+  read_only: number
+  status: string
+  last_scan_at: number | null
+  created_at: number
+}
+
+function toVolume(row: VolumeRow): VolumeRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    driver: row.driver as VolumeDriver,
+    driverConfig: row.driver_config,
+    readOnly: row.read_only === 1,
+    status: row.status as VolumeStatus,
+    lastScanAt: row.last_scan_at,
+    createdAt: row.created_at,
+  }
+}
+
+export function getVolume(db: Db, id: string): VolumeRecord | null {
+  const row = db.prepare(`SELECT * FROM volumes WHERE id = ?`).get(id) as VolumeRow | undefined
+  return row ? toVolume(row) : null
+}
+
+export function listVolumes(db: Db): VolumeRecord[] {
+  const rows = db.prepare(`SELECT * FROM volumes ORDER BY created_at ASC, id ASC`).all() as VolumeRow[]
+  return rows.map(toVolume)
+}
+
+export function updateVolumeState(
+  db: Db,
+  id: string,
+  patch: { status?: VolumeStatus; lastScanAt?: number | null },
+): void {
+  const sets: string[] = []
+  const values: Array<string | number | null> = []
+  if (patch.status !== undefined) {
+    sets.push('status = ?')
+    values.push(patch.status)
+  }
+  if (patch.lastScanAt !== undefined) {
+    sets.push('last_scan_at = ?')
+    values.push(patch.lastScanAt)
+  }
+  if (sets.length === 0) return
+  values.push(id)
+  db.prepare(`UPDATE volumes SET ${sets.join(', ')} WHERE id = ?`).run(...values)
+}
+
+export type CreateMountVolumeInput = {
+  name: string
+  driveName: string
+  driver: 'local' | 'agent'
+  driverConfig: string
+  ownerId: string
+  now: number
+}
+
+/** Create a read-only mount volume plus its drive + root folder node. */
+export function createMountVolume(
+  db: Db,
+  input: CreateMountVolumeInput,
+): { volume: VolumeRecord; drive: Drive; rootNode: NodeRecord } {
+  const tx = db.transaction(() => {
+    const volumeId = newId('vol')
+    const driveId = newId('drv')
+    const rootId = newId('nd')
+    db.prepare(
+      `INSERT INTO volumes (id, name, driver, driver_config, read_only, status, last_scan_at, created_at)
+       VALUES (?, ?, ?, ?, 1, 'online', NULL, ?)`,
+    ).run(volumeId, input.name, input.driver, input.driverConfig, input.now)
+    db.prepare(
+      `INSERT INTO drives (id, kind, name, owner_id, volume_id, root_path, created_at)
+       VALUES (?, 'mount', ?, ?, ?, '', ?)`,
+    ).run(driveId, input.driveName, input.ownerId, volumeId, input.now)
+    db.prepare(
+      `INSERT INTO nodes (id, drive_id, parent_id, kind, name, volume_id, rel_path, version, owner_id,
+                          created_by, modified_by, created_at, modified_at)
+       VALUES (?, ?, NULL, 'folder', ?, ?, '', 1, ?, ?, ?, ?, ?)`,
+    ).run(rootId, driveId, input.driveName, volumeId, input.ownerId, input.ownerId, input.ownerId, input.now, input.now)
+    ftsIndexNode(db, rootId, input.driveName)
+    const volume = getVolume(db, volumeId) as VolumeRecord
+    const driveRow = db.prepare(`SELECT * FROM drives WHERE id = ?`).get(driveId) as DriveRow
+    const nodeRow = db.prepare(`SELECT * FROM nodes WHERE id = ?`).get(rootId) as NodeRow
+    return { volume, drive: toDrive(driveRow), rootNode: toNode(nodeRow) }
+  })
+  return tx()
+}
+
+export function deleteMountVolume(db: Db, volumeId: string): boolean {
+  const tx = db.transaction(() => {
+    const volume = getVolume(db, volumeId)
+    if (!volume || volume.driver === 'managed') return false
+    db.prepare(`DELETE FROM drives WHERE volume_id = ? AND kind = 'mount'`).run(volumeId)
+    db.prepare(`DELETE FROM volumes WHERE id = ?`).run(volumeId)
+    return true
+  })
+  return tx()
+}
+
+export type MountDriveInfo = { volume: VolumeRecord; drive: Drive; rootNode: NodeRecord }
+
+export function getMountDriveForVolume(db: Db, volumeId: string): MountDriveInfo | null {
+  const volume = getVolume(db, volumeId)
+  if (!volume) return null
+  const driveRow = db
+    .prepare(`SELECT * FROM drives WHERE volume_id = ? AND kind = 'mount' LIMIT 1`)
+    .get(volumeId) as DriveRow | undefined
+  if (!driveRow) return null
+  const rootNode = getDriveRootNode(db, driveRow.id)
+  if (!rootNode) return null
+  return { volume, drive: toDrive(driveRow), rootNode }
+}
+
+export function getNodeByRelPath(db: Db, volumeId: string, relPath: string): NodeRecord | null {
+  const row = db
+    .prepare(`SELECT * FROM nodes WHERE volume_id = ? AND rel_path = ?`)
+    .get(volumeId, relPath) as NodeRow | undefined
+  return row ? toNode(row) : null
+}
+
+export type CreateMountNodeInput = {
+  driveId: string
+  parentId: string
+  name: string
+  kind: 'folder' | 'file'
+  volumeId: string
+  relPath: string
+  mime: string | null
+  sizeBytes: number | null
+  ownerId: string
+  modifiedAt: number
+  now: number
+}
+
+export function createMountNode(db: Db, input: CreateMountNodeInput): NodeRecord {
+  const tx = db.transaction(() => {
+    const id = newId('nd')
+    db.prepare(
+      `INSERT INTO nodes (id, drive_id, parent_id, kind, name, volume_id, rel_path, mime, size_bytes,
+                          version, owner_id, created_by, modified_by, created_at, modified_at, present)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 1)`,
+    ).run(
+      id,
+      input.driveId,
+      input.parentId,
+      input.kind,
+      input.name,
+      input.volumeId,
+      input.relPath,
+      input.mime,
+      input.sizeBytes,
+      input.ownerId,
+      input.ownerId,
+      input.ownerId,
+      input.now,
+      input.modifiedAt,
+    )
+    ftsIndexNode(db, id, input.name)
+    const row = db.prepare(`SELECT * FROM nodes WHERE id = ?`).get(id) as NodeRow
+    return toNode(row)
+  })
+  return tx()
+}
+
+export function updateMountNode(
+  db: Db,
+  id: string,
+  patch: {
+    name?: string
+    mime?: string | null
+    sizeBytes?: number | null
+    modifiedAt?: number
+    present?: boolean
+  },
+): NodeRecord | null {
+  const sets: string[] = []
+  const values: Array<string | number | null> = []
+  if (patch.name !== undefined) {
+    sets.push('name = ?')
+    values.push(patch.name)
+  }
+  if (patch.mime !== undefined) {
+    sets.push('mime = ?')
+    values.push(patch.mime)
+  }
+  if (patch.sizeBytes !== undefined) {
+    sets.push('size_bytes = ?')
+    values.push(patch.sizeBytes)
+  }
+  if (patch.modifiedAt !== undefined) {
+    sets.push('modified_at = ?')
+    values.push(patch.modifiedAt)
+  }
+  if (patch.present !== undefined) {
+    sets.push('present = ?')
+    values.push(patch.present ? 1 : 0)
+  }
+  if (sets.length === 0) return getNode(db, id)
+  values.push(id)
+  db.prepare(`UPDATE nodes SET ${sets.join(', ')} WHERE id = ?`).run(...values)
+  const updated = getNode(db, id)
+  if (updated && patch.name !== undefined) ftsIndexNode(db, id, updated.name)
+  return updated
+}
+
+export function listMountNodesForVolume(db: Db, volumeId: string): NodeRecord[] {
+  const rows = db
+    .prepare(`SELECT * FROM nodes WHERE volume_id = ? AND rel_path IS NOT NULL ORDER BY rel_path ASC`)
+    .all(volumeId) as NodeRow[]
+  return rows.map(toNode)
+}
+
+/** Remove mount rows that have been missing on disk long enough (after retention). */
+export function purgeMissingMountNodes(db: Db, volumeId: string, olderThan: number): number {
+  const rows = db
+    .prepare(
+      `SELECT id FROM nodes WHERE volume_id = ? AND rel_path IS NOT NULL AND rel_path <> ''
+         AND present = 0 AND modified_at < ?`,
+    )
+    .all(volumeId, olderThan) as Array<{ id: string }>
+  let deleted = 0
+  for (const row of rows) if (deleteNodePermanently(db, row.id)) deleted += 1
+  return deleted
+}
+
+export type DriveMemberRecord = {
+  userId: string
+  email: string
+  displayName: string
+  role: 'viewer' | 'commenter' | 'editor' | 'organizer'
+  addedAt: number
+}
+
+export function createSharedDrive(
+  db: Db,
+  input: { name: string; ownerId: string; now: number },
+): DriveSummaryRecord {
+  const tx = db.transaction(() => {
+    const driveId = newId('drv')
+    const rootId = newId('nd')
+    db.prepare(
+      `INSERT INTO drives (id, kind, name, owner_id, volume_id, root_path, created_at)
+       VALUES (?, 'shared', ?, ?, ?, '', ?)`,
+    ).run(driveId, input.name, input.ownerId, MANAGED_VOLUME_ID, input.now)
+    db.prepare(
+      `INSERT INTO nodes (id, drive_id, parent_id, kind, name, volume_id, version, owner_id,
+                          created_by, modified_by, created_at, modified_at)
+       VALUES (?, ?, NULL, 'folder', ?, ?, 1, ?, ?, ?, ?, ?)`,
+    ).run(rootId, driveId, input.name, MANAGED_VOLUME_ID, input.ownerId, input.ownerId, input.ownerId, input.now, input.now)
+    db.prepare(
+      `INSERT INTO drive_members (drive_id, user_id, role, added_at) VALUES (?, ?, 'organizer', ?)`,
+    ).run(driveId, input.ownerId, input.now)
+    ftsIndexNode(db, rootId, input.name)
+    return { id: driveId, kind: 'shared' as const, name: input.name, role: 'organizer' as const, rootNodeId: rootId }
+  })
+  return tx()
+}
+
+export function listDriveMembers(db: Db, driveId: string): DriveMemberRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT m.user_id, m.role, m.added_at, u.email, u.display_name
+         FROM drive_members m JOIN users u ON u.id = m.user_id
+        WHERE m.drive_id = ?
+        ORDER BY CASE m.role WHEN 'organizer' THEN 0 WHEN 'editor' THEN 1 WHEN 'commenter' THEN 2 ELSE 3 END,
+                 u.display_name COLLATE NOCASE ASC`,
+    )
+    .all(driveId) as Array<{
+    user_id: string
+    role: string
+    added_at: number
+    email: string
+    display_name: string
+  }>
+  return rows.map((row) => ({
+    userId: row.user_id,
+    email: row.email,
+    displayName: row.display_name,
+    role: row.role as DriveMemberRecord['role'],
+    addedAt: row.added_at,
+  }))
+}
+
+export function upsertDriveMember(
+  db: Db,
+  input: { driveId: string; userId: string; role: DriveMemberRecord['role']; now: number },
+): DriveMemberRecord {
+  db.prepare(
+    `INSERT INTO drive_members (drive_id, user_id, role, added_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(drive_id, user_id) DO UPDATE SET role = excluded.role`,
+  ).run(input.driveId, input.userId, input.role, input.now)
+  const member = listDriveMembers(db, input.driveId).find((m) => m.userId === input.userId)
+  if (!member) throw new Error('drive member disappeared')
+  return member
+}
+
+export function removeDriveMember(db: Db, driveId: string, userId: string): boolean {
+  const res = db.prepare(`DELETE FROM drive_members WHERE drive_id = ? AND user_id = ?`).run(driveId, userId)
+  return res.changes > 0
+}
+
+export function renameDrive(db: Db, driveId: string, name: string): void {
+  db.prepare(`UPDATE drives SET name = ? WHERE id = ?`).run(name, driveId)
+  const root = getDriveRootNode(db, driveId)
+  if (root) {
+    db.prepare(`UPDATE nodes SET name = ? WHERE id = ?`).run(name, root.id)
+    ftsIndexNode(db, root.id, name)
+  }
+}
+
+export function deleteSharedDrive(db: Db, driveId: string): boolean {
+  const res = db.prepare(`DELETE FROM drives WHERE id = ? AND kind = 'shared'`).run(driveId)
   return res.changes > 0
 }

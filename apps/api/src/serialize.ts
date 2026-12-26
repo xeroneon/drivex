@@ -62,6 +62,7 @@ export function serializeNode(node: NodeRecord, starred = false, shared = false)
     inTrash: node.inTrash,
     starred,
     shared,
+    readOnly: node.relPath !== null,
   }
 }
 

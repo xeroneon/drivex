@@ -4,7 +4,9 @@ import {
   deleteUpload,
   listExpiredUploads,
   listUnreferencedBlobs,
+  listVolumes,
   purgeExpiredTrash,
+  purgeMissingMountNodes,
   type Db,
 } from '@drivex/db'
 import type { ApiConfig } from './config.ts'
@@ -14,6 +16,7 @@ export type MaintenanceResult = {
   purgedTrash: number
   expiredUploads: number
   gcBlobs: number
+  purgedMountNodes: number
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -54,5 +57,11 @@ export function runMaintenance(
     deleteBlobRecord(db, blob.sha256)
     gcBlobs += 1
   }
-  return { purgedTrash, expiredUploads, gcBlobs }
+  let purgedMountNodes = 0
+  const mountCutoff = now - config.mountPurgeDays * DAY_MS
+  for (const volume of listVolumes(db)) {
+    if (volume.driver === 'managed') continue
+    purgedMountNodes += purgeMissingMountNodes(db, volume.id, mountCutoff)
+  }
+  return { purgedTrash, expiredUploads, gcBlobs, purgedMountNodes }
 }

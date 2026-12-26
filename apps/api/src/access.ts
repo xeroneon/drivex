@@ -1,7 +1,8 @@
 import type { Role } from '@drivex/core'
-import { strongestRole } from '@drivex/core'
+import { roleAllows, strongestRole } from '@drivex/core'
 import {
   getDrive,
+  getVolume,
   getDriveMemberRole,
   getNode,
   getNodeBreadcrumb,
@@ -16,8 +17,21 @@ export type NodeAccess = { node: NodeRecord; drive: Drive; role: Role }
 
 /** Effective drive-level role for a user (personal owner or drive member). */
 export function driveRole(db: Db, user: User, drive: Drive): Role | null {
-  if (drive.kind === 'personal' && drive.ownerId === user.id) return 'owner'
+  if (drive.ownerId === user.id && drive.kind === 'personal') return 'owner'
+  if (drive.ownerId === user.id && (drive.kind === 'shared' || drive.kind === 'mount')) return 'organizer'
   return getDriveMemberRole(db, drive.id, user.id)
+}
+
+/** Mounted volumes are read-only in v1; managed volumes are writable. */
+export function driveIsReadOnly(db: Db, drive: Drive): boolean {
+  if (drive.kind === 'mount') return true
+  const volume = getVolume(db, drive.volumeId)
+  return volume ? volume.readOnly : false
+}
+
+/** True when the caller has write role and the volume allows writes. */
+export function canWriteAccess(db: Db, access: NodeAccess): boolean {
+  return roleAllows(access.role, 'write') && !driveIsReadOnly(db, access.drive)
 }
 
 /**

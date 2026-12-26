@@ -12,7 +12,7 @@ import {
 } from '@drivex/db'
 import { randomBytes } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
-import { nodeAccess } from '../access.ts'
+import { driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -62,6 +62,9 @@ export function registerTemplateRoutes(app: FastifyInstance, deps: RouteDeps): v
     }
     if (!roleAllows(parent.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add items here.')
+    }
+    if (driveIsReadOnly(db, parent.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
     }
     if (parent.node.kind !== 'folder') {
       return fail(reply, 400, ERROR_CODES.validation, 'Files cannot contain other items.')

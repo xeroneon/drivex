@@ -3160,3 +3160,123 @@
     flex-wrap: wrap;
   }
 }
+
+
+/* ── M7: mounted volumes & shared drives ─────────────────────────────────── */
+.dx-m7-section {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--dx-border);
+}
+.dx-m7-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.dx-m7-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.dx-m7-sub {
+  margin: 0;
+  color: var(--dx-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 70ch;
+}
+.dx-m7-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dx-m7-form .dx-field {
+  flex: 1 1 180px;
+  min-width: 150px;
+}
+.dx-m7-form-wide {
+  flex: 2 1 280px;
+}
+.dx-m7-hint {
+  margin: 8px 0;
+  color: var(--dx-text-muted);
+  font-size: 13px;
+}
+.dx-m7-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.dx-m7-subtitle {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dx-m7-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.dx-m7-member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px auto;
+  align-items: center;
+  gap: 8px;
+}
+.dx-m7-member-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dx-m7-add-member {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dx-m7-add-member .dx-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dx-m7-role-select {
+  width: 130px;
+}
+.dx-m7-trash-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: var(--dx-text-muted);
+  font-size: 13px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.dx-nav-subitem {
+  padding-left: 42px;
+}
+.dx-nav-subitem-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dx-nav-tag {
+  margin-left: auto;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dx-text-muted);
+  border: 1px solid var(--dx-border);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+@media (max-width: 720px) {
+  .dx-m7-row,
+  .dx-m7-member-row {
+    grid-template-columns: 1fr;
+  }
+  .dx-m7-role-select {
+    width: 100%;
+  }
+}

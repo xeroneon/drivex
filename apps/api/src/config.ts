@@ -26,6 +26,7 @@ export type ApiConfig = {
   uploadChunkBytes: number
   uploadTtlMs: number
   trashRetentionDays: number
+  mountPurgeDays: number
   logLevel: string
   version: string
   onlyOffice: OnlyOfficeSettings | null
@@ -57,6 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const chunkBytes = intFromEnv(env.DRIVEX_UPLOAD_CHUNK_BYTES, 4 * MIB)
   const ttlHours = Number(env.DRIVEX_UPLOAD_TTL_HOURS)
   const trashDays = Number(env.DRIVEX_TRASH_RETENTION_DAYS)
+  const mountPurgeDays = Number(env.DRIVEX_MOUNT_PURGE_DAYS)
   const port = intFromEnv(env.DRIVEX_PORT, 3201)
   const stripSlash = (value: string) => value.replace(/\/+$/, '')
   const onlyOfficePublic = env.DRIVEX_ONLYOFFICE_PUBLIC_URL?.trim()
@@ -90,6 +92,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     uploadTtlMs: (Number.isFinite(ttlHours) && ttlHours > 0 ? ttlHours : 24) * 60 * 60 * 1000,
     trashRetentionDays:
       Number.isFinite(trashDays) && trashDays >= 1 ? Math.floor(trashDays) : 30,
+    mountPurgeDays:
+      Number.isFinite(mountPurgeDays) && mountPurgeDays >= 1 ? Math.floor(mountPurgeDays) : 30,
     logLevel: env.DRIVEX_LOG_LEVEL?.trim() || 'info',
     version: env.DRIVEX_VERSION?.trim() || DRIVEX_VERSION,
     onlyOffice,

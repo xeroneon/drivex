@@ -1,6 +1,15 @@
 import type {
   ActivityData,
   ApiTokensData,
+  AdminVolumesData,
+  AddDriveMemberRequest,
+  CreateVolumeRequest,
+  DriveMember,
+  DriveMembersData,
+  DriveSummary,
+  UpdateDriveMemberRequest,
+  VolumeScanData,
+  VolumeSummary,
   CreateApiTokenRequest,
   CreatedApiToken,
   Comment,
@@ -564,4 +573,71 @@ export function createApiToken(body: CreateApiTokenRequest): Promise<CreatedApiT
 
 export function revokeApiToken(id: string): Promise<{ id: string; revoked: true }> {
   return apiRequest<{ id: string; revoked: true }>(`/api/v1/tokens/${id}`, { method: 'DELETE' })
+}
+
+// ── M7: mounted volumes & shared drives ──────────────────────────────────────
+
+export function fetchAdminVolumes(signal?: AbortSignal): Promise<AdminVolumesData> {
+  return apiRequest<AdminVolumesData>('/api/v1/admin/volumes', { signal })
+}
+
+export function createVolume(body: CreateVolumeRequest): Promise<{ volume: VolumeSummary }> {
+  return apiRequest<{ volume: VolumeSummary }>('/api/v1/admin/volumes', { method: 'POST', body })
+}
+
+export function scanVolume(id: string): Promise<VolumeScanData> {
+  return apiRequest<VolumeScanData>(`/api/v1/admin/volumes/${id}/scan`, { method: 'POST' })
+}
+
+export function deleteVolume(id: string): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>(`/api/v1/admin/volumes/${id}`, { method: 'DELETE' })
+}
+
+export function fetchDrives(signal?: AbortSignal): Promise<{ drives: DriveSummary[] }> {
+  return apiRequest<{ drives: DriveSummary[] }>('/api/v1/drives', { signal })
+}
+
+export function createSharedDrive(name: string): Promise<{ drive: DriveSummary }> {
+  return apiRequest<{ drive: DriveSummary }>('/api/v1/drives', { method: 'POST', body: { name } })
+}
+
+export function renameDrive(id: string, name: string): Promise<{ drive: DriveSummary }> {
+  return apiRequest<{ drive: DriveSummary }>(`/api/v1/drives/${id}`, { method: 'PATCH', body: { name } })
+}
+
+export function deleteSharedDrive(id: string): Promise<{ id: string; deleted: boolean }> {
+  return apiRequest<{ id: string; deleted: boolean }>(`/api/v1/drives/${id}`, { method: 'DELETE' })
+}
+
+export function fetchDriveMembers(id: string, signal?: AbortSignal): Promise<DriveMembersData> {
+  return apiRequest<DriveMembersData>(`/api/v1/drives/${id}/members`, { signal })
+}
+
+export function addDriveMember(id: string, body: AddDriveMemberRequest): Promise<{ member: DriveMember }> {
+  return apiRequest<{ member: DriveMember }>(`/api/v1/drives/${id}/members`, { method: 'POST', body })
+}
+
+export function updateDriveMember(
+  id: string,
+  userId: string,
+  body: UpdateDriveMemberRequest,
+): Promise<{ member: DriveMember }> {
+  return apiRequest<{ member: DriveMember }>(`/api/v1/drives/${id}/members/${userId}`, {
+    method: 'PATCH',
+    body,
+  })
+}
+
+export function removeDriveMember(id: string, userId: string): Promise<{ id: string; removed: boolean }> {
+  return apiRequest<{ id: string; removed: boolean }>(`/api/v1/drives/${id}/members/${userId}`, {
+    method: 'DELETE',
+  })
+}
+
+export function fetchDriveTrash(id: string, signal?: AbortSignal): Promise<TrashData> {
+  return apiRequest<TrashData>(`/api/v1/drives/${id}/trash`, { signal })
+}
+
+export function emptyDriveTrash(id: string): Promise<{ deleted: number }> {
+  return apiRequest<{ deleted: number }>(`/api/v1/drives/${id}/trash/empty`, { method: 'POST' })
 }

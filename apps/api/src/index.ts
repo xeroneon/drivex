@@ -4,6 +4,7 @@ import { bootstrap, openDatabase } from '@drivex/db'
 import { buildApp } from './app.ts'
 import { loadConfig } from './config.ts'
 import { runMaintenance } from './maintenance.ts'
+import { startMountServices } from './volumes/service.ts'
 
 const config = loadConfig()
 
@@ -42,6 +43,7 @@ try {
       app.log.error({ err }, 'maintenance sweep failed')
     }
   }
+  startMountServices(db, app.log)
   sweep()
   const timer = setInterval(sweep, 60 * 60 * 1000)
   timer.unref()

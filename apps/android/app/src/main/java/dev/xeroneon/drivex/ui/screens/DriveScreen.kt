@@ -170,6 +170,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
         it.status == TaskStatus.QUEUED || it.status == TaskStatus.UPLOADING || it.status == TaskStatus.PROCESSING
     }
     val folderName = folder?.name ?: session.driveName
+    val readOnly = folder?.readOnly == true || children.any { it.readOnly }
 
     Column(
         modifier = Modifier
@@ -251,17 +252,21 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PillButton(
-                label = "New folder",
-                onClick = { newFolderOpen = true },
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            PillButton(
-                label = "Upload",
-                onClick = { uploadLauncher.launch(arrayOf("*/*")) },
-                primary = true,
-                leading = { UploadGlyph(modifier = Modifier.size(15.dp), tint = colors.onAccent) },
-            )
+            if (readOnly) {
+                StatusPill("Read-only mount", colors.textMuted)
+            } else {
+                PillButton(
+                    label = "New folder",
+                    onClick = { newFolderOpen = true },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                PillButton(
+                    label = "Upload",
+                    onClick = { uploadLauncher.launch(arrayOf("*/*")) },
+                    primary = true,
+                    leading = { UploadGlyph(modifier = Modifier.size(15.dp), tint = colors.onAccent) },
+                )
+            }
             Spacer(Modifier.weight(1f))
             Box {
                 TextButton(onClick = { sortMenu = true }) {
@@ -371,20 +376,23 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                         Text("This folder is empty", style = MaterialTheme.typography.titleLarge, color = colors.text)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Upload files from your phone or create a folder. Everything stays on your server.",
+                            if (readOnly) "This mount is read-only. Copy files out to My Drive to edit them."
+                            else "Upload files from your phone or create a folder. Everything stays on your server.",
                             color = colors.textMuted,
                             fontSize = 13.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 36.dp),
                         )
-                        Spacer(Modifier.height(18.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PillButton(label = "New folder", onClick = { newFolderOpen = true })
-                            PillButton(
-                                label = "Upload files",
-                                onClick = { uploadLauncher.launch(arrayOf("*/*")) },
-                                primary = true,
-                            )
+                        if (!readOnly) {
+                            Spacer(Modifier.height(18.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PillButton(label = "New folder", onClick = { newFolderOpen = true })
+                                PillButton(
+                                    label = "Upload files",
+                                    onClick = { uploadLauncher.launch(arrayOf("*/*")) },
+                                    primary = true,
+                                )
+                            }
                         }
                     }
                 }
@@ -560,7 +568,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     sheetNode = null
                     if (node.kind == "folder") controller.openFolder(node.id) else controller.openPreview(node)
                 }
-                if (node.kind == "file" && OfficeRules.isOfficeEditable(node.name)) {
+                if (!readOnly && node.kind == "file" && OfficeRules.isOfficeEditable(node.name)) {
                     SheetAction(label = "Edit in browser", icon = Icons.Default.Edit) {
                         sheetNode = null
                         controller.openOnlyOffice(context, node)
@@ -570,17 +578,21 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     sheetNode = null
                     controller.openComments(node.id, node.name)
                 }
-                SheetAction(label = "Rename", icon = Icons.Default.Edit) {
-                    sheetNode = null
-                    renameTarget = node
+                if (!readOnly) {
+                    SheetAction(label = "Rename", icon = Icons.Default.Edit) {
+                        sheetNode = null
+                        renameTarget = node
+                    }
                 }
                 SheetAction(label = "Share", icon = Icons.Default.Share) {
                     sheetNode = null
                     controller.openShare(node)
                 }
-                SheetAction(label = "Move to…", icon = Icons.Default.KeyboardArrowRight) {
-                    sheetNode = null
-                    controller.openMove(node)
+                if (!readOnly) {
+                    SheetAction(label = "Move to…", icon = Icons.Default.KeyboardArrowRight) {
+                        sheetNode = null
+                        controller.openMove(node)
+                    }
                 }
                 SheetAction(
                     label = if (node.starred) "Remove star" else "Add to starred",
@@ -613,13 +625,15 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     sheetNode = null
                     controller.openDetails(node)
                 }
-                SheetAction(
-                    label = "Move to trash",
-                    icon = Icons.Default.Delete,
-                    tint = colors.danger,
-                ) {
-                    sheetNode = null
-                    deleteTarget = node
+                if (!readOnly) {
+                    SheetAction(
+                        label = "Move to trash",
+                        icon = Icons.Default.Delete,
+                        tint = colors.danger,
+                    ) {
+                        sheetNode = null
+                        deleteTarget = node
+                    }
                 }
             }
         }

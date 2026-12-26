@@ -25,6 +25,7 @@ export const ERROR_CODES = {
   linkPasswordRequired: 'link_password_required',
   invalidLinkPassword: 'invalid_link_password',
   onlyOfficeUnavailable: 'onlyoffice_unavailable',
+  readOnly: 'read_only',
   internal: 'internal_error',
 } as const
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -152,6 +153,8 @@ export const nodeSummarySchema = z.object({
   starred: z.boolean(),
   /** True when the node (or an ancestor) carries any grant. */
   shared: z.boolean().optional(),
+  /** True for nodes on read-only mounted volumes (M7). */
+  readOnly: z.boolean().optional(),
 })
 export const breadcrumbItemSchema = z.object({ id: z.string(), name: z.string() })
 
@@ -655,3 +658,73 @@ export type ApiTokensResponse = z.infer<typeof apiTokensResponseSchema>
 export type CreateApiTokenRequest = z.infer<typeof createApiTokenRequestSchema>
 export type CreatedApiToken = z.infer<typeof createdApiTokenSchema>
 export type RevokeApiTokenResponse = z.infer<typeof revokeApiTokenResponseSchema>
+
+
+// ── M7: mounted volumes, shared drives ────────────────────────────────────────
+export const volumeDriverSchema = z.enum(['local', 'agent'])
+export const volumeStatusSchema = z.enum(['online', 'scanning', 'offline'])
+export const volumeSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  driver: volumeDriverSchema,
+  readOnly: z.boolean(),
+  status: volumeStatusSchema,
+  lastScanAt: isoTimestampSchema.nullable(),
+  rootPath: z.string().nullable(),
+  url: z.string().nullable(),
+  driveId: z.string().nullable(),
+  driveName: z.string().nullable(),
+  rootNodeId: z.string().nullable(),
+})
+export const adminVolumesDataSchema = z.object({ volumes: z.array(volumeSummarySchema) })
+export const adminVolumesResponseSchema = okEnvelope(adminVolumesDataSchema)
+export const createVolumeRequestSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  driveName: z.string().trim().min(1).max(80).optional(),
+  driver: volumeDriverSchema,
+  root: z.string().trim().min(1).max(500).optional(),
+  url: z.string().trim().url().max(500).optional(),
+})
+export const createVolumeResponseSchema = okEnvelope(z.object({ volume: volumeSummarySchema }))
+export const volumeScanDataSchema = z.object({
+  volumeId: z.string(),
+  scanned: z.number().int().nonnegative(),
+  created: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+  missing: z.number().int().nonnegative(),
+  durationMs: z.number().int().nonnegative(),
+})
+export const volumeScanResponseSchema = okEnvelope(volumeScanDataSchema)
+export const deleteVolumeResponseSchema = okEnvelope(z.object({ id: z.string(), deleted: z.literal(true) }))
+
+export const driveMemberRoleSchema = z.enum(['viewer', 'commenter', 'editor', 'organizer'])
+export const driveMemberSchema = z.object({
+  userId: z.string(),
+  email: z.string(),
+  displayName: z.string(),
+  role: driveMemberRoleSchema,
+  addedAt: isoTimestampSchema,
+})
+export const driveMembersDataSchema = z.object({ members: z.array(driveMemberSchema) })
+export const driveMembersResponseSchema = okEnvelope(driveMembersDataSchema)
+export const addDriveMemberRequestSchema = z.object({
+  email: z.string().trim().min(3).max(254),
+  role: driveMemberRoleSchema,
+})
+export const updateDriveMemberRequestSchema = z.object({ role: driveMemberRoleSchema })
+export const createSharedDriveRequestSchema = z.object({ name: z.string().trim().min(1).max(80) })
+export const createSharedDriveResponseSchema = okEnvelope(z.object({ drive: driveSummarySchema }))
+export const driveMemberResponseSchema = okEnvelope(z.object({ member: driveMemberSchema }))
+export const deleteDriveMemberResponseSchema = okEnvelope(z.object({ userId: z.string(), removed: z.literal(true) }))
+
+export type VolumeDriver = z.infer<typeof volumeDriverSchema>
+export type VolumeSummary = z.infer<typeof volumeSummarySchema>
+export type AdminVolumesData = z.infer<typeof adminVolumesDataSchema>
+export type CreateVolumeRequest = z.infer<typeof createVolumeRequestSchema>
+export type VolumeScanData = z.infer<typeof volumeScanDataSchema>
+export type DriveMemberRole = z.infer<typeof driveMemberRoleSchema>
+export type DriveMember = z.infer<typeof driveMemberSchema>
+export type DriveMembersData = z.infer<typeof driveMembersDataSchema>
+export type AddDriveMemberRequest = z.infer<typeof addDriveMemberRequestSchema>
+export type UpdateDriveMemberRequest = z.infer<typeof updateDriveMemberRequestSchema>
+export type CreateSharedDriveRequest = z.infer<typeof createSharedDriveRequestSchema>

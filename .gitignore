@@ -12,7 +12,7 @@ coverage/
 .DS_Store
 apps/web/.output/
 apps/web/.vite/
-data/
+/data/
 apps/android/.gradle/
 apps/android/.kotlin/
 apps/android/local.properties

@@ -1,4 +1,4 @@
-# apps/android — native Android client (M6 · v1.4.0)
+# apps/android — native Android client (M7 · v1.5.0)
 
 Kotlin + Jetpack Compose client for DriveX (`dev.xeroneon.drivex`). It is a first-class
 client, not a WebView wrapper: it talks directly to a DriveX server's `/api/v1` API with a

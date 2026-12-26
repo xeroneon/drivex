@@ -21,6 +21,13 @@ private val CACHE_MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+private val CACHE_MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE cached_nodes ADD COLUMN readOnly INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE cached_folders ADD COLUMN readOnly INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 class DriveXApplication : Application(), ImageLoaderFactory {
     lateinit var prefs: AppPrefs
         private set
@@ -41,7 +48,7 @@ class DriveXApplication : Application(), ImageLoaderFactory {
         tokens = TokenStore(this)
         api = ApiClient()
         val db = Room.databaseBuilder(applicationContext, NodeCacheDatabase::class.java, "drivex-cache.db")
-            .addMigrations(CACHE_MIGRATION_1_2)
+            .addMigrations(CACHE_MIGRATION_1_2, CACHE_MIGRATION_2_3)
             .build()
         repo = NodesRepository(db.nodeDao())
         inbox = ShareInbox(this)

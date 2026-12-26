@@ -28,6 +28,7 @@ export function ContextMenu({
   onCopy,
   onShare,
   onOnlyOffice,
+  readOnly = false,
 }: {
   state: ContextMenuState
   onClose: () => void
@@ -41,6 +42,7 @@ export function ContextMenu({
   onCopy?: () => void
   onShare?: () => void
   onOnlyOffice?: () => void
+  readOnly?: boolean
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -146,24 +148,28 @@ export function ContextMenu({
         </button>
       ) : null}
       <div className="dx-menu-sep" role="separator" />
-      <button
-        type="button"
-        role="menuitem"
-        className="dx-menu-item"
-        onClick={() => run(onRename)}
-      >
-        <PencilIcon size={15} />
-        Rename
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        className="dx-menu-item"
-        onClick={() => run(onMove)}
-      >
-        <MoveIcon size={15} />
-        Move to…
-      </button>
+      {!readOnly ? (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            className="dx-menu-item"
+            onClick={() => run(onRename)}
+          >
+            <PencilIcon size={15} />
+            Rename
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="dx-menu-item"
+            onClick={() => run(onMove)}
+          >
+            <MoveIcon size={15} />
+            Move to…
+          </button>
+        </>
+      ) : null}
       <button
         type="button"
         role="menuitem"
@@ -173,7 +179,7 @@ export function ContextMenu({
         <InfoIcon size={15} />
         Details
       </button>
-      {node.parentId !== null ? (
+      {node.parentId !== null && !readOnly ? (
         <>
           <div className="dx-menu-sep" role="separator" />
           <button

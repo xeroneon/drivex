@@ -46,6 +46,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const closeNav = () => setNavOpen(false)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const onDrive = pathname.startsWith('/f/')
+  const activeDriveId = breadcrumb[0]?.id
   const onTrash = pathname === '/trash'
   const onStarred = pathname === '/starred'
   const onRecent = pathname === '/recent'
@@ -212,12 +213,34 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
           <nav className="dx-nav" aria-label="Drive">
             <Link
               to="/"
-              className={`dx-nav-item${onDrive ? ' is-active' : ''}`}
+              className={`dx-nav-item${onDrive && activeDriveId === rootDrive?.rootNodeId ? ' is-active' : ''}`}
               onClick={closeNav}
             >
               <FolderIcon size={18} />
               <span>My Drive</span>
             </Link>
+            {me.drives.length > 1
+              ? me.drives.slice(1).map((drive) => (
+                  <Link
+                    key={drive.id}
+                    to="/f/$nodeId"
+                    params={{ nodeId: drive.rootNodeId }}
+                    className={`dx-nav-item dx-nav-subitem${activeDriveId === drive.rootNodeId ? ' is-active' : ''}`}
+                    title={
+                      drive.kind === 'mount'
+                        ? `${drive.name} (read-only)`
+                        : drive.kind === 'shared'
+                          ? `${drive.name} (shared drive · ${drive.role})`
+                          : drive.name
+                    }
+                    onClick={closeNav}
+                  >
+                    {drive.kind === 'shared' ? <UsersIcon size={18} /> : <FolderIcon size={18} />}
+                    <span className="dx-nav-subitem-label">{drive.name}</span>
+                    {drive.kind === 'mount' ? <span className="dx-nav-tag">read-only</span> : null}
+                  </Link>
+                ))
+              : null}
             <Link
               to="/recent"
               className={`dx-nav-item${onRecent ? ' is-active' : ''}`}

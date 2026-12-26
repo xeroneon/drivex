@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.4.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.5.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -187,7 +187,48 @@ TanStack Start web app — talk to one versioned API through one origin.
   `/api/v1/auth/me`; revoked token 401 for both WebDAV and API; Chrome PWA manifest no
   errors, `installabilityErrors: []`, service worker active, shell cache present, true
   offline navigation rendered the cached `/offline.html` screen. Release `android-v1.4.0`.
-- **Next:** M7 — mounts/agent/shared drives (local mounted volumes, `drivex-agent`, shared drives).
+- **M7 — shipped 2026-12-26.** Server-wide storage (API + web + Android). DB: additive
+  `volumes` (`id, name, driver, root_path, url, drive_id, status, last_scan_at, last_error,
+  created_at`) and `drive_members` (`drive_id, user_id, role, created_at`, drive-level roles
+  viewer/commenter/editor/organizer); mount drives have `kind='mount'`, `owner_id` = admin and
+  `root_node_id`. The schema gains `nodes.volume_id`/`nodes.rel_path` with a unique per-volume
+  path index (scanned nodes are read-only, `serializeNode.readOnly` true). Storage driver
+  abstraction (`apps/api/src/volumes/*`): `local` driver reads an absolute host path, `agent`
+  driver talks to `drivex-agent` (`apps/agent`, `@drivex/agent`) over authenticated HTTP
+  (`/v1/statfs|readdir|stat|content`, bearer `DRIVEX_AGENT_TOKEN`, path-escape rejection,
+  Range support); scans index directories/files into the node tree (created/updated/missing
+  counts, `status`, `lastScanAt`, missing nodes hidden from listings, returning paths revive
+  the same node id) with a debounced watcher and cleanup on unmount; content route proxies
+  Range/ETag from local/agent blobs; search includes mount nodes and granted mount folders.
+  API routes: admin `GET/POST /api/v1/admin/volumes`, `POST /api/v1/admin/volumes/:id/scan`,
+  `DELETE /api/v1/admin/volumes/:id`; shared drives `GET/POST /api/v1/drives`,
+  `PATCH/DELETE /api/v1/drives/:id`, `GET/POST /api/v1/drives/:id/members`,
+  `PATCH/DELETE /api/v1/drives/:id/members/:userId`, `GET /api/v1/drives/:id/trash`,
+  `POST /api/v1/drives/:id/trash/empty`; all node/upload/template/OnlyOffice/WebDAV write paths
+  reject mount-backed nodes with `403 read_only` while grant copy/read/preview/search work.
+  Web: Admin **Mounted volumes** (local path or agent URL form, status/last scan, Rescan,
+  Remove), Shared **Shared drives** (create/list/open, delete, member add/role/remove modal,
+  drive trash list/empty), sidebar lists shared/mount drives with read-only tags, Reader
+  folder toolbar hides New folder/Upload, hides Move/Trash/Rename/OnlyOffice edit on read-only
+  mounts while keeping Download/Copy/Details, and drop/paste uploads are disabled.
+  Android v1.5.0: `NodeSummary.readOnly`, sidebar lists shared/mount drives, read-only mounts
+  hide New folder/Upload/Rename/Move/Trash/OnlyOffice edit and show a read-only pill.
+  Tests: **169 TS** (core 35, contract 33, db 18, web 10, api 69, agent 4) + **37 Android
+  JVM**, including `apps/api/test/m7.test.ts` (local volume scan/browse/search/Range/
+  read-only/grant; agent volume via HTTP; shared drive members/roles/trash) and agent tests
+  (auth, listing/stat/Range, traversal rejection), `NodeCacheTest` readOnly round-trip.
+  Live QA on Tower: local mount at `/data/qa-mount` (browse, FTS search, content + Range
+  206, REST mkdir/rename/delete/upload 403 `read_only`), viewer grant to a second account
+  (Shared with me, browse, search, write 403), shared drive create/editor member/folder/
+  template/trash/empty (editor 403, organizer 200)/delete; `drivex-agent` running on the
+  Hermes VM (second host, `http://192.168.1.105:3210`) mounted via admin API (online,
+  browse, content + Range, rescan created 1, write 403, volume delete 200); QA volumes/users
+  removed afterwards. Web/API deployed on Tower (Docker image rebuilt with `apps/agent`);
+  Caddy unchanged. Release `android-v1.5.0` (release 153/asset 135:
+  `drivex-native-v1.5.0.apk` 9,800,606 B, SHA-256
+  `0b6a82b9abe281adfbe03afc862006e388ce0a0336fb9e4f50de8349f8088d81`, versionCode 10500,
+  same release cert). Fixed `.gitignore`: `data/` now `/data/` so the Android `data` package
+  (previously ignored) is committed.
 
 ---
 
@@ -812,7 +853,7 @@ Android first-class client.
 - **Bearer device sessions from day 1**; web keeps HttpOnly cookie sessions; one session store,
   revocable per device. `/api/v1` versioned JSON; contract fixtures tested in TS and Kotlin.
 - **Ladder order:** M0 foundations → M1 files core (API+web) → **M2 native Android v1** → M3
-  discovery → M4 sharing → M5 collaboration → M7 WebDAV/tokens/PWA → M7 mounts/agent/shared
+  discovery → M4 sharing → M5 collaboration → M6 WebDAV/tokens/PWA → M7 mounts/agent/shared
   drives → M8 long tail. Every milestone from M2 ships both web and Android surfaces.
 - Native app is **instance-agnostic**: first-run server URL (prefilled
   `https://drive.xeroneon.dev`) + login, so self-hosters can point it at their own DriveX.

@@ -80,6 +80,7 @@ export const SCHEMA_SQL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_nodes_parent ON nodes(parent_id, in_trash, name)`,
   `CREATE INDEX IF NOT EXISTS idx_nodes_drive ON nodes(drive_id, in_trash, trashed_at)`,
   `CREATE INDEX IF NOT EXISTS idx_nodes_blob ON nodes(blob_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_nodes_volume_relpath ON nodes(volume_id, rel_path) WHERE rel_path IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS blobs (
     sha256 TEXT PRIMARY KEY,
     size_bytes INTEGER NOT NULL,

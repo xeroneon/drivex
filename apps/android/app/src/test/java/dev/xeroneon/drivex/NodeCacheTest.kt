@@ -19,4 +19,13 @@ class NodeCacheTest {
         assertFalse(plain.toCached(123L).starred)
         assertFalse(plain.toCached(123L).toSummary().starred)
     }
+
+    @Test
+    fun readOnlySurvivesRoomCacheRoundTrip() {
+        val mount = NodeSummary(id = "nd_3", kind = "file", name = "m.txt", readOnly = true)
+        assertTrue(mount.toCached(123L).readOnly)
+        assertTrue(mount.toCached(123L).toSummary().readOnly)
+        val managed = NodeSummary(id = "nd_4", kind = "file", name = "n.txt")
+        assertFalse(managed.toCached(123L).toSummary().readOnly)
+    }
 }

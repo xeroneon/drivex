@@ -12,6 +12,7 @@ RUN npm install -g pnpm@9.15.9
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/api ./apps/api
+COPY apps/agent ./apps/agent
 COPY apps/web ./apps/web
 RUN pnpm install --frozen-lockfile
 RUN pnpm build

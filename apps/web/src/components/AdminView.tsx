@@ -2,6 +2,7 @@ import type { AdminUser } from '@drivex/contract'
 import { useEffect, useState } from 'react'
 import { useMe } from '~/hooks/useAuth'
 import { useAdminCreateUser, useAdminUpdateUser, useAdminUsers } from '~/hooks/sharing'
+import { AdminVolumes } from './AdminVolumes'
 import { formatBytes, formatDate, usagePercent } from '~/lib/format'
 import { useShell } from './ShellContext'
 import { useToast } from './Toast'
@@ -305,6 +306,8 @@ export function AdminView() {
           </form>
         </Modal>
       ) : null}
+
+      <AdminVolumes />
     </div>
   )
 }

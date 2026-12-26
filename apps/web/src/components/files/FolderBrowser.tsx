@@ -91,6 +91,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const childrenQuery = useChildren(nodeId, sort, order)
   const data = childrenQuery.data
   const children = useMemo(() => data?.children ?? [], [data])
+  const readOnly = Boolean(data?.parent.readOnly) || children.some((child) => child.readOnly)
   const folderName = data?.parent.name ?? '…'
 
   const createFolderM = useCreateFolder()
@@ -132,6 +133,10 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
   // Sidebar "New" button drives this folder's actions.
   useEffect(() => {
+    if (readOnly) {
+      setFolderActions(null)
+      return () => setFolderActions(null)
+    }
     const makeTemplate = (kind: 'doc' | 'sheet' | 'slide') => {
       void createTemplate({ parentId: nodeId, kind })
         .then((res) => {
@@ -154,7 +159,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       newPresentation: () => makeTemplate('slide'),
     })
     return () => setFolderActions(null)
-  }, [setFolderActions, nodeId, navigate, queryClient, toast])
+  }, [setFolderActions, nodeId, navigate, queryClient, toast, readOnly])
 
   const selectedNodes = useMemo(
     () => children.filter((child) => selection.has(child.id)),
@@ -238,7 +243,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
   const queueFiles = useCallback(
     (files: File[]) => {
-      if (files.length === 0) return
+      if (readOnly || files.length === 0) return
       const existing = new Set(children.map((child) => child.name))
       const entries = files.map((file) => {
         const name = dedupeName(file.name || 'Untitled', existing)
@@ -247,7 +252,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       })
       enqueue(entries, nodeId)
     },
-    [children, enqueue, nodeId],
+    [children, enqueue, nodeId, readOnly],
   )
 
   // Paste files from the clipboard → upload.
@@ -255,6 +260,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
     function onPaste(event: ClipboardEvent) {
       const target = event.target as HTMLElement | null
       const tag = target?.tagName
+      if (readOnly) return
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
       const files = Array.from(event.clipboardData?.files ?? [])
       if (files.length > 0) {
@@ -274,7 +280,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return
       }
-      if (modalOpen) return
+      if (modalOpen || readOnly) return
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
         event.preventDefault()
         setSelection(new Set(children.map((child) => child.id)))
@@ -416,24 +422,24 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   }
 
   function onDragEnter(event: DragEvent<HTMLDivElement>) {
-    if (!hasFiles(event.dataTransfer)) return
+    if (readOnly || !hasFiles(event.dataTransfer)) return
     event.preventDefault()
     dragDepth.current += 1
     setDragging(true)
   }
   function onDragOver(event: DragEvent<HTMLDivElement>) {
-    if (!hasFiles(event.dataTransfer)) return
+    if (readOnly || !hasFiles(event.dataTransfer)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
   }
   function onDragLeave(event: DragEvent<HTMLDivElement>) {
-    if (!hasFiles(event.dataTransfer)) return
+    if (readOnly || !hasFiles(event.dataTransfer)) return
     event.preventDefault()
     dragDepth.current = Math.max(0, dragDepth.current - 1)
     if (dragDepth.current === 0) setDragging(false)
   }
   function onDrop(event: DragEvent<HTMLDivElement>) {
-    if (!hasFiles(event.dataTransfer)) return
+    if (readOnly || !hasFiles(event.dataTransfer)) return
     event.preventDefault()
     dragDepth.current = 0
     setDragging(false)
@@ -532,23 +538,27 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
               >
                 Make a copy
               </button>
-              <button
-                type="button"
-                className="dx-btn dx-btn-secondary dx-btn-sm"
-                onClick={() => {
-                  setMoveError(null)
-                  setMoveTargets(selectedNodes)
-                }}
-              >
-                Move to…
-              </button>
-              <button
-                type="button"
-                className="dx-btn dx-btn-danger dx-btn-sm"
-                onClick={() => void trashNodes(selectedNodes)}
-              >
-                Move to trash
-              </button>
+              {!readOnly ? (
+                <>
+                  <button
+                    type="button"
+                    className="dx-btn dx-btn-secondary dx-btn-sm"
+                    onClick={() => {
+                      setMoveError(null)
+                      setMoveTargets(selectedNodes)
+                    }}
+                  >
+                    Move to…
+                  </button>
+                  <button
+                    type="button"
+                    className="dx-btn dx-btn-danger dx-btn-sm"
+                    onClick={() => void trashNodes(selectedNodes)}
+                  >
+                    Move to trash
+                  </button>
+                </>
+              ) : null}
               <button
                 type="button"
                 className="dx-icon-btn"
@@ -566,33 +576,39 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
               <h1 className="dx-page-title">{folderName}</h1>
               <p className="dx-page-sub">
                 {childrenQuery.isSuccess
-                  ? `${children.length} ${children.length === 1 ? 'item' : 'items'}`
+                  ? `${children.length} ${children.length === 1 ? 'item' : 'items'}${readOnly ? ' · Read-only mount' : ''}`
                   : childrenQuery.isError
                     ? 'Couldn’t load this folder'
                     : 'Loading…'}
               </p>
             </div>
             <div className="dx-toolbar">
-              <button
-                type="button"
-                className="dx-btn dx-btn-secondary dx-btn-sm"
-                onClick={() => {
-                  setDialogError(null)
-                  setDialog({ mode: 'folder' })
-                }}
-              >
-                <FolderPlusIcon size={15} />
-                New folder
-              </button>
-              <button
-                type="button"
-                className="dx-btn dx-btn-primary dx-btn-sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <UploadIcon size={15} />
-                Upload
-              </button>
-              <span className="dx-toolbar-divider" aria-hidden="true" />
+              {!readOnly ? (
+                <>
+                  <button
+                    type="button"
+                    className="dx-btn dx-btn-secondary dx-btn-sm"
+                    onClick={() => {
+                      setDialogError(null)
+                      setDialog({ mode: 'folder' })
+                    }}
+                  >
+                    <FolderPlusIcon size={15} />
+                    New folder
+                  </button>
+                  <button
+                    type="button"
+                    className="dx-btn dx-btn-primary dx-btn-sm"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <UploadIcon size={15} />
+                    Upload
+                  </button>
+                  <span className="dx-toolbar-divider" aria-hidden="true" />
+                </>
+              ) : (
+                <span className="dx-chip">Read-only mount</span>
+              )}
               <div className="dx-sort-wrap" ref={sortMenuRef}>
                 <button
                   type="button"
@@ -892,7 +908,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
             </div>
           )}
 
-          {dragging ? (
+          {dragging && !readOnly ? (
             <div className="dx-dropzone" aria-hidden="true">
               <div className="dx-dropzone-card">
                 <UploadIcon size={26} />
@@ -959,8 +975,9 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
           onStar={() => void toggleStar(menuNode)}
           onCopy={() => void copyNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
           onShare={() => setShareNode(menuNode)}
+          readOnly={readOnly}
           onOnlyOffice={
-            isOnlyOfficeEditable(menuNode)
+            !readOnly && isOnlyOfficeEditable(menuNode)
               ? () => void navigate({ to: '/edit/$nodeId', params: { nodeId: menuNode.id }, search: { ticket: undefined } })
               : undefined
           }

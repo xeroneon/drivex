@@ -37,6 +37,8 @@ import { clearCookieFor, cookieShouldBeSecure, effectiveSession, fail, isInterac
 import { parseBody } from './body.ts'
 import { buildOpenApiDocument, renderOpenApiHtml } from './openapi.ts'
 import { registerAdminRoutes } from './routes/admin.ts'
+import { registerDriveRoutes } from './routes/drives.ts'
+import { registerVolumeRoutes } from './routes/volumes.ts'
 import { registerCommentRoutes } from './routes/comments.ts'
 import { registerNotificationRoutes } from './routes/notifications.ts'
 import { registerOnlyOfficeRoutes } from './routes/onlyoffice.ts'
@@ -285,6 +287,8 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   // ── Tokens, API docs & WebDAV (M6) ────────────────────────────────────────
   registerTokenRoutes(app, deps)
   registerWebDavRoutes(app, deps)
+  registerVolumeRoutes(app, deps)
+  registerDriveRoutes(app, deps)
 
   app.get(`${API_PREFIX}/openapi.json`, async (_req, reply) => {
     return reply.type('application/json; charset=utf-8').send(JSON.stringify(buildOpenApiDocument(config), null, 2))

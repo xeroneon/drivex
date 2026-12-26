@@ -24,7 +24,7 @@ import {
   type UploadRecord,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { nodeAccess } from '../access.ts'
+import { driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -140,6 +140,9 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       if (!roleAllows(fileAccess.role, 'write')) {
         return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to update this file.')
       }
+      if (driveIsReadOnly(db, fileAccess.drive)) {
+        return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
+      }
       if (fileAccess.node.parentId === null) {
         return fail(reply, 400, ERROR_CODES.validation, 'This file has no parent folder.')
       }
@@ -149,6 +152,9 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       }
       if (!roleAllows(currentParent.role, 'write')) {
         return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add files here.')
+      }
+      if (driveIsReadOnly(db, currentParent.drive)) {
+        return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
       }
       replaceNode = fileAccess.node
     }
@@ -160,6 +166,9 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
     }
     if (!roleAllows(parent.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add files here.')
+    }
+    if (driveIsReadOnly(db, parent.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
     }
     if (parent.node.kind !== 'folder') {
       return fail(reply, 400, ERROR_CODES.validation, 'Files can only be uploaded into a folder.')
@@ -353,6 +362,9 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       if (!roleAllows(fileAccess.role, 'write')) {
         return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to update this file.')
       }
+      if (driveIsReadOnly(db, fileAccess.drive)) {
+        return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
+      }
       const existing = fileAccess.node
       const used = getDriveUsage(db, auth.user.id) - (existing.sizeBytes ?? 0)
       if (used + upload.sizeBytes > auth.user.quotaBytes) {
@@ -415,6 +427,9 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
     }
     if (!roleAllows(parent.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add files here.')
+    }
+    if (driveIsReadOnly(db, parent.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
     }
     const used = getDriveUsage(db, auth.user.id)
     if (used + upload.sizeBytes > auth.user.quotaBytes) {

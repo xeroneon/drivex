@@ -19,7 +19,6 @@ import {
   getBlob,
   getDriveRootNode,
   getNode,
-  getNodeBreadcrumb,
   getNodeVersion,
   isNodeShared,
   isNodeStarred,
@@ -38,7 +37,7 @@ import {
   type NodeRecord,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import { accessibleBreadcrumb, nodeAccess } from '../access.ts'
+import { accessibleBreadcrumb, driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -141,6 +140,9 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (!roleAllows(parent.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add items here.')
     }
+    if (driveIsReadOnly(db, parent.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
+    }
     if (parent.node.kind !== 'folder') {
       return fail(reply, 400, ERROR_CODES.validation, 'Files cannot contain other items.')
     }
@@ -173,6 +175,9 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to edit this item.')
     }
+    if (driveIsReadOnly(db, access.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
+    }
     if (access.node.parentId === null) {
       return fail(reply, 400, ERROR_CODES.validation, 'The drive root cannot be changed.')
     }
@@ -192,6 +197,9 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       }
       if (!roleAllows(target.role, 'write')) {
         return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to move items there.')
+      }
+      if (driveIsReadOnly(db, target.drive)) {
+        return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
       }
       if (target.node.kind !== 'folder') {
         return fieldError(reply, 'parentId', 'Items can only be moved into a folder.')
@@ -239,6 +247,9 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (!access || access.node.inTrash) return notFound(reply)
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to remove this item.')
+    }
+    if (driveIsReadOnly(db, access.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
     }
     if (access.node.parentId === null) {
       return fail(reply, 400, ERROR_CODES.validation, 'The drive root cannot be moved to trash.')
@@ -396,6 +407,9 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (!roleAllows(target.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to copy items there.')
     }
+    if (driveIsReadOnly(db, target.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
+    }
     const rawName = parsed.data?.name ?? copyName(source.node.name, source.node.kind)
     const name = validateNodeName(rawName)
     if (!name.ok) return fieldError(reply, 'name', name.reason)
@@ -482,6 +496,9 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (!access || access.node.inTrash || access.node.kind !== 'file') return notFound(reply)
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to restore versions.')
+    }
+    if (driveIsReadOnly(db, access.drive)) {
+      return fail(reply, 403, ERROR_CODES.readOnly, 'Mounted volumes are read-only.')
     }
     const versionNumber = Number.parseInt(version, 10)
     if (!Number.isFinite(versionNumber) || versionNumber < 1) return notFound(reply)

@@ -9,6 +9,7 @@ import {
 } from '@drivex/core'
 import {
   addActivity,
+  getVolume,
   addNodeVersion,
   copyNodeTree,
   createFileNode,
@@ -29,10 +30,11 @@ import {
   type User,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { nodeAccess, type NodeAccess } from '../access.ts'
+import { driveIsReadOnly, nodeAccess, type NodeAccess } from '../access.ts'
 import { authenticateBasic, type AuthContext } from '../auth.ts'
 import type { RouteDeps } from '../deps.ts'
 import { ensureDataDirs, openBlobStream, storeBlobFromTemp, tempUploadPath } from '../storage/blobs.ts'
+import { createVolumeDriver } from '../volumes/driver.ts'
 
 const DAV_ROOT = '/dav'
 const MAX_DEPTH = 128
@@ -348,7 +350,7 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
       .send(multistatus(responses))
   }
 
-  const getHandler = (headOnly: boolean): PropfindHandler => (req, reply) => {
+  const getHandler = (headOnly: boolean): PropfindHandler => async (req, reply) => {
     const auth = requireWebDav(req, reply)
     if (!auth) return
     const segments = requestSegments(req)
@@ -357,17 +359,38 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
     const target = resolveExisting(db, auth.user, segments, deps.now())
     if (!target || target.kind !== 'node') return davFail(reply, 404, 'Not found.')
     const access = target.access
-    if (access.node.kind !== 'file' || !access.node.blobId || !roleAllows(access.role, 'read')) {
+    if (access.node.kind !== 'file' || !roleAllows(access.role, 'read')) {
       return davFail(reply, 404, 'Not found.')
     }
     const node = access.node
-    const blobId = node.blobId
-    if (!blobId) return davFail(reply, 404, 'Not found.')
-    const blob = getBlob(db, blobId)
-    if (!blob) return davFail(reply, 404, 'Not found.')
-    const size = blob.sizeBytes
+    const isMount = node.blobId === null && node.relPath !== null
+    let size = node.sizeBytes ?? 0
+    let etag = `"m-${node.modifiedAt}-${size}"`
+    let openMount: ((range?: { start: number; end: number }) => Promise<import('node:stream').Readable>) | null = null
+    if (isMount) {
+      const volume = getVolume(db, node.volumeId)
+      if (!volume) return davFail(reply, 404, 'Not found.')
+      try {
+        const driver = createVolumeDriver(volume)
+        const stat = await driver.stat(node.relPath as string)
+        size = stat.sizeBytes
+        etag = `"m-${stat.modifiedAt}-${size}"`
+        openMount = (range?: { start: number; end: number }) =>
+          driver.openRead(node.relPath as string, range)
+      } catch {
+        return davFail(reply, 404, 'Not found.')
+      }
+    } else {
+      const blobId = node.blobId
+      if (!blobId) return davFail(reply, 404, 'Not found.')
+      const blob = getBlob(db, blobId)
+      if (!blob) return davFail(reply, 404, 'Not found.')
+      size = blob.sizeBytes
+      etag = `"${blobId}"`
+      openMount = (range?: { start: number; end: number }) =>
+        Promise.resolve(openBlobStream(config.dataDir, blobId, range))
+    }
     touchRecent(db, auth.user.id, node.id, deps.now())
-    const etag = `"${blobId}"`
     davHeaders(reply)
     reply.header('Accept-Ranges', 'bytes')
     reply.header('ETag', etag)
@@ -400,15 +423,21 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
       }
       return reply.send()
     }
-    if (range.kind === 'partial') {
-      const { start, end } = range
-      reply.code(206)
-      reply.header('Content-Range', `bytes ${start}-${end}/${size}`)
-      reply.header('Content-Length', end - start + 1)
-      return reply.send(openBlobStream(config.dataDir, blobId, { start, end }))
+    try {
+      if (range.kind === 'partial') {
+        const { start, end } = range
+        const stream = await openMount!({ start, end })
+        reply.code(206)
+        reply.header('Content-Range', `bytes ${start}-${end}/${size}`)
+        reply.header('Content-Length', end - start + 1)
+        return reply.send(stream)
+      }
+      const stream = await openMount!()
+      reply.header('Content-Length', size)
+      return reply.send(stream)
+    } catch {
+      return davFail(reply, 404, 'Not found.')
     }
-    reply.header('Content-Length', size)
-    return reply.send(openBlobStream(config.dataDir, blobId))
   }
 
   const putHandler: PropfindHandler = async (req, reply) => {
@@ -441,7 +470,7 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
         drain(req)
         return davFail(reply, 405, 'Cannot PUT to a collection.')
       }
-      if (!roleAllows(existing.access.role, 'write')) {
+      if (!roleAllows(existing.access.role, 'write') || driveIsReadOnly(db, existing.access.drive)) {
         drain(req)
         return davFail(reply, 403, 'You do not have permission to update this file.')
       }
@@ -452,9 +481,9 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
         drain(req)
         return davFail(reply, 409, 'Destination parent folder does not exist.')
       }
-      if (!roleAllows(parent.parent.role, 'write')) {
+      if (!roleAllows(parent.parent.role, 'write') || driveIsReadOnly(db, parent.parent.drive)) {
         drain(req)
-        return davFail(reply, 403, 'You do not have permission to add files here.')
+        return davFail(reply, 403, driveIsReadOnly(db, parent.parent.drive) ? 'Mounted volumes are read-only.' : 'You do not have permission to add files here.')
       }
     }
 
@@ -606,8 +635,8 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
     if (!nameCheck.ok) return davFail(reply, 400, nameCheck.reason)
     const parent = resolveParent(db, auth.user, segments, deps.now())
     if (!parent) return davFail(reply, 409, 'Destination parent folder does not exist.')
-    if (!roleAllows(parent.parent.role, 'write')) {
-      return davFail(reply, 403, 'You do not have permission to add folders here.')
+    if (!roleAllows(parent.parent.role, 'write') || driveIsReadOnly(db, parent.parent.drive)) {
+      return davFail(reply, 403, driveIsReadOnly(db, parent.parent.drive) ? 'Mounted volumes are read-only.' : 'You do not have permission to add folders here.')
     }
     if (parent.parent.node.kind !== 'folder') return davFail(reply, 409, 'Parent is not a folder.')
     const now = deps.now()
@@ -638,7 +667,7 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
     const target = resolveExisting(db, auth.user, segments, deps.now())
     if (!target || target.kind !== 'node') return davFail(reply, 404, 'Not found.')
     if (target.access.node.parentId === null) return davFail(reply, 403, 'The drive root cannot be deleted.')
-    if (!roleAllows(target.access.role, 'write')) return davFail(reply, 403, 'You do not have permission to delete this item.')
+    if (!roleAllows(target.access.role, 'write') || driveIsReadOnly(db, target.access.drive)) return davFail(reply, 403, 'You do not have permission to delete this item.')
     trashNodeSubtree(db, target.access.node.id, auth.user.id, deps.now())
     addActivity(db, {
       nodeId: target.access.node.id,
@@ -681,13 +710,13 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
     const target = resolveExisting(db, auth.user, segments, deps.now())
     if (!target || target.kind !== 'node') return davFail(reply, 404, 'Not found.')
     if (target.access.node.parentId === null) return davFail(reply, 403, 'The drive root cannot be moved.')
-    if (!roleAllows(target.access.role, 'write')) return davFail(reply, 403, 'You do not have permission to move this item.')
+    if (!roleAllows(target.access.role, 'write') || driveIsReadOnly(db, target.access.drive)) return davFail(reply, 403, 'You do not have permission to move this item.')
     const dest = readDestination(req, reply, auth)
     if (!dest) return
     if (segments.join('/') === dest.destSegments.join('/')) return reply.code(204).send()
     if (!dest.destParent) return davFail(reply, 409, 'Destination parent folder does not exist.')
     if (!dest.nameCheck.ok) return davFail(reply, 400, dest.nameCheck.reason)
-    if (!roleAllows(dest.destParent.parent.role, 'write')) return davFail(reply, 403, 'You do not have permission to write there.')
+    if (!roleAllows(dest.destParent.parent.role, 'write') || driveIsReadOnly(db, dest.destParent.parent.drive)) return davFail(reply, 403, 'You do not have permission to write there.')
     if (isSelfOrDescendant(db, dest.destParent.parent.node.id, target.access.node.id)) {
       return davFail(reply, 409, 'Cannot move an item into itself.')
     }
@@ -730,7 +759,7 @@ function registerDavHandlers(app: FastifyInstance, deps: RouteDeps): void {
     if (segments.join('/') === dest.destSegments.join('/')) return davFail(reply, 403, 'Source and destination are the same.')
     if (!dest.destParent) return davFail(reply, 409, 'Destination parent folder does not exist.')
     if (!dest.nameCheck.ok) return davFail(reply, 400, dest.nameCheck.reason)
-    if (!roleAllows(dest.destParent.parent.role, 'write')) return davFail(reply, 403, 'You do not have permission to write there.')
+    if (!roleAllows(dest.destParent.parent.role, 'write') || driveIsReadOnly(db, dest.destParent.parent.drive)) return davFail(reply, 403, 'You do not have permission to write there.')
     if (isSelfOrDescendant(db, dest.destParent.parent.node.id, target.access.node.id)) {
       return davFail(reply, 409, 'Cannot copy an item into itself.')
     }

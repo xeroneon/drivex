@@ -33,6 +33,15 @@ importers:
         specifier: ^8.48.0
         version: 8.77.0(@typescript/typescript6@6.0.2)(eslint@9.39.5(jiti@2.7.0))(typescript@7.1.2)
 
+  apps/agent:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.5.4
+        version: 22.20.8
+      vitest:
+        specifier: ^5.0.2
+        version: 5.1.2(@types/node@22.20.8)(vite@8.4.6(@types/node@22.20.8)(jiti@2.7.0))
+
   apps/api:
     dependencies:
       '@drivex/contract':

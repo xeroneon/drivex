@@ -14,7 +14,7 @@ import {
   type NodeRecord,
 } from '@drivex/db'
 import type { FastifyInstance } from 'fastify'
-import { nodeAccess } from '../access.ts'
+import { driveIsReadOnly, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import type { OnlyOfficeSettings } from '../config.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -181,7 +181,7 @@ export function registerOnlyOfficeRoutes(app: FastifyInstance, deps: RouteDeps):
     if (access.node.kind !== 'file') {
       return fail(reply, 400, ERROR_CODES.validation, 'Folders cannot be opened in the editor.')
     }
-    const canEdit = roleAllows(access.role, 'write')
+    const canEdit = roleAllows(access.role, 'write') && !driveIsReadOnly(db, access.drive)
     const built = buildEditorConfig(
       settings,
       access.node,
@@ -208,7 +208,7 @@ export function registerOnlyOfficeRoutes(app: FastifyInstance, deps: RouteDeps):
     if (access.node.kind !== 'file' || !onlyOfficeKindFor(access.node)) {
       return fail(reply, 400, ERROR_CODES.validation, 'This file type cannot be edited in OnlyOffice.')
     }
-    if (!roleAllows(access.role, 'write')) {
+    if (!roleAllows(access.role, 'write') || driveIsReadOnly(db, access.drive)) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You need edit access to open this file in OnlyOffice.')
     }
     const now = deps.now()

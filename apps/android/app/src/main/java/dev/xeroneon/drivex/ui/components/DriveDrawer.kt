@@ -125,6 +125,21 @@ fun DriveXDrawer(controller: DriveXController) {
                     onClick = { controller.drawerNavigate(null) },
                     icon = { tint -> FolderGlyph(modifier = Modifier.size(20.dp), tint = tint) },
                 )
+                val personalRoot = session.me.drives.firstOrNull { it.kind == "personal" }?.rootNodeId
+                session.me.drives.filter { it.rootNodeId != personalRoot }.forEach { drive ->
+                    DrawerItem(
+                        label = if (drive.kind == "mount") "${drive.name} (read-only)" else drive.name,
+                        selected = false,
+                        onClick = { controller.openFolder(drive.rootNodeId) },
+                        icon = { tint ->
+                            if (drive.kind == "shared") {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                            } else {
+                                FolderGlyph(modifier = Modifier.size(20.dp), tint = tint)
+                            }
+                        },
+                    )
+                }
                 DrawerItem(
                     label = "Recent",
                     selected = current == Screen.Recent,
