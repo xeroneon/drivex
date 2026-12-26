@@ -1,18 +1,23 @@
-import type { MeData } from '@drivex/contract'
-import { Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import type { BreadcrumbItem, MeData } from '@drivex/contract'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLogout } from '~/hooks/useAuth'
-import { formatBytes, initialsOf } from '~/lib/format'
+import { formatBytes, initialsOf, usagePercent } from '~/lib/format'
 import { Logo } from './Logo'
+import { ShellContext, type FolderActions } from './ShellContext'
+import { UploadTray } from './UploadTray'
 import {
+  ChevronRightIcon,
   ClockIcon,
   FolderIcon,
+  FolderPlusIcon,
   LogOutIcon,
   MenuIcon,
   PlusIcon,
   SearchIcon,
   StarIcon,
   TrashIcon,
+  UploadIcon,
   UsersIcon,
 } from './icons'
 
@@ -22,136 +27,231 @@ const SOON_ITEMS: Array<{ label: string; hint: string; icon: IconComponent }> = 
   { label: 'Shared with me', hint: 'Sharing arrives in M4', icon: UsersIcon },
   { label: 'Recent', hint: 'Recent files arrive in M3', icon: ClockIcon },
   { label: 'Starred', hint: 'Starred files arrive in M3', icon: StarIcon },
-  { label: 'Trash', hint: 'Trash arrives in M3', icon: TrashIcon },
 ]
 
 export function AppShell({ me, children }: { me: MeData; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false)
+  const [newMenuOpen, setNewMenuOpen] = useState(false)
+  const [folderActions, setFolderActions] = useState<FolderActions | null>(null)
+  const rootDrive = me.drives[0]
+  const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>(() =>
+    rootDrive ? [{ id: rootDrive.rootNodeId, name: rootDrive.name }] : [],
+  )
+  const newMenuRef = useRef<HTMLDivElement>(null)
   const logout = useLogout()
   const user = me.user
   const closeNav = () => setNavOpen(false)
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const onDrive = pathname.startsWith('/f/')
+  const onTrash = pathname === '/trash'
+
+  const usedPercent = usagePercent(me.storage.usedBytes, me.storage.quotaBytes)
+
+  const shellValue = useMemo(
+    () => ({ breadcrumb, setBreadcrumb, folderActions, setFolderActions }),
+    [breadcrumb, folderActions],
+  )
+
+  useEffect(() => {
+    if (!newMenuOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (newMenuRef.current && !newMenuRef.current.contains(event.target as Node)) {
+        setNewMenuOpen(false)
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setNewMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [newMenuOpen])
 
   return (
-    <div className={`dx-shell${navOpen ? ' dx-nav-open' : ''}`}>
-      {navOpen ? (
-        <button type="button" className="dx-overlay" aria-label="Close navigation" onClick={closeNav} />
-      ) : null}
-
-      <aside className="dx-sidebar" id="dx-sidebar" aria-label="Primary">
-        <div className="dx-sidebar-head">
-          <Link to="/" className="dx-brand" onClick={closeNav}>
-            <Logo size={30} />
-            <span className="dx-brand-text">
-              <span className="dx-brand-name">DriveX</span>
-              <span className="dx-brand-tag">your files, your server</span>
-            </span>
-          </Link>
-        </div>
-
-        <div className="dx-sidebar-new">
+    <ShellContext.Provider value={shellValue}>
+      <div className={`dx-shell${navOpen ? ' dx-nav-open' : ''}`}>
+        {navOpen ? (
           <button
             type="button"
-            className="dx-btn dx-btn-primary dx-new-btn"
-            disabled
-            title="Uploads and folders arrive in M1"
-          >
-            <PlusIcon size={16} />
-            New
-          </button>
-        </div>
-
-        <nav className="dx-nav" aria-label="Drive">
-          <Link
-            to="/"
-            activeOptions={{ exact: true }}
-            className="dx-nav-item"
-            activeProps={{ className: 'is-active' }}
+            className="dx-overlay"
+            aria-label="Close navigation"
             onClick={closeNav}
-          >
-            <FolderIcon size={18} />
-            <span>My Drive</span>
-          </Link>
-          {SOON_ITEMS.map((item) => (
-            <span
-              key={item.label}
-              className="dx-nav-item is-soon"
-              aria-disabled="true"
-              title={item.hint}
+          />
+        ) : null}
+
+        <aside className="dx-sidebar" id="dx-sidebar" aria-label="Primary">
+          <div className="dx-sidebar-head">
+            <Link to="/" className="dx-brand" onClick={closeNav}>
+              <Logo size={30} />
+              <span className="dx-brand-text">
+                <span className="dx-brand-name">DriveX</span>
+                <span className="dx-brand-tag">your files, your server</span>
+              </span>
+            </Link>
+          </div>
+
+          <div className="dx-sidebar-new" ref={newMenuRef}>
+            <button
+              type="button"
+              className="dx-btn dx-btn-primary dx-new-btn"
+              disabled={!folderActions}
+              title={folderActions ? 'Create a folder or upload files' : 'Open a folder to add items'}
+              aria-expanded={newMenuOpen}
+              onClick={() => setNewMenuOpen((open) => !open)}
             >
-              <item.icon size={18} />
-              <span>{item.label}</span>
-              <span className="dx-soon-chip">soon</span>
-            </span>
-          ))}
-        </nav>
-
-        <div className="dx-sidebar-spacer" />
-
-        <div className="dx-storage" aria-label="Storage">
-          <div className="dx-storage-row">
-            <span>Storage</span>
-            <span className="dx-storage-value">
-              {formatBytes(0)} / {formatBytes(user.quotaBytes)}
-            </span>
+              <PlusIcon size={16} />
+              New
+            </button>
+            {newMenuOpen && folderActions ? (
+              <div className="dx-new-menu" role="menu" aria-label="Create new">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.newFolder()
+                  }}
+                >
+                  <FolderPlusIcon size={15} />
+                  New folder
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.uploadFiles()
+                  }}
+                >
+                  <UploadIcon size={15} />
+                  Upload files
+                </button>
+              </div>
+            ) : null}
           </div>
-          <div className="dx-meter" role="presentation">
-            <div className="dx-meter-fill" style={{ width: '0%' }} />
+
+          <nav className="dx-nav" aria-label="Drive">
+            <Link
+              to="/"
+              className={`dx-nav-item${onDrive ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <FolderIcon size={18} />
+              <span>My Drive</span>
+            </Link>
+            <Link
+              to="/trash"
+              className={`dx-nav-item${onTrash ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <TrashIcon size={18} />
+              <span>Trash</span>
+            </Link>
+            {SOON_ITEMS.map((item) => (
+              <span
+                key={item.label}
+                className="dx-nav-item is-soon"
+                aria-disabled="true"
+                title={item.hint}
+              >
+                <item.icon size={18} />
+                <span>{item.label}</span>
+                <span className="dx-soon-chip">soon</span>
+              </span>
+            ))}
+          </nav>
+
+          <div className="dx-sidebar-spacer" />
+
+          <div className="dx-storage" aria-label="Storage">
+            <div className="dx-storage-row">
+              <span>Storage</span>
+              <span className="dx-storage-value">
+                {formatBytes(me.storage.usedBytes)} of {formatBytes(me.storage.quotaBytes)}
+              </span>
+            </div>
+            <div className="dx-meter" role="presentation">
+              <div className="dx-meter-fill" style={{ width: `${usedPercent}%` }} />
+            </div>
           </div>
+
+          <div className="dx-user">
+            <span className="dx-avatar" aria-hidden="true">
+              {initialsOf(user.displayName, user.email)}
+            </span>
+            <span className="dx-user-text">
+              <span className="dx-user-name">{user.displayName}</span>
+              <span className="dx-user-email">{user.email}</span>
+            </span>
+            <button
+              type="button"
+              className="dx-icon-btn"
+              aria-label="Sign out"
+              title="Sign out"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+            >
+              <LogOutIcon size={17} />
+            </button>
+          </div>
+        </aside>
+
+        <div className="dx-main">
+          <header className="dx-topbar">
+            <button
+              type="button"
+              className="dx-icon-btn dx-menu-btn"
+              aria-label="Open navigation"
+              aria-controls="dx-sidebar"
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen(true)}
+            >
+              <MenuIcon size={19} />
+            </button>
+            <nav className="dx-crumbs" aria-label="Breadcrumb">
+              {breadcrumb.map((item, index) => {
+                const last = index === breadcrumb.length - 1
+                const placeholder = item.id.startsWith('__')
+                return (
+                  <span key={`${item.id}-${index}`} className="dx-crumb-wrap">
+                    {index > 0 ? <ChevronRightIcon size={13} /> : <FolderIcon size={16} />}
+                    {last || placeholder ? (
+                      <span className={last ? 'dx-crumb-current' : 'dx-crumb'}>
+                        {item.name}
+                      </span>
+                    ) : (
+                      <Link to="/f/$nodeId" params={{ nodeId: item.id }} className="dx-crumb">
+                        {item.name}
+                      </Link>
+                    )}
+                  </span>
+                )
+              })}
+            </nav>
+            <div className="dx-topbar-right">
+              <span
+                className="dx-search-pill"
+                role="search"
+                aria-disabled="true"
+                aria-label="Search DriveX (arrives in M3)"
+                title="Search arrives in M3"
+              >
+                <SearchIcon size={15} />
+                <span className="dx-search-label">Search DriveX</span>
+                <kbd className="dx-kbd">⌘K</kbd>
+              </span>
+            </div>
+          </header>
+          <main className="dx-main-body">{children}</main>
         </div>
 
-        <div className="dx-user">
-          <span className="dx-avatar" aria-hidden="true">
-            {initialsOf(user.displayName, user.email)}
-          </span>
-          <span className="dx-user-text">
-            <span className="dx-user-name">{user.displayName}</span>
-            <span className="dx-user-email">{user.email}</span>
-          </span>
-          <button
-            type="button"
-            className="dx-icon-btn"
-            aria-label="Sign out"
-            title="Sign out"
-            disabled={logout.isPending}
-            onClick={() => logout.mutate()}
-          >
-            <LogOutIcon size={17} />
-          </button>
-        </div>
-      </aside>
-
-      <div className="dx-main">
-        <header className="dx-topbar">
-          <button
-            type="button"
-            className="dx-icon-btn dx-menu-btn"
-            aria-label="Open navigation"
-            aria-controls="dx-sidebar"
-            aria-expanded={navOpen}
-            onClick={() => setNavOpen(true)}
-          >
-            <MenuIcon size={19} />
-          </button>
-          <div className="dx-crumbs">
-            <FolderIcon size={16} />
-            <span className="dx-crumb-current">My Drive</span>
-          </div>
-          <div className="dx-topbar-right">
-            <span
-              className="dx-search-pill"
-              role="search"
-              aria-disabled="true"
-              aria-label="Search DriveX (arrives in M3)"
-              title="Search arrives in M3"
-            >
-              <SearchIcon size={15} />
-              <span className="dx-search-label">Search DriveX</span>
-              <kbd className="dx-kbd">⌘K</kbd>
-            </span>
-          </div>
-        </header>
-        <main className="dx-main-body">{children}</main>
+        <UploadTray />
       </div>
-    </div>
+    </ShellContext.Provider>
   )
 }

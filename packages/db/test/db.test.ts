@@ -66,10 +66,10 @@ describe('users and drives', () => {
     expect(countUsers(db)).toBe(1)
   })
 
-  it('lists the personal drive as owner', () => {
-    const { user, drive } = makeUser('owner@example.com')
+  it('lists the personal drive as owner with its root node id', () => {
+    const { user, drive, rootNode } = makeUser('owner@example.com')
     expect(listDrivesForUser(db, user.id)).toEqual([
-      { id: drive.id, kind: 'personal', name: 'My Drive', role: 'owner' },
+      { id: drive.id, kind: 'personal', name: 'My Drive', role: 'owner', rootNodeId: rootNode.id },
     ])
   })
 })

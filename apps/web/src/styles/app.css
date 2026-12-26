@@ -1,5 +1,7 @@
 /* DriveX app styles — all colors come from @drivex/ui tokens. */
 
+@import './files.css';
+
 *,
 *::before,
 *::after {

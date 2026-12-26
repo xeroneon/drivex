@@ -1,0 +1,827 @@
+import type { NodeSummary, SortField, SortOrder } from '@drivex/contract'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
+import { useMe } from '~/hooks/useAuth'
+import { useChildren, useCreateFolder, useTrashNode, useUpdateNode } from '~/hooks/files'
+import { ApiClientError, nodeContentUrl } from '~/lib/api'
+import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
+import { formatBytes, formatDate } from '~/lib/format'
+import { useShell } from '../ShellContext'
+import { useToast } from '../Toast'
+import { useUploads } from '../UploadProvider'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  CloseIcon,
+  FolderPlusIcon,
+  GridIcon,
+  ListIcon,
+  MoreIcon,
+  RefreshIcon,
+  UploadIcon,
+} from '../icons'
+import { ContextMenu, type ContextMenuState } from './ContextMenu'
+import { DetailsPanel } from './DetailsPanel'
+import { FileGlyph } from './FileGlyph'
+import { MoveDialog } from './MoveDialog'
+import { NameDialog } from './NameDialog'
+import { PreviewModal } from './PreviewModal'
+
+function NodeThumb({ node, visual }: { node: NodeSummary; visual: FileVisual }) {
+  const [failed, setFailed] = useState(false)
+  if (visual.thumbnail && !failed) {
+    return (
+      <img
+        className="dx-card-img"
+        src={nodeContentUrl(node.id, 'inline')}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onError={() => setFailed(true)}
+      />
+    )
+  }
+  return <FileGlyph visual={visual} size="lg" />
+}
+
+function hasFiles(dataTransfer: DataTransfer | null): boolean {
+  return !!dataTransfer && Array.from(dataTransfer.types).includes('Files')
+}
+
+type DialogState = { mode: 'folder' } | { mode: 'rename'; node: NodeSummary } | null
+
+export function FolderBrowser({ nodeId }: { nodeId: string }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { enqueue } = useUploads()
+  const { setBreadcrumb, setFolderActions } = useShell()
+  const me = useMe()
+  const rootDrive = me.data?.drives[0]
+  const rootId = rootDrive?.rootNodeId ?? ''
+
+  const [sort, setSort] = useState<SortField>('name')
+  const [order, setOrder] = useState<SortOrder>('asc')
+  const [view, setView] = useState<'grid' | 'list'>('grid')
+  const [selection, setSelection] = useState<Set<string>>(() => new Set())
+  const [anchorId, setAnchorId] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<DialogState>(null)
+  const [dialogError, setDialogError] = useState<string | null>(null)
+  const [moveTargets, setMoveTargets] = useState<NodeSummary[] | null>(null)
+  const [moveError, setMoveError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<NodeSummary | null>(null)
+  const [detailsId, setDetailsId] = useState<string | null>(null)
+  const [menu, setMenu] = useState<ContextMenuState | null>(null)
+  const [dragging, setDragging] = useState(false)
+
+  const gridRef = useRef<HTMLDivElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const dragDepth = useRef(0)
+
+  const childrenQuery = useChildren(nodeId, sort, order)
+  const data = childrenQuery.data
+  const children = useMemo(() => data?.children ?? [], [data])
+  const folderName = data?.parent.name ?? '…'
+
+  const createFolderM = useCreateFolder()
+  const updateNodeM = useUpdateNode()
+  const trashNodeM = useTrashNode()
+
+  // Restore view preferences after mount so SSR and the first client render agree.
+  useEffect(() => {
+    try {
+      const storedSort = window.localStorage.getItem('dx:sort')
+      if (storedSort === 'name' || storedSort === 'modified' || storedSort === 'size') {
+        setSort(storedSort)
+      }
+      const storedOrder = window.localStorage.getItem('dx:order')
+      if (storedOrder === 'asc' || storedOrder === 'desc') setOrder(storedOrder)
+      const storedView = window.localStorage.getItem('dx:view')
+      if (storedView === 'grid' || storedView === 'list') setView(storedView)
+    } catch {
+      // storage unavailable — defaults are fine
+    }
+  }, [])
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('dx:sort', sort)
+      window.localStorage.setItem('dx:order', order)
+      window.localStorage.setItem('dx:view', view)
+    } catch {
+      // ignore
+    }
+  }, [sort, order, view])
+
+  // Breadcrumb in the top bar.
+  useEffect(() => {
+    if (!data) return
+    setBreadcrumb(data.breadcrumb.length > 0 ? data.breadcrumb : [{ id: nodeId, name: 'My Drive' }])
+  }, [data, nodeId, setBreadcrumb])
+
+  // Sidebar "New" button drives this folder's actions.
+  useEffect(() => {
+    setFolderActions({
+      newFolder: () => {
+        setDialogError(null)
+        setDialog({ mode: 'folder' })
+      },
+      uploadFiles: () => fileInputRef.current?.click(),
+    })
+    return () => setFolderActions(null)
+  }, [setFolderActions])
+
+  const selectedNodes = useMemo(
+    () => children.filter((child) => selection.has(child.id)),
+    [children, selection],
+  )
+  const detailsNode = detailsId ? (children.find((child) => child.id === detailsId) ?? null) : null
+  const modalOpen = dialog !== null || moveTargets !== null || preview !== null || menu !== null
+
+  const openNode = useCallback(
+    (node: NodeSummary) => {
+      if (node.kind === 'folder') {
+        void navigate({ to: '/f/$nodeId', params: { nodeId: node.id } })
+      } else {
+        setPreview(node)
+      }
+    },
+    [navigate],
+  )
+
+  const downloadNode = useCallback((node: NodeSummary) => {
+    if (node.kind !== 'file') return
+    const anchor = document.createElement('a')
+    anchor.href = nodeContentUrl(node.id, 'attachment')
+    anchor.download = node.name
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  }, [])
+
+  const trashNodes = useCallback(
+    async (nodes: NodeSummary[]) => {
+      if (nodes.length === 0) return
+      try {
+        await Promise.all(nodes.map((node) => trashNodeM.mutateAsync(node.id)))
+        setSelection(new Set())
+        setDetailsId((current) => (nodes.some((node) => node.id === current) ? null : current))
+        setPreview((current) =>
+          current && nodes.some((node) => node.id === current.id) ? null : current,
+        )
+        toast(
+          nodes.length === 1
+            ? `“${nodes[0]!.name}” moved to trash`
+            : `${nodes.length} items moved to trash`,
+        )
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Could not move to trash.', 'error')
+      }
+    },
+    [toast, trashNodeM],
+  )
+
+  const queueFiles = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return
+      const existing = new Set(children.map((child) => child.name))
+      const entries = files.map((file) => {
+        const name = dedupeName(file.name || 'Untitled', existing)
+        existing.add(name)
+        return { file, name }
+      })
+      enqueue(entries, nodeId)
+    },
+    [children, enqueue, nodeId],
+  )
+
+  // Paste files from the clipboard → upload.
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
+      const files = Array.from(event.clipboardData?.files ?? [])
+      if (files.length > 0) {
+        event.preventDefault()
+        queueFiles(files)
+      }
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [queueFiles])
+
+  // Global shortcuts (only when no dialog/menu is open and not typing).
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return
+      }
+      if (modalOpen) return
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault()
+        setSelection(new Set(children.map((child) => child.id)))
+        return
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (selectedNodes.length > 0) {
+          event.preventDefault()
+          void trashNodes(selectedNodes)
+        }
+        return
+      }
+      if (event.key === 'F2' && selectedNodes.length === 1) {
+        event.preventDefault()
+        setDialogError(null)
+        setDialog({ mode: 'rename', node: selectedNodes[0]! })
+        return
+      }
+      if (event.key === 'Escape' && selection.size > 0) {
+        setSelection(new Set())
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [children, modalOpen, selectedNodes, selection.size, trashNodes])
+
+  function selectOnly(id: string) {
+    setSelection(new Set([id]))
+    setAnchorId(id)
+  }
+
+  function toggle(id: string) {
+    setSelection((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setAnchorId(id)
+  }
+
+  function selectRange(id: string) {
+    if (!anchorId) {
+      selectOnly(id)
+      return
+    }
+    const from = children.findIndex((child) => child.id === anchorId)
+    const to = children.findIndex((child) => child.id === id)
+    if (from < 0 || to < 0) {
+      selectOnly(id)
+      return
+    }
+    const [lo, hi] = from < to ? [from, to] : [to, from]
+    setSelection(new Set(children.slice(lo, hi + 1).map((child) => child.id)))
+  }
+
+  function onItemClick(event: ReactMouseEvent, node: NodeSummary) {
+    if (event.shiftKey) selectRange(node.id)
+    else if (event.metaKey || event.ctrlKey) toggle(node.id)
+    else selectOnly(node.id)
+  }
+
+  function gridColumns(): number {
+    const grid = gridRef.current
+    if (!grid) return 1
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length
+    return Math.max(1, columns)
+  }
+
+  function moveFocus(index: number, direction: 'left' | 'right' | 'up' | 'down') {
+    let next = index
+    if (view === 'grid') {
+      const cols = gridColumns()
+      if (direction === 'right') next = index + 1
+      else if (direction === 'left') next = index - 1
+      else if (direction === 'down') next = index + cols
+      else next = index - cols
+    } else if (direction === 'down' || direction === 'right') next = index + 1
+    else next = index - 1
+    if (next < 0 || next >= children.length) return
+    const element = gridRef.current?.querySelector<HTMLElement>(`[data-index="${next}"]`)
+    if (element) {
+      element.focus()
+      element.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
+  function onItemKeyDown(event: ReactKeyboardEvent, node: NodeSummary, index: number) {
+    if (event.target !== event.currentTarget) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      openNode(node)
+    } else if (event.key === ' ') {
+      event.preventDefault()
+      toggle(node.id)
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      moveFocus(index, 'right')
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      moveFocus(index, 'left')
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      moveFocus(index, 'down')
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      moveFocus(index, 'up')
+    }
+  }
+
+  function openMenuFor(node: NodeSummary, x: number, y: number) {
+    if (!selection.has(node.id)) selectOnly(node.id)
+    setMenu({ x, y, node })
+  }
+
+  function handleFileInput(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    queueFiles(files)
+  }
+
+  function onDragEnter(event: DragEvent<HTMLDivElement>) {
+    if (!hasFiles(event.dataTransfer)) return
+    event.preventDefault()
+    dragDepth.current += 1
+    setDragging(true)
+  }
+  function onDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!hasFiles(event.dataTransfer)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+  function onDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!hasFiles(event.dataTransfer)) return
+    event.preventDefault()
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDragging(false)
+  }
+  function onDrop(event: DragEvent<HTMLDivElement>) {
+    if (!hasFiles(event.dataTransfer)) return
+    event.preventDefault()
+    dragDepth.current = 0
+    setDragging(false)
+    const files = Array.from(event.dataTransfer.files)
+    if (files.length > 0) queueFiles(files)
+  }
+
+  async function handleNameSubmit(name: string) {
+    if (!dialog) return
+    setDialogError(null)
+    try {
+      if (dialog.mode === 'folder') {
+        await createFolderM.mutateAsync({ parentId: nodeId, name })
+        toast(`Created folder “${name}”`, 'success')
+      } else {
+        await updateNodeM.mutateAsync({ id: dialog.node.id, patch: { name } })
+        toast(`Renamed to “${name}”`, 'success')
+      }
+      setDialog(null)
+    } catch (err) {
+      setDialogError(err instanceof Error ? err.message : 'Could not save. Try again.')
+    }
+  }
+
+  async function handleMoveConfirm(targetId: string) {
+    if (!moveTargets) return
+    setMoveError(null)
+    try {
+      await Promise.all(
+        moveTargets.map((node) =>
+          updateNodeM.mutateAsync({ id: node.id, patch: { parentId: targetId } }),
+        ),
+      )
+      const moved = moveTargets
+      setMoveTargets(null)
+      setSelection(new Set())
+      toast(
+        moved.length === 1 ? `Moved “${moved[0]!.name}”` : `Moved ${moved.length} items`,
+        'success',
+      )
+    } catch (err) {
+      setMoveError(err instanceof Error ? err.message : 'Could not move. Try again.')
+    }
+  }
+
+  const dialogPending = createFolderM.isPending || updateNodeM.isPending
+  const errorMessage =
+    childrenQuery.error instanceof ApiClientError
+      ? childrenQuery.error.status === 404
+        ? 'This folder doesn’t exist or was moved to the trash.'
+        : childrenQuery.error.message
+      : childrenQuery.isError
+        ? 'Could not load this folder. Try again.'
+        : null
+
+  const menuNode = menu?.node ?? null
+
+  return (
+    <div
+      className="dx-browser"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="dx-visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleFileInput}
+      />
+
+      <header className="dx-page-head">
+        {selectedNodes.length > 0 ? (
+          <div className="dx-selection-bar" role="region" aria-label="Selection actions">
+            <span className="dx-selection-count">
+              {selectedNodes.length} selected
+            </span>
+            <div className="dx-selection-actions">
+              {selectedNodes.length === 1 && selectedNodes[0]?.kind === 'file' ? (
+                <button
+                  type="button"
+                  className="dx-btn dx-btn-secondary dx-btn-sm"
+                  onClick={() => downloadNode(selectedNodes[0]!)}
+                >
+                  Download
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="dx-btn dx-btn-secondary dx-btn-sm"
+                onClick={() => {
+                  setMoveError(null)
+                  setMoveTargets(selectedNodes)
+                }}
+              >
+                Move to…
+              </button>
+              <button
+                type="button"
+                className="dx-btn dx-btn-danger dx-btn-sm"
+                onClick={() => void trashNodes(selectedNodes)}
+              >
+                Move to trash
+              </button>
+              <button
+                type="button"
+                className="dx-icon-btn"
+                aria-label="Clear selection"
+                title="Clear selection"
+                onClick={() => setSelection(new Set())}
+              >
+                <CloseIcon size={15} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="dx-page-heading">
+              <h1 className="dx-page-title">{folderName}</h1>
+              <p className="dx-page-sub">
+                {childrenQuery.isSuccess
+                  ? `${children.length} ${children.length === 1 ? 'item' : 'items'}`
+                  : childrenQuery.isError
+                    ? 'Couldn’t load this folder'
+                    : 'Loading…'}
+              </p>
+            </div>
+            <div className="dx-toolbar">
+              <button
+                type="button"
+                className="dx-btn dx-btn-secondary dx-btn-sm"
+                onClick={() => {
+                  setDialogError(null)
+                  setDialog({ mode: 'folder' })
+                }}
+              >
+                <FolderPlusIcon size={15} />
+                New folder
+              </button>
+              <button
+                type="button"
+                className="dx-btn dx-btn-primary dx-btn-sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <UploadIcon size={15} />
+                Upload
+              </button>
+              <span className="dx-toolbar-divider" aria-hidden="true" />
+              <select
+                className="dx-select"
+                aria-label="Sort by"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SortField)}
+              >
+                <option value="name">Name</option>
+                <option value="modified">Modified</option>
+                <option value="size">Size</option>
+              </select>
+              <button
+                type="button"
+                className="dx-icon-btn"
+                aria-label={order === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                title={order === 'asc' ? 'Sort descending' : 'Sort ascending'}
+                onClick={() => setOrder((current) => (current === 'asc' ? 'desc' : 'asc'))}
+              >
+                {order === 'asc' ? <ArrowUpIcon size={16} /> : <ArrowDownIcon size={16} />}
+              </button>
+              <button
+                type="button"
+                className="dx-icon-btn"
+                aria-label={view === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+                title={view === 'grid' ? 'List view' : 'Grid view'}
+                onClick={() => setView((current) => (current === 'grid' ? 'list' : 'grid'))}
+              >
+                {view === 'grid' ? <ListIcon size={17} /> : <GridIcon size={17} />}
+              </button>
+              <button
+                type="button"
+                className="dx-icon-btn"
+                aria-label="Refresh"
+                title="Refresh"
+                onClick={() => void childrenQuery.refetch()}
+              >
+                <RefreshIcon size={16} />
+              </button>
+            </div>
+          </>
+        )}
+      </header>
+
+      <div className={`dx-browser-layout${detailsNode ? ' has-details' : ''}`}>
+        <div className="dx-browser-main">
+          {childrenQuery.isPending ? (
+            <div className="dx-grid" aria-hidden="true">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div key={index} className="dx-skeleton" />
+              ))}
+            </div>
+          ) : childrenQuery.isError ? (
+            <div className="dx-empty" role="alert">
+              <div className="dx-empty-glow">
+                <RefreshIcon size={30} />
+              </div>
+              <h2 className="dx-empty-title">This folder couldn’t be loaded</h2>
+              <p className="dx-empty-text">{errorMessage}</p>
+              <div className="dx-empty-actions">
+                <button
+                  type="button"
+                  className="dx-btn dx-btn-secondary"
+                  onClick={() => void childrenQuery.refetch()}
+                >
+                  Try again
+                </button>
+                {rootId && nodeId !== rootId ? (
+                  <Link
+                    to="/f/$nodeId"
+                    params={{ nodeId: rootId }}
+                    className="dx-btn dx-btn-primary"
+                  >
+                    Go to My Drive
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : children.length === 0 ? (
+            <div className="dx-empty">
+              <div className="dx-empty-glow">
+                <FolderPlusIcon size={32} />
+              </div>
+              <h2 className="dx-empty-title">This folder is empty</h2>
+              <p className="dx-empty-text">
+                Drop files here, paste from your clipboard, or use the buttons below. Everything
+                stays on your server.
+              </p>
+              <div className="dx-empty-actions">
+                <button
+                  type="button"
+                  className="dx-btn dx-btn-secondary"
+                  onClick={() => {
+                    setDialogError(null)
+                    setDialog({ mode: 'folder' })
+                  }}
+                >
+                  <FolderPlusIcon size={15} />
+                  New folder
+                </button>
+                <button
+                  type="button"
+                  className="dx-btn dx-btn-primary"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <UploadIcon size={15} />
+                  Upload files
+                </button>
+              </div>
+            </div>
+          ) : view === 'grid' ? (
+            <div
+              ref={gridRef}
+              className="dx-grid"
+              role="listbox"
+              aria-multiselectable="true"
+              aria-label={`${folderName} items`}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setSelection(new Set())
+              }}
+            >
+              {children.map((node, index) => {
+                const visual = fileVisual(node)
+                const selected = selection.has(node.id)
+                return (
+                  <div
+                    key={node.id}
+                    data-index={index}
+                    role="option"
+                    aria-selected={selected}
+                    aria-label={`${node.kind === 'folder' ? 'Folder' : 'File'}: ${node.name}`}
+                    tabIndex={0}
+                    className={`dx-card${selected ? ' is-selected' : ''}${
+                      node.kind === 'folder' ? ' is-folder' : ''
+                    }`}
+                    onClick={(event) => onItemClick(event, node)}
+                    onDoubleClick={() => openNode(node)}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      openMenuFor(node, event.clientX, event.clientY)
+                    }}
+                    onKeyDown={(event) => onItemKeyDown(event, node, index)}
+                  >
+                    <div className="dx-card-thumb">
+                      <NodeThumb node={node} visual={visual} />
+                      {selected ? (
+                        <span className="dx-card-check" aria-hidden="true">
+                          <CheckIcon size={12} />
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="dx-card-more"
+                        aria-label={`Actions for ${node.name}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          const rect = event.currentTarget.getBoundingClientRect()
+                          openMenuFor(node, rect.right - 200, rect.bottom + 6)
+                        }}
+                        onDoubleClick={(event) => event.stopPropagation()}
+                      >
+                        <MoreIcon size={16} />
+                      </button>
+                    </div>
+                    <div className="dx-card-body">
+                      <div className="dx-card-name" title={node.name}>
+                        {node.name}
+                      </div>
+                      <div className="dx-card-meta">
+                        {node.kind === 'folder'
+                          ? `Folder · ${formatDate(node.modifiedAt)}`
+                          : `${formatBytes(node.sizeBytes ?? 0)} · ${formatDate(node.modifiedAt)}`}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div
+              ref={gridRef}
+              className="dx-table"
+              role="listbox"
+              aria-multiselectable="true"
+              aria-label={`${folderName} items`}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) setSelection(new Set())
+              }}
+            >
+              <div className="dx-row dx-row-head" aria-hidden="true">
+                <span />
+                <span>Name</span>
+                <span className="dx-cell-size">Size</span>
+                <span className="dx-cell-date">Modified</span>
+                <span />
+              </div>
+              {children.map((node, index) => {
+                const visual = fileVisual(node)
+                const selected = selection.has(node.id)
+                return (
+                  <div
+                    key={node.id}
+                    data-index={index}
+                    role="option"
+                    aria-selected={selected}
+                    aria-label={`${node.kind === 'folder' ? 'Folder' : 'File'}: ${node.name}`}
+                    tabIndex={0}
+                    className={`dx-row${selected ? ' is-selected' : ''}`}
+                    onClick={(event) => onItemClick(event, node)}
+                    onDoubleClick={() => openNode(node)}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      openMenuFor(node, event.clientX, event.clientY)
+                    }}
+                    onKeyDown={(event) => onItemKeyDown(event, node, index)}
+                  >
+                    <span className={`dx-row-check${selected ? ' is-checked' : ''}`} aria-hidden="true">
+                      {selected ? <CheckIcon size={12} /> : null}
+                    </span>
+                    <span className="dx-row-name">
+                      <NodeThumb node={node} visual={visual} />
+                      <span className="dx-row-label" title={node.name}>
+                        {node.name}
+                      </span>
+                    </span>
+                    <span className="dx-cell-size">
+                      {node.kind === 'folder' ? '—' : formatBytes(node.sizeBytes ?? 0)}
+                    </span>
+                    <span className="dx-cell-date">{formatDate(node.modifiedAt)}</span>
+                    <button
+                      type="button"
+                      className="dx-icon-btn dx-icon-btn-sm"
+                      aria-label={`Actions for ${node.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        const rect = event.currentTarget.getBoundingClientRect()
+                        openMenuFor(node, rect.right - 200, rect.bottom + 6)
+                      }}
+                      onDoubleClick={(event) => event.stopPropagation()}
+                    >
+                      <MoreIcon size={16} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {dragging ? (
+            <div className="dx-dropzone" aria-hidden="true">
+              <div className="dx-dropzone-card">
+                <UploadIcon size={26} />
+                <span>Drop to upload into “{folderName}”</span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {detailsNode ? (
+          <DetailsPanel node={detailsNode} onClose={() => setDetailsId(null)} />
+        ) : null}
+      </div>
+
+      {dialog ? (
+        <NameDialog
+          title={dialog.mode === 'folder' ? 'New folder' : 'Rename'}
+          initialName={dialog.mode === 'folder' ? '' : dialog.node.name}
+          confirmLabel={dialog.mode === 'folder' ? 'Create' : 'Rename'}
+          pending={dialogPending}
+          error={dialogError}
+          onCancel={() => {
+            setDialog(null)
+            setDialogError(null)
+          }}
+          onSubmit={(name) => void handleNameSubmit(name)}
+        />
+      ) : null}
+
+      {moveTargets ? (
+        <MoveDialog
+          rootId={rootId || nodeId}
+          rootName={rootDrive?.name ?? 'My Drive'}
+          movingIds={moveTargets.map((node) => node.id)}
+          pending={updateNodeM.isPending}
+          error={moveError}
+          onCancel={() => {
+            setMoveTargets(null)
+            setMoveError(null)
+          }}
+          onConfirm={(targetId) => void handleMoveConfirm(targetId)}
+        />
+      ) : null}
+
+      {preview ? <PreviewModal node={preview} onClose={() => setPreview(null)} /> : null}
+
+      {menu && menuNode ? (
+        <ContextMenu
+          state={menu}
+          onClose={() => setMenu(null)}
+          onOpen={() => openNode(menuNode)}
+          onDownload={() => downloadNode(menuNode)}
+          onRename={() => {
+            setDialogError(null)
+            setDialog({ mode: 'rename', node: menuNode })
+          }}
+          onMove={() => {
+            setMoveError(null)
+            setMoveTargets(selection.has(menuNode.id) ? selectedNodes : [menuNode])
+          }}
+          onDetails={() => setDetailsId(menuNode.id)}
+          onTrash={() => void trashNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
+        />
+      ) : null}
+    </div>
+  )
+}

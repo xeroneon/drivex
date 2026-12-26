@@ -14,7 +14,8 @@
         "id": "drv_0a1b2c3d4e5f60718293a4b5c6d7e8f9",
         "kind": "personal",
         "name": "My Drive",
-        "role": "owner"
+        "role": "owner",
+        "rootNodeId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d"
       }
     ],
     "session": {
@@ -24,6 +25,10 @@
       "createdAt": "2026-12-25T22:00:00.000Z",
       "lastUsedAt": "2026-12-25T22:05:00.000Z",
       "expiresAt": "2027-01-24T22:05:00.000Z"
+    },
+    "storage": {
+      "usedBytes": 73400320,
+      "quotaBytes": 16106127360
     }
   }
 }

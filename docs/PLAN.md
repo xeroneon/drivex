@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -28,7 +28,23 @@ TanStack Start web app — talk to one versioned API through one origin.
 ### Build status
 
 - **M0 — shipped 2026-12-25.** Monorepo (`apps/api`, `apps/web`, placeholder `apps/android`; `packages/{core,contract,db,ui}`), SQLite schema + repos, cookie + bearer sessions (`/api/v1/auth/*`), contract with JSON fixtures, web shell (login / signup / My Drive), one-origin Docker stack, Forgejo `xeroneon/drivex` + public GitHub mirror (AGPL-3.0). Live on Tower at `https://drive.xeroneon.dev`; deployment notes in [DEPLOY.md](DEPLOY.md).
-- **Next:** M1 — files core (API + web): managed blob store, tree, uploads, preview, trash.
+- **M1 — shipped 2026-12-25.** Files core (API + web): content-addressed blob store
+  (`<dataDir>/blobs/aa/bb/<sha256>`, dedupe, temp parts in `tmp/`), node tree APIs
+  (`GET/POST /nodes`, `GET /nodes/:id/children?sort=&order=`, `PATCH /nodes/:id` rename+move,
+  `DELETE /nodes/:id` trash, `POST /nodes/:id/restore`, `GET /trash`), streaming content
+  (`GET /nodes/:id/content` with `Range`, `ETag`/`If-None-Match`, safe inline-type allow-list,
+  attachment fallback, `CSP: sandbox` + `nosniff`), resumable chunked uploads
+  (`POST /uploads`, `GET/PUT/DELETE /uploads/:id`, `POST /uploads/:id/complete`, sha256 at
+  complete, quota enforcement, expiry TTL), storage meter in `auth/me`. Web: folder routes
+  (`/f/:nodeId`), breadcrumbs, grid/list views with sort, multi-select (click/ctrl/shift/
+  cmd-A), context menus, Details panel, rename/move dialogs with folder tree, trash view with
+  restore, preview modal (image, PDF, text/code with 256 KB cap, audio, video, safe fallback),
+  uploads via button / drag-drop / paste with progress tray (cancel, retry, resume on network
+  error), dedupe "(1)" names, keyboard shortcuts (Enter, Space, arrows, F2, Delete/Backspace,
+  Escape). Contract fixtures extended (`nodes-children`, `upload-created`, `upload-complete`).
+  Tests: **101 passing** (`pnpm check` green).
+- **Next:** M2 — native Android v1 (Kotlin/Compose): login, browse, preview, upload +
+  share-target, download, manage, signed APK.
 
 ---
 

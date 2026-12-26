@@ -11,9 +11,14 @@ export type ApiConfig = {
   allowedOrigins: string[]
   allowSignup: boolean
   sessionTtlMs: number
+  maxUploadBytes: number
+  uploadChunkBytes: number
+  uploadTtlMs: number
   logLevel: string
   version: string
 }
+
+const MIB = 1024 * 1024
 
 function intFromEnv(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback
@@ -34,6 +39,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     publicOrigin = null
   }
   const ttlDays = Number(env.DRIVEX_SESSION_TTL_DAYS)
+  const chunkBytes = intFromEnv(env.DRIVEX_UPLOAD_CHUNK_BYTES, 4 * MIB)
+  const ttlHours = Number(env.DRIVEX_UPLOAD_TTL_HOURS)
   return {
     port: intFromEnv(env.DRIVEX_PORT, 3201),
     host: env.DRIVEX_HOST?.trim() || '127.0.0.1',
@@ -47,6 +54,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       60 *
       60 *
       1000,
+    maxUploadBytes: intFromEnv(env.DRIVEX_MAX_UPLOAD_BYTES, 5 * 1024 * MIB),
+    uploadChunkBytes: Math.min(Math.max(chunkBytes, 16 * 1024), 64 * MIB),
+    uploadTtlMs: (Number.isFinite(ttlHours) && ttlHours > 0 ? ttlHours : 24) * 60 * 60 * 1000,
     logLevel: env.DRIVEX_LOG_LEVEL?.trim() || 'info',
     version: env.DRIVEX_VERSION?.trim() || DRIVEX_VERSION,
   }

@@ -139,6 +139,19 @@ function resolveToken(
   return { ok: true, auth: { user, session: touched, transport } }
 }
 
+export function requireAuth(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  deps: AuthDeps,
+): AuthContext | null {
+  const result = authenticate(req, deps)
+  if (!result.ok) {
+    void fail(reply, result.status, result.code, result.message)
+    return null
+  }
+  return result.auth
+}
+
 export function clearCookieFor(
   req: FastifyRequest,
   config: ApiConfig,

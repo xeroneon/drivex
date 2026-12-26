@@ -12,6 +12,12 @@ export function formatBytes(bytes: number, fractionDigits = 0): string {
   return `${value.toFixed(digits)} ${units[unit]}`
 }
 
+/** Fill percentage (0–100) for storage meters. */
+export function usagePercent(used: number, quota: number): number {
+  if (!Number.isFinite(used) || !Number.isFinite(quota) || quota <= 0) return 0
+  return Math.max(0, Math.min(100, (used / quota) * 100))
+}
+
 /** "Jane Doe" → "JD"; falls back to the first letter of the email. */
 export function initialsOf(name: string, email = ''): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
@@ -20,4 +26,28 @@ export function initialsOf(name: string, email = ''): string {
   }
   const first = (words[0] ?? email.trim())[0] ?? '?'
   return first.toUpperCase()
+}
+
+/** ISO timestamp → short local date, e.g. "Dec 25, 2026". */
+export function formatDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date)
+}
+
+/** ISO timestamp → local date + time, e.g. "Dec 25, 2026, 3:12 PM". */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
 }

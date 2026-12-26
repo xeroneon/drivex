@@ -80,4 +80,38 @@ export const SCHEMA_SQL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_nodes_parent ON nodes(parent_id, in_trash, name)`,
   `CREATE INDEX IF NOT EXISTS idx_nodes_drive ON nodes(drive_id, in_trash, trashed_at)`,
   `CREATE INDEX IF NOT EXISTS idx_nodes_blob ON nodes(blob_id)`,
+  `CREATE TABLE IF NOT EXISTS blobs (
+    sha256 TEXT PRIMARY KEY,
+    size_bytes INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS node_versions (
+    id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    blob_id TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    mime TEXT,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    UNIQUE(node_id, version)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_node_versions_node ON node_versions(node_id, version)`,
+  `CREATE TABLE IF NOT EXISTS uploads (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    drive_id TEXT NOT NULL,
+    parent_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    mime TEXT,
+    chunk_size INTEGER NOT NULL,
+    received_bytes INTEGER NOT NULL DEFAULT 0,
+    temp_path TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    node_id TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_uploads_user ON uploads(user_id)`,
 ]

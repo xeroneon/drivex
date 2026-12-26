@@ -1,4 +1,6 @@
 export * from './crypto.ts'
 export * from './ids.ts'
+export * from './mime.ts'
 export * from './names.ts'
+export * from './range.ts'
 export * from './roles.ts'

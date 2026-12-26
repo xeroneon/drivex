@@ -5,21 +5,25 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M0 (foundations).** Auth (web cookie + Android bearer sessions), SQLite schema, the
-`/api/v1` contract, the web shell, and a single-origin Docker stack. File management arrives in
-M1, the native Android client in M2 (see the milestone ladder in [docs/PLAN.md](docs/PLAN.md)).
+**Status: M1 (files core).** Auth (web cookie + Android bearer sessions), file tree, resumable
+uploads, streaming download with Range, safe previews, rename/move, trash/restore, and a full
+grid/list web UI with multi-select, drag-drop upload, and a preview modal. The native Android
+client arrives in M2 (see the milestone ladder in [docs/PLAN.md](docs/PLAN.md)).
 
 ## What's here
 
-- **Web** — TanStack Start + React 19, Linear-ish dark/light tokens (`@drivex/ui`), login/signup,
-  authenticated app shell (sidebar, topbar, My Drive).
-- **API** — Fastify 5 + SQLite (WAL, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`
-  (signup, login, logout, me, sessions list/revoke). Cookie sessions for the web, Bearer device
-  sessions for the Android app.
+- **Web** — TanStack Start + React 19, Linear-ish dark/light tokens (`@drivex/ui`): folder
+  browser (grid/list, sort, breadcrumbs, multi-select, context menu, details panel), rename/move
+  dialogs, trash + restore, preview modal (images, PDFs, text/code, audio, video), drag-drop /
+  paste / button uploads with a resumable progress tray, live storage meter.
+- **API** — Fastify 5 + SQLite (WAL, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
+  `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, content with Range/ETag),
+  `/api/v1/uploads/*` (chunked resumable uploads + completion), `/api/v1/trash`. Cookie sessions
+  for the web, Bearer device sessions for the Android app.
 - **Contract** — `@drivex/contract` (zod schemas + JSON fixtures validated in tests, shared by
   TS clients and the future Kotlin client).
-- **Storage** — SQLite schema for users/sessions/volumes/drives/nodes; managed content-addressed
-  blob store lands in M1.
+- **Storage** — SQLite metadata + content-addressed blob store (`blobs/aa/bb/<sha256>`), atomic
+  temp→rename writes, sha256 dedupe, shared blobs across nodes.
 - **Deploy** — one Docker image (API + web) behind Caddy on one origin; `docker-compose.yml` and
   `.env.example` included.
 

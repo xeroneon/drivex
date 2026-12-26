@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "data": {
+    "upload": {
+      "id": "up_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d",
+      "parentId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+      "name": "notes.md",
+      "sizeBytes": 1234,
+      "receivedBytes": 0,
+      "chunkSize": 4194304,
+      "status": "pending",
+      "nodeId": null,
+      "expiresAt": "2026-12-26T22:00:00.000Z"
+    }
+  }
+}

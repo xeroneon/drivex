@@ -5,8 +5,11 @@
 - **URL:** https://drive.xeroneon.dev
 - **Host:** Tower (Unraid, `192.168.1.108`) — see decision D1 in [PLAN.md](PLAN.md)
 - **Stack directory:** `/mnt/user/appdata/drivex` (source synced from the repo, `data/` next to it)
-- **Data dir:** `/mnt/user/appdata/drivex/data` → `/data` in the API container (metadata only for
-  now; move to a `/mnt/user/drivex` array share — and free/add storage — before real uploads)
+- **Data dir:** `/mnt/user/appdata/drivex/data` → `/data` in the API container — SQLite DB plus
+  `blobs/`, `tmp/`, `thumbs/`. Uploads currently land on the cache pool (`/mnt/cache`, ~330 GB
+  free); move the data dir to a `/mnt/user/drivex` array share once array space is freed. New DB
+  tables (`blobs`, `node_versions`, `uploads`) are created additively on boot — existing accounts
+  and nodes are preserved.
 - **Public route:** Cloudflare tunnel `xeroneon-apps` ingress
   `drive.xeroneon.dev → http://127.0.0.1:3200` + proxied CNAME to the tunnel; TLS at the edge.
   Alias hostname `files.xeroneon.dev` points at the same ingress (useful while a LAN resolver
@@ -113,3 +116,6 @@ All variables are documented in [.env.example](../.env.example). Highlights:
 | `DRIVEX_SESSION_TTL_DAYS` | `30` | Sliding lifetime for web cookies and device bearers |
 | `DRIVEX_HOST` / `DRIVEX_PORT` | `127.0.0.1` / `3201` | API bind address (set host `0.0.0.0` in Docker) |
 | `PORT` / `HOST` | `3200` / — | Web SSR server bind address (srvx) |
+| `DRIVEX_MAX_UPLOAD_BYTES` | `5242880` (5 MiB) | Per-file upload cap enforced before an upload session starts |
+| `DRIVEX_UPLOAD_CHUNK_BYTES` | `4194304` (4 MiB) | Chunk size advertised to clients (clamped 16 KiB–64 MiB) |
+| `DRIVEX_UPLOAD_TTL_HOURS` | `24` | Unfinished upload sessions (and their temp parts) expire after this |

@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "data": {
+    "parent": {
+      "id": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+      "driveId": "drv_0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+      "parentId": null,
+      "kind": "folder",
+      "name": "My Drive",
+      "mime": null,
+      "sizeBytes": null,
+      "version": 1,
+      "createdAt": "2026-12-25T22:00:00.000Z",
+      "modifiedAt": "2026-12-25T22:00:00.000Z",
+      "trashedAt": null,
+      "inTrash": false
+    },
+    "breadcrumb": [
+      {
+        "id": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+        "name": "My Drive"
+      }
+    ],
+    "children": [
+      {
+        "id": "nd_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f",
+        "driveId": "drv_0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+        "parentId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+        "kind": "folder",
+        "name": "Reports",
+        "mime": null,
+        "sizeBytes": null,
+        "version": 1,
+        "createdAt": "2026-12-25T22:01:00.000Z",
+        "modifiedAt": "2026-12-25T22:01:00.000Z",
+        "trashedAt": null,
+        "inTrash": false
+      },
+      {
+        "id": "nd_8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a",
+        "driveId": "drv_0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+        "parentId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+        "kind": "file",
+        "name": "notes.md",
+        "mime": "text/markdown",
+        "sizeBytes": 1234,
+        "version": 1,
+        "createdAt": "2026-12-25T22:02:00.000Z",
+        "modifiedAt": "2026-12-25T22:02:00.000Z",
+        "trashedAt": null,
+        "inTrash": false
+      }
+    ]
+  }
+}

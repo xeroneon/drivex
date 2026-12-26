@@ -2,6 +2,8 @@ import { Outlet, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { AppShell } from '~/components/AppShell'
 import { SplashScreen } from '~/components/SplashScreen'
+import { ToastProvider } from '~/components/Toast'
+import { UploadProvider } from '~/components/UploadProvider'
 import { useMe } from '~/hooks/useAuth'
 
 export const Route = createFileRoute('/_app')({
@@ -24,8 +26,12 @@ function AppLayout() {
   if (!me.data) return <SplashScreen label="Redirecting to sign in…" />
 
   return (
-    <AppShell me={me.data}>
-      <Outlet />
-    </AppShell>
+    <ToastProvider>
+      <UploadProvider>
+        <AppShell me={me.data}>
+          <Outlet />
+        </AppShell>
+      </UploadProvider>
+    </ToastProvider>
   )
 }

@@ -5,10 +5,13 @@ import type { z } from 'zod'
 import {
   apiErrorEnvelopeSchema,
   authResponseSchema,
+  completeUploadResponseSchema,
   healthResponseSchema,
+  listNodesResponseSchema,
   logoutResponseSchema,
   meResponseSchema,
   sessionsResponseSchema,
+  uploadStatusResponseSchema,
 } from '../src/schemas.ts'
 
 const fixture = (name: string): unknown =>
@@ -22,6 +25,9 @@ const cases: Array<[string, z.ZodType]> = [
   ['sessions', sessionsResponseSchema],
   ['logout', logoutResponseSchema],
   ['error', apiErrorEnvelopeSchema],
+  ['nodes-children', listNodesResponseSchema],
+  ['upload-created', uploadStatusResponseSchema],
+  ['upload-complete', completeUploadResponseSchema],
 ]
 
 describe('contract fixtures', () => {

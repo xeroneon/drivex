@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppTrashRouteImport } from './routes/_app/trash'
+import { Route as AppFNodeIdRouteImport } from './routes/_app/f.$nodeId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -27,27 +29,49 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTrashRoute = AppTrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFNodeIdRoute = AppFNodeIdRouteImport.update({
+  id: '/f/$nodeId',
+  path: '/f/$nodeId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
+  '/trash': typeof AppTrashRoute
+  '/f/$nodeId': typeof AppFNodeIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/trash': typeof AppTrashRoute
   '/': typeof AppIndexRoute
+  '/f/$nodeId': typeof AppFNodeIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/trash': typeof AppTrashRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/f/$nodeId': typeof AppFNodeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths: '/' | '/login' | '/trash' | '/f/$nodeId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/'
-  id: '__root__' | '/_app' | '/login' | '/_app/'
+  to: '/login' | '/trash' | '/' | '/f/$nodeId'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/_app/trash'
+    | '/_app/'
+    | '/_app/f/$nodeId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -78,15 +102,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/trash': {
+      id: '/_app/trash'
+      path: '/trash'
+      fullPath: '/trash'
+      preLoaderRoute: typeof AppTrashRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/f/$nodeId': {
+      id: '/_app/f/$nodeId'
+      path: '/f/$nodeId'
+      fullPath: '/f/$nodeId'
+      preLoaderRoute: typeof AppFNodeIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppTrashRoute: typeof AppTrashRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppFNodeIdRoute: typeof AppFNodeIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppTrashRoute: AppTrashRoute,
   AppIndexRoute: AppIndexRoute,
+  AppFNodeIdRoute: AppFNodeIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

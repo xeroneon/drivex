@@ -5,8 +5,6 @@ import {
   signupRequestSchema,
   type AuthData,
   type MeData,
-  type PublicUser,
-  type SessionInfo,
 } from '@drivex/contract'
 import {
   displayNameFromEmail,
@@ -24,6 +22,7 @@ import {
   createSession,
   createUserWithDrive,
   findUserByEmail,
+  getDriveUsage,
   listDrivesForUser,
   listSessionsForUser,
   revokeSessionForUser,
@@ -33,16 +32,13 @@ import {
   type User,
 } from '@drivex/db'
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
-import type { ZodType } from 'zod'
-import {
-  authenticate,
-  clearCookieFor,
-  cookieShouldBeSecure,
-  fail,
-  serializeSessionCookie,
-  type AuthContext,
-} from './auth.ts'
 import type { ApiConfig } from './config.ts'
+import { clearCookieFor, cookieShouldBeSecure, fail, requireAuth, serializeSessionCookie } from './auth.ts'
+import { parseBody } from './body.ts'
+import { registerContentRoutes } from './routes/content.ts'
+import { registerNodeRoutes } from './routes/nodes.ts'
+import { registerUploadRoutes } from './routes/uploads.ts'
+import { serializeSession, serializeStorage, serializeUser } from './serialize.ts'
 
 export type AppOptions = {
   config: ApiConfig
@@ -52,47 +48,6 @@ export type AppOptions = {
 }
 
 const DUMMY_PASSWORD_HASH = hashPassword('drivex-timing-equalizer-not-a-real-password')
-
-const iso = (ms: number): string => new Date(ms).toISOString()
-
-function serializeUser(user: User): PublicUser {
-  return {
-    id: user.id,
-    email: user.email,
-    displayName: user.displayName,
-    role: user.role,
-    quotaBytes: user.quotaBytes,
-    createdAt: iso(user.createdAt),
-  }
-}
-
-function serializeSession(session: Session): SessionInfo {
-  return {
-    id: session.id,
-    kind: session.kind,
-    deviceName: session.deviceName,
-    createdAt: iso(session.createdAt),
-    lastUsedAt: iso(session.lastUsedAt),
-    expiresAt: iso(session.expiresAt),
-  }
-}
-
-function parseBody<T>(
-  schema: ZodType<T>,
-  body: unknown,
-): { ok: true; data: T } | { ok: false; details: Record<string, unknown> } {
-  const result = schema.safeParse(body ?? {})
-  if (result.success) return { ok: true, data: result.data }
-  return {
-    ok: false,
-    details: {
-      issues: result.error.issues.map((issue) => ({
-        path: issue.path.join('.') || '(body)',
-        message: issue.message,
-      })),
-    },
-  }
-}
 
 function deviceNameFor(kind: SessionKind, raw: string | undefined): string | null {
   if (kind !== 'device') return null
@@ -122,14 +77,10 @@ export function buildApp(opts: AppOptions): FastifyInstance {
 
   const deps = { db, config, now }
 
-  const requireAuth = (req: FastifyRequest, reply: FastifyReply): AuthContext | null => {
-    const result = authenticate(req, deps)
-    if (!result.ok) {
-      void fail(reply, result.status, result.code, result.message)
-      return null
-    }
-    return result.auth
-  }
+  // Raw stream parser for binary upload chunks; application/json keeps the default parser.
+  app.addContentTypeParser('*', (_req, payload, done) => {
+    done(null, payload)
+  })
 
   const issueSession = (
     userId: string,
@@ -170,6 +121,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     const data: AuthData = {
       user: serializeUser(user),
       drives: listDrivesForUser(db, user.id),
+      storage: serializeStorage(getDriveUsage(db, user.id), user.quotaBytes),
       session: serializeSession(session),
       ...(kind === 'device' ? { token } : {}),
     }
@@ -261,7 +213,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   })
 
   app.post(`${API_PREFIX}/auth/logout`, async (req, reply) => {
-    const auth = requireAuth(req, reply)
+    const auth = requireAuth(req, reply, deps)
     if (!auth) return
     revokeSessionForUser(db, auth.session.id, auth.user.id, now())
     if (auth.transport === 'cookie') {
@@ -271,18 +223,19 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   })
 
   app.get(`${API_PREFIX}/auth/me`, async (req, reply) => {
-    const auth = requireAuth(req, reply)
+    const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const data: MeData = {
       user: serializeUser(auth.user),
       drives: listDrivesForUser(db, auth.user.id),
+      storage: serializeStorage(getDriveUsage(db, auth.user.id), auth.user.quotaBytes),
       session: serializeSession(auth.session),
     }
     return reply.send({ ok: true, data })
   })
 
   app.get(`${API_PREFIX}/auth/sessions`, async (req, reply) => {
-    const auth = requireAuth(req, reply)
+    const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const ts = now()
     const sessions = listSessionsForUser(db, auth.user.id)
@@ -295,7 +248,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   })
 
   app.delete(`${API_PREFIX}/auth/sessions/:id`, async (req, reply) => {
-    const auth = requireAuth(req, reply)
+    const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const params = req.params as { id?: string }
     const id = params.id?.trim() ?? ''
@@ -307,6 +260,11 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     }
     return reply.send({ ok: true, data: { id } })
   })
+
+  // ── Files (M1) ────────────────────────────────────────────────────────────
+  registerNodeRoutes(app, deps)
+  registerContentRoutes(app, deps)
+  registerUploadRoutes(app, deps)
 
   // ── Fallbacks ─────────────────────────────────────────────────────────────
   app.setNotFoundHandler((_req, reply) => fail(reply, 404, ERROR_CODES.notFound, 'Not found.'))
