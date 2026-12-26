@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { useMe } from '~/hooks/useAuth'
 import { useAdminCreateUser, useAdminUpdateUser, useAdminUsers } from '~/hooks/sharing'
 import { AdminVolumes } from './AdminVolumes'
+import { AdminServerSettings } from './AdminServerSettings'
+import { AdminAuditLog } from './AdminAuditLog'
 import { formatBytes, formatDate, usagePercent } from '~/lib/format'
 import { useShell } from './ShellContext'
 import { useToast } from './Toast'
@@ -308,6 +310,8 @@ export function AdminView() {
       ) : null}
 
       <AdminVolumes />
+      <AdminServerSettings />
+      <AdminAuditLog />
     </div>
   )
 }

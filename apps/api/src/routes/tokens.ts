@@ -6,6 +6,7 @@ import {
   revokeApiTokenForUser,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { writeAudit } from '../audit.ts'
 import { fail, isInteractiveAuth, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -56,6 +57,7 @@ export function registerTokenRoutes(app: FastifyInstance, deps: RouteDeps): void
       scopes,
       createdAt: deps.now(),
     })
+    writeAudit(deps, req, auth.user, 'token.create', { type: 'api_token', id: record.id }, { name, scopes })
     return reply.code(201).send({
       ok: true,
       data: { token, apiToken: serializeApiToken(record) },
@@ -71,6 +73,7 @@ export function registerTokenRoutes(app: FastifyInstance, deps: RouteDeps): void
     if (!tokenId) return fail(reply, 404, ERROR_CODES.notFound, 'App password not found.')
     const revoked = revokeApiTokenForUser(db, tokenId, auth.user.id, deps.now())
     if (!revoked) return fail(reply, 404, ERROR_CODES.notFound, 'App password not found.')
+    writeAudit(deps, req, auth.user, 'token.revoke', { type: 'api_token', id: tokenId })
     return reply.send({ ok: true, data: { id: tokenId, revoked: true } })
   })
 }

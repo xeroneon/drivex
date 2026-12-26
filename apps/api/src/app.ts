@@ -34,6 +34,7 @@ import {
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import type { ApiConfig } from './config.ts'
 import { clearCookieFor, cookieShouldBeSecure, effectiveSession, fail, isInteractiveAuth, requireAuth, serializeSessionCookie } from './auth.ts'
+import { writeAudit } from './audit.ts'
 import { parseBody } from './body.ts'
 import { buildOpenApiDocument, renderOpenApiHtml } from './openapi.ts'
 import { registerAdminRoutes } from './routes/admin.ts'
@@ -52,6 +53,7 @@ import { registerTokenRoutes } from './routes/tokens.ts'
 import { registerUploadRoutes } from './routes/uploads.ts'
 import { registerWebDavRoutes } from './routes/webdav.ts'
 import { serializeSession, serializeStorage, serializeUser } from './serialize.ts'
+import { applyServerSettings } from './settings.ts'
 
 export type AppOptions = {
   config: ApiConfig
@@ -89,6 +91,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   })
 
   const deps = { db, config, now }
+  applyServerSettings(db, config)
 
   // Raw stream parser for binary upload chunks; application/json keeps the default parser.
   app.addContentTypeParser('*', (_req, payload, done) => {
@@ -191,6 +194,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
         displayName,
         passwordHash: hashPassword(password.value),
         now: ts,
+        quotaBytes: config.defaultQuotaBytes,
       })
     } catch (err) {
       if (isUniqueViolation(err)) {
@@ -199,6 +203,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       throw err
     }
     const { session, token } = issueSession(created.user.id, kind, body.deviceName, ts)
+    writeAudit(deps, req, created.user, 'auth.signup', { type: 'user', id: created.user.id }, { client: kind })
     return sendAuth(req, reply, 201, created.user, session, token, kind)
   })
 
@@ -214,14 +219,17 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       ? verifyPassword(body.password, user.passwordHash)
       : (verifyPassword(body.password, DUMMY_PASSWORD_HASH) && false)
     if (!user || !valid) {
+      writeAudit(deps, req, { email }, 'auth.login_failed', { type: 'user', id: user?.id ?? null }, { reason: 'invalid_credentials' })
       return fail(reply, 401, ERROR_CODES.invalidCredentials, 'Email or password is incorrect.')
     }
     if (user.status !== 'active') {
+      writeAudit(deps, req, user, 'auth.login_failed', { type: 'user', id: user.id }, { reason: 'account_disabled' })
       return fail(reply, 403, ERROR_CODES.accountDisabled, 'This account is disabled.')
     }
     const kind: SessionKind = body.client ?? 'browser'
     const ts = now()
     const { session, token } = issueSession(user.id, kind, body.deviceName, ts)
+    writeAudit(deps, req, user, 'auth.login', { type: 'session', id: session.id }, { client: kind })
     return sendAuth(req, reply, 200, user, session, token, kind)
   })
 
@@ -232,6 +240,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       return fail(reply, 403, ERROR_CODES.forbidden, 'App passwords cannot sign out interactive sessions.')
     }
     revokeSessionForUser(db, auth.session.id, auth.user.id, now())
+    writeAudit(deps, req, auth.user, 'auth.logout', { type: 'session', id: auth.session.id })
     if (auth.transport === 'cookie') {
       reply.header('set-cookie', clearCookieFor(req, config))
     }
@@ -278,6 +287,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     if (!id) return fail(reply, 404, ERROR_CODES.notFound, 'Session not found.')
     const revoked = revokeSessionForUser(db, id, auth.user.id, now())
     if (!revoked) return fail(reply, 404, ERROR_CODES.notFound, 'Session not found.')
+    writeAudit(deps, req, auth.user, 'auth.session.revoke', { type: 'session', id })
     if (auth.session && id === auth.session.id && auth.transport === 'cookie') {
       reply.header('set-cookie', clearCookieFor(req, config))
     }

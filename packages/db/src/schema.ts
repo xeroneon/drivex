@@ -241,4 +241,24 @@ export const SCHEMA_SQL: string[] = [
     revoked_at INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id, created_at)`,
+  // ── M8: runtime server settings + audit log ────────────────────────────────
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id TEXT,
+    actor_email TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT,
+    target_id TEXT,
+    detail_json TEXT,
+    ip TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at DESC, id DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_log_action ON audit_log(action, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log(actor_email, created_at DESC)`,
 ]

@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M7 (server-wide storage).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 (admin audit & runtime settings shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -20,11 +20,13 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.5.1) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.6.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
 versions/activity, storage overview, offline folder cache.
+**M8 adds admin platform controls:** an **Audit log** (sign-ins, failed logins, account changes, settings updates, shares, tokens, drives and mounted volumes; filterable by action/actor with cursor pagination) and **Server settings** (trash retention, missing-mount purge, default quota for new users, max upload size, sign-ups toggle) applied immediately without restart; web Admin and Android Admin screen both surface these, and the API adds `/api/v1/admin/settings` (GET/PATCH) and `/api/v1/admin/audit`.
+
 **M7 adds server-wide storage:** admins mount existing directories read-only as
 drives (local API-host paths or a remote `drivex-agent` over authenticated HTTP,
 with periodic/rescan indexing, FTS search, preview/content Range and grants on
@@ -33,7 +35,7 @@ drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
 drives** + member/trash management; the sidebar lists mount/shared drives and
 read-only mounts disable write actions in Web and Android. New `apps/agent`
 package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.5.1.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.6.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 

@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.5.1 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.6.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -241,6 +241,30 @@ TanStack Start web app — talk to one versioned API through one origin.
   release 156/asset 138: `drivex-native-v1.5.1.apk` 9,816,990 B, SHA-256
   `93c7a6b9402bfc99b25105be2136119d5280f3a970bb5719a1970372b89f5dd8`, versionCode 10501, same
   release cert; 37 Android JVM tests green; full `pnpm check` green (169 TS).
+
+- **M8.1 — Admin audit log + runtime server settings (2026-12-26).** DB: additive `settings`
+  (`key PK, value, updated_at`) and `audit_log` (`id, actor_id, actor_email, action,
+  target_type, target_id, detail_json, ip, created_at` + created/action/actor indexes).
+  API: `GET /api/v1/admin/settings` returns effective `{trashRetentionDays, mountPurgeDays,
+  defaultQuotaBytes, maxUploadBytes, allowSignup}`; `PATCH` validates with zod, stores overrides,
+  mutates the live `ApiConfig` immediately (retention, mount purge, default quota for new
+  accounts, max upload size, signup toggle) and writes audit; `GET /api/v1/admin/audit` is
+  admin-only newest-first with `limit` (1–200), `before` cursor, `action` exact, `actor`
+  substring and `from`/`to` timestamps. Audit events recorded for auth signup/login/login_failed/
+  logout/session revoke, admin user create/update, settings update, volumes create/scan/delete,
+  sharing grants/links, token create/revoke, shared drives create/rename/delete and member
+  changes/drive trash empty; audit failures are logged and never fail the request. Web Admin
+  adds **Server settings** form (fields + signup checkbox) and **Audit log** (filters, refresh,
+  cursor Load older, detail JSON + IP); Android Admin screen adds editable settings card and
+  recent audit rows. Tests: **171 TS** (core 35, contract 33, db 18, web 10, api 71, agent 4) +
+  **37 Android JVM**; new `apps/api/test/m8.test.ts` covers defaults, validation, runtime
+  quota/upload/signup/retention effects, settings persistence across restart, audit events/
+  filters/pagination. Live QA on Tower: temp admin settings PATCH → blocked signup 403,
+  failed login audit 401, audit listing/pagination, settings restored exactly, QA rows removed.
+  Deployed live (chunk `admin-RkH1C1Jn.js`). Android **v1.6.0** release 158/asset 140:
+  `drivex-native-v1.6.0.apk` 9,833,374 B, SHA-256
+  `ddb6a6f6550465a9e47c3f6d5fe4831af06eb0bad163c7abf3ce51a2d4bb458d`, versionCode 10600,
+  same release cert.
 
 ---
 

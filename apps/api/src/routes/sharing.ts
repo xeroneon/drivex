@@ -43,6 +43,7 @@ import {
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import { nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
+import { writeAudit } from '../audit.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
 import { notifyUsers } from '../notify.ts'
@@ -198,6 +199,10 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
       now: deps.now(),
     })
     log(id, auth.user.id, 'shared', detail)
+    writeAudit(deps, req, auth.user, 'share.grant.add', { type: 'node', id }, {
+      ...detail,
+      nodeName: access.node.name,
+    })
     if (!existing) {
       const recipients =
         granteeType === 'user' ? [granteeId] : listGroupMembers(db, granteeId).map((m) => m.userId)
@@ -234,6 +239,11 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
     if (!grant || grant.granteeType === 'link') return notFound(reply)
     deleteGrant(db, grant.id)
     log(id, auth.user.id, 'unshared', { granteeType: grant.granteeType, granteeId: grant.granteeId })
+    writeAudit(deps, req, auth.user, 'share.grant.remove', { type: 'node', id }, {
+      granteeType: grant.granteeType,
+      granteeId: grant.granteeId,
+      role: grant.role,
+    })
     return reply.send({ ok: true, data: { id: grant.id } })
   })
 
@@ -286,6 +296,12 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
       expiresAt: grant.expiresAt === null ? null : iso(grant.expiresAt),
       requiresPassword: grant.linkPasswordHash !== null,
     })
+    writeAudit(deps, req, auth.user, existing ? 'share.link.update' : 'share.link.create', { type: 'node', id }, {
+      role: grant.role,
+      allowDownload: grant.linkAllowDownload,
+      expiresAt: grant.expiresAt === null ? null : iso(grant.expiresAt),
+      requiresPassword: grant.linkPasswordHash !== null,
+    })
     return reply.code(existing ? 200 : 201).send({
       ok: true,
       data: {
@@ -309,6 +325,7 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
     if (!existing) return notFound(reply)
     deleteLinkGrantForNode(db, id)
     log(id, auth.user.id, 'link_revoked')
+    writeAudit(deps, req, auth.user, 'share.link.revoke', { type: 'node', id })
     return reply.send({ ok: true, data: { id: existing.id } })
   })
 

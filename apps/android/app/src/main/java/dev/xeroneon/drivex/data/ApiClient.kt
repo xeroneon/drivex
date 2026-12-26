@@ -385,6 +385,46 @@ class ApiClient(
         executeData(patchJson(origin, "/api/v1/admin/users/${enc(userId)}", token, body), AdminUserEnvelope.serializer())
     }
 
+    suspend fun adminSettings(origin: String, token: String): ApiResult<AdminSettingsData> =
+        withContext(Dispatchers.IO) {
+            executeData(get(origin, "/api/v1/admin/settings", token), AdminSettingsData.serializer())
+        }
+
+    suspend fun adminUpdateSettings(
+        origin: String,
+        token: String,
+        trashRetentionDays: Int? = null,
+        mountPurgeDays: Int? = null,
+        defaultQuotaBytes: Long? = null,
+        maxUploadBytes: Long? = null,
+        allowSignup: Boolean? = null,
+    ): ApiResult<AdminSettingsData> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(
+            AdminSettingsUpdateRequest.serializer(),
+            AdminSettingsUpdateRequest(
+                trashRetentionDays = trashRetentionDays,
+                mountPurgeDays = mountPurgeDays,
+                defaultQuotaBytes = defaultQuotaBytes,
+                maxUploadBytes = maxUploadBytes,
+                allowSignup = allowSignup,
+            ),
+        )
+        executeData(patchJson(origin, "/api/v1/admin/settings", token, body), AdminSettingsData.serializer())
+    }
+
+    suspend fun adminAudit(
+        origin: String,
+        token: String,
+        limit: Int = 30,
+        before: Long? = null,
+    ): ApiResult<AuditLogData> = withContext(Dispatchers.IO) {
+        val query = buildString {
+            append("/api/v1/admin/audit?limit=").append(limit.coerceIn(1, 200))
+            if (before != null) append("&before=").append(before)
+        }
+        executeData(get(origin, query, token), AuditLogData.serializer())
+    }
+
     // ── Uploads ──────────────────────────────────────────────────────────────
 
     suspend fun createUpload(

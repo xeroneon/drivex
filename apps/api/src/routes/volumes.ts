@@ -14,6 +14,7 @@ import {
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { fail, requireAuth } from '../auth.ts'
+import { writeAudit } from '../audit.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
 import { iso } from '../serialize.ts'
@@ -120,6 +121,11 @@ export function registerVolumeRoutes(app: FastifyInstance, deps: RouteDeps): voi
       updateVolumeState(db, volume.id, { status: 'offline' })
     }
     const fresh = listVolumes(db).find((entry) => entry.id === volume.id) ?? volume
+    writeAudit(deps, req, auth.user, 'admin.volume.create', { type: 'volume', id: volume.id }, {
+      name: volume.name,
+      driver: volume.driver,
+      driveName,
+    })
     return reply.code(201).send({ ok: true, data: { volume: volumeSummary(db, fresh) } })
   })
 
@@ -132,6 +138,10 @@ export function registerVolumeRoutes(app: FastifyInstance, deps: RouteDeps): voi
     if (!mount) return fail(reply, 404, ERROR_CODES.notFound, 'Volume not found.')
     try {
       const result = await scanVolume(db, mount.volume, { actorId: auth.user.id, now: deps.now })
+      writeAudit(deps, req, auth.user, 'admin.volume.scan', { type: 'volume', id }, {
+        name: mount.volume.name,
+        ...result,
+      })
       return reply.send({ ok: true, data: { volumeId: id, ...result } })
     } catch (err) {
       return fail(
@@ -148,9 +158,13 @@ export function registerVolumeRoutes(app: FastifyInstance, deps: RouteDeps): voi
     const auth = requireAdmin(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
+    const mount = getMountDriveForVolume(db, id)
     unwatchMountVolume(id)
     const deleted = deleteMountVolume(db, id)
     if (!deleted) return fail(reply, 404, ERROR_CODES.notFound, 'Volume not found.')
+    writeAudit(deps, req, auth.user, 'admin.volume.delete', { type: 'volume', id }, {
+      name: mount?.volume.name ?? id,
+    })
     return reply.send({ ok: true, data: { id, deleted: true } })
   })
 }

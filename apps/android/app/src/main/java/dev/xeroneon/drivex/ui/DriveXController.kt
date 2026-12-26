@@ -11,6 +11,8 @@ import androidx.core.content.FileProvider
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.data.ActivityItem
 import dev.xeroneon.drivex.data.AdminUser
+import dev.xeroneon.drivex.data.AuditLogData
+import dev.xeroneon.drivex.data.ServerSettings
 import dev.xeroneon.drivex.data.ApiTokenSummary
 import dev.xeroneon.drivex.data.CreatedApiTokenData
 import dev.xeroneon.drivex.data.Comment
@@ -838,6 +840,42 @@ class DriveXController(private val app: DriveXApplication) {
             is ApiResult.Ok -> ApiResult.Ok(res.value.user)
             is ApiResult.Err -> res
         }
+    }
+
+    suspend fun loadAdminSettings(): ApiResult<ServerSettings> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.adminSettings(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.settings)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun updateAdminSettings(
+        trashRetentionDays: Int? = null,
+        mountPurgeDays: Int? = null,
+        defaultQuotaBytes: Long? = null,
+        maxUploadBytes: Long? = null,
+        allowSignup: Boolean? = null,
+    ): ApiResult<ServerSettings> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val res = api.adminUpdateSettings(
+            s.origin,
+            s.token,
+            trashRetentionDays = trashRetentionDays,
+            mountPurgeDays = mountPurgeDays,
+            defaultQuotaBytes = defaultQuotaBytes,
+            maxUploadBytes = maxUploadBytes,
+            allowSignup = allowSignup,
+        )
+        return when (res) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.settings)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadAdminAudit(limit: Int = 30, before: Long? = null): ApiResult<AuditLogData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.adminAudit(s.origin, s.token, limit, before)
     }
 
     suspend fun openVersionInApp(context: Context, node: NodeSummary, version: VersionSummary): String? {

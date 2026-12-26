@@ -25,6 +25,10 @@ import type {
   AdminUpdateUserRequest,
   AdminUser,
   AdminUsersData,
+  AdminSettingsData,
+  AuditLogData,
+  ServerSettings,
+  UpdateServerSettingsRequest,
   ApiError,
   AuthData,
   CopyNodeRequest,
@@ -395,6 +399,32 @@ export function adminUpdateUser(
     method: 'PATCH',
     body,
   })
+}
+
+export function fetchAdminSettings(signal?: AbortSignal): Promise<AdminSettingsData> {
+  return apiRequest<AdminSettingsData>('/api/v1/admin/settings', { signal })
+}
+
+export function adminUpdateSettings(
+  body: UpdateServerSettingsRequest,
+): Promise<{ settings: ServerSettings }> {
+  return apiRequest<{ settings: ServerSettings }>('/api/v1/admin/settings', {
+    method: 'PATCH',
+    body,
+  })
+}
+
+export function fetchAdminAudit(
+  params: { limit?: number; before?: number; action?: string; actor?: string } = {},
+  signal?: AbortSignal,
+): Promise<AuditLogData> {
+  const query = new URLSearchParams()
+  if (params.limit !== undefined) query.set('limit', String(params.limit))
+  if (params.before !== undefined) query.set('before', String(params.before))
+  if (params.action) query.set('action', params.action)
+  if (params.actor) query.set('actor', params.actor)
+  const suffix = query.toString()
+  return apiRequest<AuditLogData>(`/api/v1/admin/audit${suffix ? `?${suffix}` : ''}`, { signal })
 }
 
 /** Same-origin URL that streams a file's content (safe to use in img/video/src). */

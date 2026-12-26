@@ -320,6 +320,45 @@ data class AdminUpdateUserRequest(
 )
 
 @Serializable
+data class ServerSettings(
+    val trashRetentionDays: Int = 30,
+    val mountPurgeDays: Int = 30,
+    val defaultQuotaBytes: Long = 0,
+    val maxUploadBytes: Long = 0,
+    val allowSignup: Boolean = true,
+)
+
+@Serializable
+data class AdminSettingsData(val settings: ServerSettings)
+
+@Serializable
+data class AdminSettingsUpdateRequest(
+    val trashRetentionDays: Int? = null,
+    val mountPurgeDays: Int? = null,
+    val defaultQuotaBytes: Long? = null,
+    val maxUploadBytes: Long? = null,
+    val allowSignup: Boolean? = null,
+)
+
+@Serializable
+data class AuditEntry(
+    val id: Long,
+    val actorEmail: String = "",
+    val action: String = "",
+    val targetType: String? = null,
+    val targetId: String? = null,
+    val detail: JsonElement? = null,
+    val ip: String? = null,
+    val createdAt: String = "",
+)
+
+@Serializable
+data class AuditLogData(
+    val entries: List<AuditEntry> = emptyList(),
+    val nextBefore: Long? = null,
+)
+
+@Serializable
 data class LogoutData(val revoked: Boolean = true)
 
 @Serializable

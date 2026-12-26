@@ -2741,3 +2741,171 @@ export function deleteSharedDrive(db: Db, driveId: string): boolean {
   const res = db.prepare(`DELETE FROM drives WHERE id = ? AND kind = 'shared'`).run(driveId)
   return res.changes > 0
 }
+
+
+// ── M8: runtime server settings + audit log ──────────────────────────────────
+
+export function getAllSettings(db: Db): Record<string, string> {
+  const rows = db.prepare(`SELECT key, value FROM settings`).all() as Array<{ key: string; value: string }>
+  const out: Record<string, string> = {}
+  for (const row of rows) out[row.key] = row.value
+  return out
+}
+
+export function setSettings(db: Db, values: Record<string, string>, now: number): void {
+  const stmt = db.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  )
+  const tx = db.transaction(() => {
+    for (const [key, value] of Object.entries(values)) stmt.run(key, value, now)
+  })
+  tx()
+}
+
+export type AuditRecord = {
+  id: number
+  actorId: string | null
+  actorEmail: string
+  action: string
+  targetType: string | null
+  targetId: string | null
+  detail: Record<string, unknown> | null
+  ip: string | null
+  createdAt: number
+}
+
+export type AppendAuditInput = {
+  actorId?: string | null
+  actorEmail: string
+  action: string
+  targetType?: string | null
+  targetId?: string | null
+  detail?: Record<string, unknown> | null
+  ip?: string | null
+  createdAt: number
+}
+
+export type ListAuditInput = {
+  limit?: number
+  before?: number
+  action?: string
+  actor?: string
+  from?: number
+  to?: number
+}
+
+function mapAuditRow(row: {
+  id: number
+  actor_id: string | null
+  actor_email: string
+  action: string
+  target_type: string | null
+  target_id: string | null
+  detail_json: string | null
+  ip: string | null
+  created_at: number
+}): AuditRecord {
+  let detail: Record<string, unknown> | null = null
+  if (row.detail_json) {
+    try {
+      const parsed: unknown = JSON.parse(row.detail_json)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        detail = parsed as Record<string, unknown>
+      }
+    } catch {
+      detail = null
+    }
+  }
+  return {
+    id: row.id,
+    actorId: row.actor_id,
+    actorEmail: row.actor_email,
+    action: row.action,
+    targetType: row.target_type,
+    targetId: row.target_id,
+    detail,
+    ip: row.ip,
+    createdAt: row.created_at,
+  }
+}
+
+export function appendAudit(db: Db, input: AppendAuditInput): AuditRecord {
+  const detailJson = input.detail ? JSON.stringify(input.detail).slice(0, 4000) : null
+  const res = db
+    .prepare(
+      `INSERT INTO audit_log (actor_id, actor_email, action, target_type, target_id, detail_json, ip, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      input.actorId ?? null,
+      input.actorEmail,
+      input.action,
+      input.targetType ?? null,
+      input.targetId ?? null,
+      detailJson,
+      input.ip ?? null,
+      input.createdAt,
+    )
+  const row = db
+    .prepare(`SELECT * FROM audit_log WHERE id = ?`)
+    .get(Number(res.lastInsertRowid)) as {
+    id: number
+    actor_id: string | null
+    actor_email: string
+    action: string
+    target_type: string | null
+    target_id: string | null
+    detail_json: string | null
+    ip: string | null
+    created_at: number
+  }
+  return mapAuditRow(row)
+}
+
+/** Newest first; fetches one extra row to compute the next `before` cursor. */
+export function listAuditLog(db: Db, input: ListAuditInput = {}): { entries: AuditRecord[]; nextBefore: number | null } {
+  const limit = Math.min(Math.max(Math.floor(input.limit ?? 50), 1), 200)
+  const where: string[] = []
+  const params: Array<string | number> = []
+  if (input.before !== undefined) {
+    where.push('id < ?')
+    params.push(input.before)
+  }
+  if (input.action) {
+    where.push('action = ?')
+    params.push(input.action)
+  }
+  if (input.actor) {
+    where.push("actor_email LIKE ? ESCAPE '\\'")
+    params.push(`%${input.actor.toLowerCase().replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`)
+  }
+  if (input.from !== undefined) {
+    where.push('created_at >= ?')
+    params.push(input.from)
+  }
+  if (input.to !== undefined) {
+    where.push('created_at <= ?')
+    params.push(input.to)
+  }
+  const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+  const rows = db
+    .prepare(`SELECT * FROM audit_log ${clause} ORDER BY id DESC LIMIT ?`)
+    .all(...params, limit + 1) as Array<{
+    id: number
+    actor_id: string | null
+    actor_email: string
+    action: string
+    target_type: string | null
+    target_id: string | null
+    detail_json: string | null
+    ip: string | null
+    created_at: number
+  }>
+  const hasMore = rows.length > limit
+  const page = hasMore ? rows.slice(0, limit) : rows
+  return {
+    entries: page.map(mapAuditRow),
+    nextBefore: hasMore ? page[page.length - 1]!.id : null,
+  }
+}

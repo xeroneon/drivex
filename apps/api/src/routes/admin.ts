@@ -3,6 +3,7 @@ import {
   ERROR_CODES,
   adminCreateUserRequestSchema,
   adminUpdateUserRequestSchema,
+  updateServerSettingsRequestSchema,
 } from '@drivex/contract'
 import {
   displayNameFromEmail,
@@ -19,15 +20,18 @@ import {
   getStorageStats,
   getUser,
   listAllUsers,
+  listAuditLog,
   updateUser,
   type Db,
   type User,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { writeAudit } from '../audit.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
 import { serializeUser } from '../serialize.ts'
+import { readServerSettings, updateServerSettings } from '../settings.ts'
 
 function serializeAdminUser(db: Db, user: User) {
   const stats = getStorageStats(db, user.id)
@@ -100,7 +104,12 @@ export function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps): void
       passwordHash: hashPassword(password.value),
       now: deps.now(),
       role: body.role ?? 'user',
-      quotaBytes: body.quotaBytes,
+      quotaBytes: body.quotaBytes ?? deps.config.defaultQuotaBytes,
+    })
+    writeAudit(deps, req, admin, 'admin.user.create', { type: 'user', id: created.user.id }, {
+      email,
+      role: body.role ?? 'user',
+      quotaBytes: created.user.quotaBytes,
     })
     return reply.code(201).send({
       ok: true,
@@ -148,6 +157,83 @@ export function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps): void
       displayName,
     })
     if (!updated) return fail(reply, 404, ERROR_CODES.notFound, 'User not found.')
+    writeAudit(deps, req, admin, 'admin.user.update', { type: 'user', id }, {
+      email: target.email,
+      ...(body.role !== undefined ? { role: body.role } : {}),
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.quotaBytes !== undefined ? { quotaBytes: body.quotaBytes } : {}),
+      ...(body.displayName !== undefined ? { displayName } : {}),
+    })
     return reply.send({ ok: true, data: { user: serializeAdminUser(db, updated) } })
+  })
+
+  // GET /admin/settings — effective runtime server settings
+  app.get(`${API_PREFIX}/admin/settings`, async (req, reply) => {
+    const admin = requireAdmin(req, reply)
+    if (!admin) return
+    return reply.send({ ok: true, data: { settings: readServerSettings(db, deps.config) } })
+  })
+
+  // PATCH /admin/settings — update retention/quota/upload limits/signup toggle
+  app.patch(`${API_PREFIX}/admin/settings`, async (req, reply) => {
+    const admin = requireAdmin(req, reply)
+    if (!admin) return
+    const parsed = parseBody(updateServerSettingsRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
+    }
+    const result = updateServerSettings(db, deps.config, parsed.data, deps.now())
+    writeAudit(deps, req, admin, 'admin.settings.update', { type: 'settings', id: 'server' }, {
+      changes: result.changes,
+    })
+    return reply.send({ ok: true, data: { settings: result.settings } })
+  })
+
+  // GET /admin/audit — newest-first audit log with cursor + filters
+  app.get(`${API_PREFIX}/admin/audit`, async (req, reply) => {
+    const admin = requireAdmin(req, reply)
+    if (!admin) return
+    const query = req.query as Record<string, string | undefined>
+    const limitRaw = query.limit !== undefined ? Number(query.limit) : 50
+    if (!Number.isFinite(limitRaw) || limitRaw < 1 || limitRaw > 200) {
+      return fail(reply, 400, ERROR_CODES.validation, 'limit must be between 1 and 200.')
+    }
+    let before: number | undefined
+    if (query.before !== undefined && query.before !== '') {
+      const parsed = Number(query.before)
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        return fail(reply, 400, ERROR_CODES.validation, 'Invalid before cursor.')
+      }
+      before = Math.floor(parsed)
+    }
+    let from: number | undefined
+    let to: number | undefined
+    for (const [key, target] of [['from', 'from'], ['to', 'to']] as const) {
+      const raw = query[key]
+      if (raw === undefined || raw === '') continue
+      const ms = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw)
+      if (!Number.isFinite(ms)) return fail(reply, 400, ERROR_CODES.validation, `Invalid ${key} timestamp.`)
+      if (target === 'from') from = ms
+      else to = ms
+    }
+    const action = query.action?.trim() || undefined
+    const actor = query.actor?.trim() || undefined
+    const page = listAuditLog(db, { limit: limitRaw, before, action, actor, from, to })
+    return reply.send({
+      ok: true,
+      data: {
+        entries: page.entries.map((entry) => ({
+          id: entry.id,
+          actorEmail: entry.actorEmail,
+          action: entry.action,
+          targetType: entry.targetType,
+          targetId: entry.targetId,
+          detail: entry.detail,
+          ip: entry.ip,
+          createdAt: new Date(entry.createdAt).toISOString(),
+        })),
+        nextBefore: page.nextBefore,
+      },
+    })
   })
 }

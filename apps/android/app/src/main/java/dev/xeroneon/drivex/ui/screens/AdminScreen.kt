@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.data.AdminUser
+import dev.xeroneon.drivex.data.AuditEntry
+import dev.xeroneon.drivex.data.ServerSettings
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.domain.ShareRules
@@ -49,6 +51,13 @@ import kotlinx.coroutines.launch
 
 private fun quotaGb(bytes: Long): String = ShareRules.bytesToGbText(bytes)
 
+private enum class SettingField { TRASH, MOUNT, QUOTA, MAX_UPLOAD }
+
+private fun uploadMibText(bytes: Long): String {
+    val mib = bytes.toDouble() / (1024.0 * 1024.0)
+    return if (mib % 1.0 == 0.0) mib.toLong().toString() else String.format(java.util.Locale.US, "%.2f", mib)
+}
+
 /** Admin users & quotas (M4). Non-admins see a permissions message. */
 @Composable
 fun AdminScreen(controller: DriveXController) {
@@ -62,6 +71,9 @@ fun AdminScreen(controller: DriveXController) {
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var quotaTarget by remember { mutableStateOf<AdminUser?>(null) }
+    var settings by remember { mutableStateOf<ServerSettings?>(null) }
+    var audit by remember { mutableStateOf<List<AuditEntry>?>(null) }
+    var settingEdit by remember { mutableStateOf<SettingField?>(null) }
     var actionError by remember { mutableStateOf<String?>(null) }
 
     fun load() {
@@ -73,6 +85,14 @@ fun AdminScreen(controller: DriveXController) {
             when (val res = controller.loadAdminUsers()) {
                 is ApiResult.Ok -> users = res.value
                 is ApiResult.Err -> error = res.message
+            }
+            when (val res = controller.loadAdminSettings()) {
+                is ApiResult.Ok -> settings = res.value
+                is ApiResult.Err -> if (actionError == null) actionError = res.message
+            }
+            when (val res = controller.loadAdminAudit()) {
+                is ApiResult.Ok -> audit = res.value.entries
+                is ApiResult.Err -> if (actionError == null) actionError = res.message
             }
             loading = false
         }
@@ -142,6 +162,44 @@ fun AdminScreen(controller: DriveXController) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    item(key = "settings") {
+                        ServerSettingsCard(
+                            settings = settings,
+                            busy = busy,
+                            onEdit = { settingEdit = it },
+                            onToggleSignup = {
+                                val next = !(settings?.allowSignup ?: true)
+                                if (!busy) {
+                                    busy = true
+                                    actionError = null
+                                    scope.launch {
+                                        when (val res = controller.updateAdminSettings(allowSignup = next)) {
+                                            is ApiResult.Ok -> {
+                                                settings = res.value
+                                                controller.showNotice(if (next) "Sign-ups enabled" else "Sign-ups disabled")
+                                            }
+                                            is ApiResult.Err -> actionError = res.message
+                                        }
+                                        busy = false
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    item(key = "audit-title") { AdminSectionTitle("Audit log") }
+                    if (audit.isNullOrEmpty()) {
+                        item(key = "audit-empty") {
+                            Text(
+                                "No audit events yet.",
+                                color = colors.textSubtle,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 2.dp),
+                            )
+                        }
+                    } else {
+                        items(audit.orEmpty(), key = { "audit-${it.id}" }) { entry -> AuditRow(entry) }
+                    }
+                    item(key = "users-title") { AdminSectionTitle("Users & quotas") }
                     items(users.orEmpty(), key = { it.id }) { user ->
                         val isSelf = user.id == session.me.user.id
                         val shape = RoundedCornerShape(14.dp)
@@ -247,6 +305,183 @@ fun AdminScreen(controller: DriveXController) {
                 }
             },
         )
+    }
+
+    settingEdit?.let { field ->
+        val current = settings
+        val title = when (field) {
+            SettingField.TRASH -> "Trash retention (days)"
+            SettingField.MOUNT -> "Missing mount purge (days)"
+            SettingField.QUOTA -> "Default quota for new users (GB)"
+            SettingField.MAX_UPLOAD -> "Max upload size (MiB)"
+        }
+        val initial = when (field) {
+            SettingField.TRASH -> current?.trashRetentionDays?.toString() ?: "30"
+            SettingField.MOUNT -> current?.mountPurgeDays?.toString() ?: "30"
+            SettingField.QUOTA -> quotaGb(current?.defaultQuotaBytes ?: ShareRules.GB)
+            SettingField.MAX_UPLOAD -> uploadMibText(current?.maxUploadBytes ?: 0L)
+        }
+        TextInputDialog(
+            title = title,
+            initial = initial,
+            confirmLabel = "Save",
+            onDismiss = { settingEdit = null },
+            onConfirm = { value ->
+                val res: ApiResult<ServerSettings> = when (field) {
+                    SettingField.TRASH -> {
+                        val days = value.trim().toIntOrNull()?.takeIf { it in 1..3650 }
+                        if (days == null) ApiResult.Err("Enter whole days between 1 and 3650.")
+                        else controller.updateAdminSettings(trashRetentionDays = days)
+                    }
+                    SettingField.MOUNT -> {
+                        val days = value.trim().toIntOrNull()?.takeIf { it in 1..3650 }
+                        if (days == null) ApiResult.Err("Enter whole days between 1 and 3650.")
+                        else controller.updateAdminSettings(mountPurgeDays = days)
+                    }
+                    SettingField.QUOTA -> {
+                        val bytes = ShareRules.gbToBytes(value)
+                        if (bytes == null) ApiResult.Err("Enter a quota in GB (for example 15).")
+                        else controller.updateAdminSettings(defaultQuotaBytes = bytes)
+                    }
+                    SettingField.MAX_UPLOAD -> {
+                        val mib = value.trim().toDoubleOrNull()
+                        val bytes = if (mib != null && !mib.isNaN() && mib > 0) Math.round(mib * 1024.0 * 1024.0) else null
+                        if (bytes == null || bytes < 1024) ApiResult.Err("Enter a max upload size in MiB greater than zero.")
+                        else controller.updateAdminSettings(maxUploadBytes = bytes)
+                    }
+                }
+                when (res) {
+                    is ApiResult.Ok -> {
+                        settings = res.value
+                        settingEdit = null
+                        controller.showNotice("Server settings saved")
+                        load()
+                        ApiResult.Ok(Unit)
+                    }
+                    is ApiResult.Err -> res
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AdminSectionTitle(title: String) {
+    Text(
+        title,
+        color = LocalDx.current.text,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun ServerSettingsCard(
+    settings: ServerSettings?,
+    busy: Boolean,
+    onEdit: (SettingField) -> Unit,
+    onToggleSignup: () -> Unit,
+) {
+    val colors = LocalDx.current
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.card)
+            .border(1.dp, colors.border, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text("Server settings", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (settings == null) {
+            Text("Loading settings…", color = colors.textSubtle, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            return@Column
+        }
+        SettingLine("Trash retention", "${settings.trashRetentionDays} days", !busy) { onEdit(SettingField.TRASH) }
+        SettingLine("Missing mount purge", "${settings.mountPurgeDays} days", !busy) { onEdit(SettingField.MOUNT) }
+        SettingLine("Default quota for new users", Format.bytes(settings.defaultQuotaBytes), !busy) { onEdit(SettingField.QUOTA) }
+        SettingLine("Max upload size", Format.bytes(settings.maxUploadBytes), !busy) { onEdit(SettingField.MAX_UPLOAD) }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("New sign-ups", color = colors.textMuted, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+            TextButton(enabled = !busy, onClick = onToggleSignup) {
+                Text(
+                    if (settings.allowSignup) "Enabled · turn off" else "Disabled · turn on",
+                    color = if (settings.allowSignup) colors.accentStrong else colors.danger,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingLine(label: String, value: String, enabled: Boolean, onEdit: () -> Unit) {
+    val colors = LocalDx.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = colors.textMuted, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+        Text(value, color = colors.text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        TextButton(enabled = enabled, onClick = onEdit) {
+            Text("Edit", color = colors.accentStrong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun AuditRow(entry: AuditEntry) {
+    val colors = LocalDx.current
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.card)
+            .border(1.dp, colors.border, shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                entry.action,
+                color = colors.text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                Format.date(entry.createdAt),
+                color = colors.textSubtle,
+                fontSize = 11.sp,
+            )
+        }
+        Text(
+            entry.actorEmail,
+            color = colors.textMuted,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        val target = listOfNotNull(entry.targetType, entry.targetId).joinToString(" · ")
+        if (target.isNotEmpty()) {
+            Text(
+                target,
+                color = colors.textSubtle,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp),
+            )
+        }
     }
 }
 

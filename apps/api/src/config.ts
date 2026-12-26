@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 
 export const DRIVEX_VERSION = '0.1.0'
 export const DEFAULT_SESSION_TTL_DAYS = 30
+export const DEFAULT_QUOTA_BYTES = 15 * 1024 * 1024 * 1024
 
 export type OnlyOfficeSettings = {
   /** Public URL the browser loads the editor from (e.g. https://office.xeroneon.dev). */
@@ -23,6 +24,7 @@ export type ApiConfig = {
   allowSignup: boolean
   sessionTtlMs: number
   maxUploadBytes: number
+  defaultQuotaBytes: number
   uploadChunkBytes: number
   uploadTtlMs: number
   trashRetentionDays: number
@@ -59,6 +61,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const ttlHours = Number(env.DRIVEX_UPLOAD_TTL_HOURS)
   const trashDays = Number(env.DRIVEX_TRASH_RETENTION_DAYS)
   const mountPurgeDays = Number(env.DRIVEX_MOUNT_PURGE_DAYS)
+  const defaultQuotaBytes = Number(env.DRIVEX_DEFAULT_QUOTA_BYTES)
   const port = intFromEnv(env.DRIVEX_PORT, 3201)
   const stripSlash = (value: string) => value.replace(/\/+$/, '')
   const onlyOfficePublic = env.DRIVEX_ONLYOFFICE_PUBLIC_URL?.trim()
@@ -88,6 +91,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       60 *
       1000,
     maxUploadBytes: intFromEnv(env.DRIVEX_MAX_UPLOAD_BYTES, 5 * 1024 * MIB),
+    defaultQuotaBytes:
+      Number.isFinite(defaultQuotaBytes) && defaultQuotaBytes >= 0
+        ? Math.floor(defaultQuotaBytes)
+        : DEFAULT_QUOTA_BYTES,
     uploadChunkBytes: Math.min(Math.max(chunkBytes, 16 * 1024), 64 * MIB),
     uploadTtlMs: (Number.isFinite(ttlHours) && ttlHours > 0 ? ttlHours : 24) * 60 * 60 * 1000,
     trashRetentionDays:

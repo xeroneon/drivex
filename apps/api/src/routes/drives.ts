@@ -24,6 +24,7 @@ import {
 } from '@drivex/db'
 import type { FastifyInstance } from 'fastify'
 import { driveRole } from '../access.ts'
+import { writeAudit } from '../audit.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -66,6 +67,7 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
       })
     }
     const drive = createSharedDrive(db, { name: name.value, ownerId: auth.user.id, now: deps.now() })
+    writeAudit(deps, req, auth.user, 'drive.create', { type: 'drive', id: drive.id }, { name: name.value })
     return reply.code(201).send({ ok: true, data: { drive } })
   })
 
@@ -92,7 +94,12 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
         issues: [{ path: 'name', message: name.reason }],
       })
     }
+    const previousName = access.drive.name
     renameDrive(db, id, name.value)
+    writeAudit(deps, req, auth.user, 'drive.rename', { type: 'drive', id }, {
+      name: name.value,
+      previousName,
+    })
     return reply.send({
       ok: true,
       data: { drive: driveSummaryFor(db, auth.user.id, id) },
@@ -112,7 +119,9 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
     if (access.drive.ownerId !== auth.user.id && auth.user.role !== 'admin') {
       return fail(reply, 403, ERROR_CODES.forbidden, 'Only the drive owner can delete it.')
     }
+    const driveName = access.drive.name
     deleteSharedDrive(db, id)
+    writeAudit(deps, req, auth.user, 'drive.delete', { type: 'drive', id }, { name: driveName })
     return reply.send({ ok: true, data: { id, deleted: true } })
   })
 
@@ -164,6 +173,11 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
       role: parsed.data.role,
       now: deps.now(),
     })
+    writeAudit(deps, req, auth.user, 'drive.member.add', { type: 'drive', id }, {
+      userId: user.id,
+      email: user.email,
+      role: member.role,
+    })
     return reply.code(201).send({
       ok: true,
       data: { member: { ...member, addedAt: iso(member.addedAt) } },
@@ -195,6 +209,12 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
       role: parsed.data.role,
       now: deps.now(),
     })
+    writeAudit(deps, req, auth.user, 'drive.member.update', { type: 'drive', id }, {
+      userId,
+      email: existing.email,
+      role: member.role,
+      previousRole: existing.role,
+    })
     return reply.send({
       ok: true,
       data: { member: { ...member, addedAt: iso(member.addedAt) } },
@@ -214,8 +234,13 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
     if (access.drive.ownerId === userId) {
       return fail(reply, 400, ERROR_CODES.validation, 'The drive owner cannot be removed.')
     }
+    const member = listDriveMembers(db, id).find((entry) => entry.userId === userId)
     const removed = removeDriveMember(db, id, userId)
     if (!removed) return fail(reply, 404, ERROR_CODES.notFound, 'Member not found.')
+    writeAudit(deps, req, auth.user, 'drive.member.remove', { type: 'drive', id }, {
+      userId,
+      email: member?.email ?? null,
+    })
     return reply.send({ ok: true, data: { userId, removed: true } })
   })
 
@@ -242,6 +267,7 @@ export function registerDriveRoutes(app: FastifyInstance, deps: RouteDeps): void
       return fail(reply, 403, ERROR_CODES.forbidden, 'Only an organizer can empty the drive trash.')
     }
     const deleted = emptyTrashForDrive(db, id)
+    writeAudit(deps, req, auth.user, 'drive.trash.empty', { type: 'drive', id }, { deleted })
     return reply.send({ ok: true, data: { deleted } })
   })
 }

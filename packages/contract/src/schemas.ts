@@ -441,6 +441,49 @@ export const adminUpdateUserRequestSchema = z
   )
 
 
+// ── M8: runtime server settings + admin audit log ─────────────────────────────
+export const serverSettingsSchema = z.object({
+  trashRetentionDays: z.number().int().min(1).max(3650),
+  mountPurgeDays: z.number().int().min(1).max(3650),
+  defaultQuotaBytes: z.number().int().nonnegative(),
+  maxUploadBytes: z.number().int().min(1024),
+  allowSignup: z.boolean(),
+})
+export const adminSettingsDataSchema = z.object({ settings: serverSettingsSchema })
+export const adminSettingsResponseSchema = okEnvelope(adminSettingsDataSchema)
+export const updateServerSettingsRequestSchema = z
+  .object({
+    trashRetentionDays: z.number().int().min(1).max(3650).optional(),
+    mountPurgeDays: z.number().int().min(1).max(3650).optional(),
+    defaultQuotaBytes: z.number().int().nonnegative().optional(),
+    maxUploadBytes: z.number().int().min(1024).optional(),
+    allowSignup: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.trashRetentionDays !== undefined ||
+      value.mountPurgeDays !== undefined ||
+      value.defaultQuotaBytes !== undefined ||
+      value.maxUploadBytes !== undefined ||
+      value.allowSignup !== undefined,
+    { message: 'Provide at least one setting to update' },
+  )
+export const auditEntrySchema = z.object({
+  id: z.number().int(),
+  actorEmail: z.string(),
+  action: z.string(),
+  targetType: z.string().nullable(),
+  targetId: z.string().nullable(),
+  detail: z.record(z.string(), z.unknown()).nullable(),
+  ip: z.string().nullable(),
+  createdAt: isoTimestampSchema,
+})
+export const auditLogDataSchema = z.object({
+  entries: z.array(auditEntrySchema),
+  nextBefore: z.number().int().nullable(),
+})
+export const auditLogResponseSchema = okEnvelope(auditLogDataSchema)
+
 // ── Collaboration (M5): comments, templates, OnlyOffice, notifications ───────
 export const commentAuthorSchema = z.object({
   id: z.string(),
@@ -629,6 +672,11 @@ export type AdminUsersResponse = z.infer<typeof adminUsersResponseSchema>
 export type AdminUserResponse = z.infer<typeof adminUserResponseSchema>
 export type AdminCreateUserRequest = z.infer<typeof adminCreateUserRequestSchema>
 export type AdminUpdateUserRequest = z.infer<typeof adminUpdateUserRequestSchema>
+export type ServerSettings = z.infer<typeof serverSettingsSchema>
+export type AdminSettingsData = z.infer<typeof adminSettingsDataSchema>
+export type UpdateServerSettingsRequest = z.infer<typeof updateServerSettingsRequestSchema>
+export type AuditEntry = z.infer<typeof auditEntrySchema>
+export type AuditLogData = z.infer<typeof auditLogDataSchema>
 export type TrashData = z.infer<typeof trashDataSchema>
 export type TrashResponse = z.infer<typeof trashResponseSchema>
 export type CreateUploadRequest = z.infer<typeof createUploadRequestSchema>
