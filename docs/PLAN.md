@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.1.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.1.1 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -97,7 +97,12 @@ TanStack Start web app — talk to one versioned API through one origin.
 - **Android updates (2026-12-25):** `android-v1.0.1` fixed auth (password masked by default
   with Show/Hide toggle; native `EditText` autofill hints + `AutofillManager.commit` save
   prompt); `android-v1.1.0` adds the M3 surface and swaps the Show/Hide words for an eye
-  glyph (web sign-in uses the same eye icon).
+  glyph (web sign-in uses the same eye icon); `android-v1.1.1` fixes star state in the
+  offline Room cache (schema v2 migration adds `starred`) and makes Search live-as-you-type
+  (350 ms debounce). Web UX fixes same day: single click on a folder in the grid/list opens
+  it (modifier-clicks still multi-select), custom sort dropdown replacing the native select,
+  Cmd/Ctrl+K capture-phase shortcut (platform-aware hint), search icon/placeholder spacing,
+  and 300 ms debounced live search (old results cleared when the query is emptied).
 - **Next:** M4 — sharing & permissions (grants, link sharing, Shared-with-me, admin users &
   quotas).
 

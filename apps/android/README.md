@@ -1,4 +1,4 @@
-# apps/android — native Android client (M3 · v1.1.0)
+# apps/android — native Android client (M3 · v1.1.1)
 
 Kotlin + Jetpack Compose client for DriveX (`dev.xeroneon.drivex`). It is a first-class
 client, not a WebView wrapper: it talks directly to a DriveX server's `/api/v1` API with a
@@ -26,6 +26,8 @@ revocable device bearer token.
   activity feed; Settings → storage overview + signed-in devices with revoke; sign out.
 - **Discovery (M3):** Starred, Recent, and Search views (FTS operators like `type:image`,
   `is:starred`, `owner:me`, `modified:>2026-01-01`), reachable from the folder-browser top bar.
+  Search runs live as you type with a 350 ms debounce; starred state is cached with folders
+  (Room schema v2).
 - **Offline:** Room caches listings of visited folders (offline banner when the server is
   unreachable); network mutations require a connection.
 - **Logo/icon:** adaptive icon (gradient background + cloud foreground + monochrome layer)

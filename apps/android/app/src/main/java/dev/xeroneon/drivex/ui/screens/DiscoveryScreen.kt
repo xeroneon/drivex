@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,7 @@ import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.SheetAction
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class DiscoveryMode { STARRED, RECENT, SEARCH }
@@ -81,57 +83,66 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
     val session = controller.session ?: return
 
     var items by remember(mode) { mutableStateOf<List<NodeSummary>>(emptyList()) }
-    var loaded by remember(mode) { mutableStateOf(false) }
+    var loaded by remember(mode) { mutableStateOf(mode == DiscoveryMode.SEARCH) }
     var loading by remember(mode) { mutableStateOf(false) }
     var error by remember(mode) { mutableStateOf<String?>(null) }
     var searchErrors by remember(mode) { mutableStateOf<List<String>>(emptyList()) }
     var query by remember(mode) { mutableStateOf("") }
+    var reloadTick by remember(mode) { mutableIntStateOf(0) }
+    var searchTick by remember(mode) { mutableIntStateOf(0) }
     var sheetNode by remember { mutableStateOf<NodeSummary?>(null) }
 
-    fun load() {
-        if (loading) return
-        if (mode == DiscoveryMode.SEARCH && query.trim().isEmpty()) {
-            items = emptyList()
-            loaded = true
-            error = null
-            searchErrors = emptyList()
-            return
-        }
-        loading = true
-        error = null
-        scope.launch {
-            val res: ApiResult<Unit> = when (mode) {
-                DiscoveryMode.STARRED -> when (val r = controller.loadStarred()) {
-                    is ApiResult.Ok -> { items = r.value; ApiResult.Ok(Unit) }
-                    is ApiResult.Err -> r
-                }
-                DiscoveryMode.RECENT -> when (val r = controller.loadRecent()) {
-                    is ApiResult.Ok -> { items = r.value; ApiResult.Ok(Unit) }
-                    is ApiResult.Err -> r
-                }
-                DiscoveryMode.SEARCH -> when (val r = controller.search(query.trim())) {
-                    is ApiResult.Ok -> {
-                        items = r.value.items
-                        searchErrors = r.value.errors
-                        ApiResult.Ok(Unit)
-                    }
-                    is ApiResult.Err -> r
-                }
-            }
-            when (res) {
-                is ApiResult.Ok -> loaded = true
-                is ApiResult.Err -> error = res.message
-            }
-            loading = false
-        }
+    fun reloadView() {
+        if (mode == DiscoveryMode.SEARCH) searchTick += 1 else reloadTick += 1
     }
 
-    LaunchedEffect(mode) {
-        loaded = false
-        items = emptyList()
+    // Starred / Recent: load when opened or refreshed.
+    LaunchedEffect(mode, reloadTick) {
+        if (mode == DiscoveryMode.SEARCH) return@LaunchedEffect
+        loading = true
         error = null
-        searchErrors = emptyList()
-        if (mode != DiscoveryMode.SEARCH) load() else loaded = true
+        when (mode) {
+            DiscoveryMode.STARRED -> when (val r = controller.loadStarred()) {
+                is ApiResult.Ok -> { items = r.value; loaded = true }
+                is ApiResult.Err -> error = r.message
+            }
+            DiscoveryMode.RECENT -> when (val r = controller.loadRecent()) {
+                is ApiResult.Ok -> { items = r.value; loaded = true }
+                is ApiResult.Err -> error = r.message
+            }
+            else -> Unit
+        }
+        loading = false
+    }
+
+    // Search: debounced search-as-you-type (350 ms after the last keystroke).
+    LaunchedEffect(mode, query, searchTick) {
+        if (mode != DiscoveryMode.SEARCH) return@LaunchedEffect
+        val term = query.trim()
+        if (term.isEmpty()) {
+            items = emptyList()
+            searchErrors = emptyList()
+            error = null
+            loading = false
+            loaded = true
+            return@LaunchedEffect
+        }
+        // Snapshot the current query for stale-result protection.
+        val snapshot = query
+        loading = true
+        error = null
+        delay(SEARCH_DEBOUNCE_MS)
+        val res = controller.search(term)
+        if (query != snapshot) return@LaunchedEffect
+        when (res) {
+            is ApiResult.Ok -> {
+                items = res.value.items
+                searchErrors = res.value.errors
+                loaded = true
+            }
+            is ApiResult.Err -> error = res.message
+        }
+        loading = false
     }
 
     val title = when (mode) {
@@ -151,7 +162,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
             onBack = { controller.back() },
             actions = {
                 if (mode != DiscoveryMode.SEARCH) {
-                    IconButton(onClick = { load() }) {
+                    IconButton(onClick = { reloadTick += 1 }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = colors.textMuted)
                     }
                 }
@@ -164,7 +175,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                     value = query,
                     onValueChange = { query = it },
                     label = "Search by name or filter",
-                    onDone = { load() },
+                    onDone = { searchTick += 1 },
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -183,7 +194,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                                 .background(colors.accentSoft)
                                 .clickable {
                                     query = if (query.isBlank()) chip else "${query.trim()} $chip"
-                                    load()
+                                    searchTick += 1
                                 }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                         )
@@ -193,7 +204,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PillButton(
                         label = if (loading) "Searching…" else "Search",
-                        onClick = { load() },
+                        onClick = { searchTick += 1 },
                         primary = true,
                         leading = { Icon(Icons.Default.Search, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(15.dp)) },
                     )
@@ -218,8 +229,9 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                     title = "Couldn't load $title",
                     body = error!!,
                     modifier = Modifier.align(Alignment.Center),
-                    action = { PillButton(label = "Try again", onClick = { load() }) },
+                    action = { PillButton(label = "Try again", onClick = { reloadView() }) },
                 )
+                !loaded -> LoadingBox("Loading…", Modifier.align(Alignment.Center))
                 items.isEmpty() -> MessageState(
                     title = when (mode) {
                         DiscoveryMode.STARRED -> "No starred items yet"
@@ -230,7 +242,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                         DiscoveryMode.STARRED -> "Star files and folders to keep them handy here."
                         DiscoveryMode.RECENT -> "Files you open show up here, most recent first."
                         DiscoveryMode.SEARCH -> if (query.isBlank()) {
-                            "Search file and folder names, then refine with filters like type:image or is:starred."
+                            "Start typing to search file and folder names, or pick a filter like type:image or is:starred."
                         } else {
                             "Try fewer words or a different filter."
                         }
@@ -301,7 +313,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                         when (val res = controller.toggleStar(node)) {
                             is ApiResult.Ok -> {
                                 controller.showNotice(if (node.starred) "Removed star" else "Added to starred")
-                                load()
+                                reloadView()
                             }
                             is ApiResult.Err -> controller.showNotice(res.message)
                         }
@@ -313,7 +325,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                         when (val res = controller.copyNode(node)) {
                             is ApiResult.Ok -> {
                                 controller.showNotice("Copied to “${res.value.name}”")
-                                load()
+                                reloadView()
                             }
                             is ApiResult.Err -> controller.showNotice(res.message)
                         }
@@ -333,7 +345,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
                         when (val res = controller.trashNode(node)) {
                             is ApiResult.Ok -> {
                                 controller.showNotice("Moved “${node.name}” to trash")
-                                load()
+                                reloadView()
                             }
                             is ApiResult.Err -> controller.showNotice(res.message)
                         }
@@ -343,6 +355,8 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
         }
     }
 }
+
+private const val SEARCH_DEBOUNCE_MS = 350L
 
 @Composable
 private fun DiscoveryRow(

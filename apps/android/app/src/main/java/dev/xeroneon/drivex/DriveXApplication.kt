@@ -2,6 +2,7 @@ package dev.xeroneon.drivex
 
 import android.app.Application
 import androidx.room.Room
+import androidx.room.migration.Migration
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import dev.xeroneon.drivex.auth.AppPrefs
@@ -13,6 +14,12 @@ import dev.xeroneon.drivex.upload.ShareInbox
 import dev.xeroneon.drivex.upload.UploadManager
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+
+private val CACHE_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE cached_nodes ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+    }
+}
 
 class DriveXApplication : Application(), ImageLoaderFactory {
     lateinit var prefs: AppPrefs
@@ -33,7 +40,9 @@ class DriveXApplication : Application(), ImageLoaderFactory {
         prefs = AppPrefs(this)
         tokens = TokenStore(this)
         api = ApiClient()
-        val db = Room.databaseBuilder(applicationContext, NodeCacheDatabase::class.java, "drivex-cache.db").build()
+        val db = Room.databaseBuilder(applicationContext, NodeCacheDatabase::class.java, "drivex-cache.db")
+            .addMigrations(CACHE_MIGRATION_1_2)
+            .build()
         repo = NodesRepository(db.nodeDao())
         inbox = ShareInbox(this)
         uploads = UploadManager(this, api, prefs, tokens)

@@ -9,11 +9,11 @@ server, managed through a native Android app and a fast modern web app.
 FTS search with operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version
 history with restore + new-version upload, activity feed, trash retention countdown with
 delete-forever / empty-trash and an hourly purge + blob-GC sweep, storage overview. The
-native Android app (Kotlin/Compose, v1.1.0) ships the same surface: first-class login
+native Android app (Kotlin/Compose, v1.1.1) ships the same surface: first-class login
 (autofill + eye-toggle password), browse/upload/preview/manage, Starred/Recent/Search,
 Trash purge, details with versions/activity, storage overview, offline folder cache.
 Signed APK:
-[`drivex-native-v1.1.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.1.1.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 

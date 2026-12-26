@@ -33,6 +33,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const [navOpen, setNavOpen] = useState(false)
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [storageOpen, setStorageOpen] = useState(false)
+  const [hotkeyLabel, setHotkeyLabel] = useState('⌘K')
   const [folderActions, setFolderActions] = useState<FolderActions | null>(null)
   const rootDrive = me.drives[0]
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>(() =>
@@ -50,14 +51,31 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const onSearch = pathname === '/search'
 
   useEffect(() => {
+    if (!/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)) {
+      setHotkeyLabel('Ctrl K')
+    }
+  }, [])
+
+  useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== 'k'
+      ) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      if (window.location.pathname === '/search') {
+        document.querySelector<HTMLInputElement>('.dx-search-input')?.focus()
+      } else {
         void navigate({ to: '/search' })
       }
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [navigate])
 
   const usedPercent = usagePercent(me.storage.usedBytes, me.storage.quotaBytes)
@@ -280,7 +298,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               >
                 <SearchIcon size={15} />
                 <span className="dx-search-label">Search DriveX</span>
-                <kbd className="dx-kbd">⌘K</kbd>
+                <kbd className="dx-kbd">{hotkeyLabel}</kbd>
               </Link>
             </div>
           </header>

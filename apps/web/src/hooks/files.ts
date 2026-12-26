@@ -53,6 +53,7 @@ export function useSearch(query: string) {
     queryKey: ['search', query] as const,
     queryFn: ({ signal }) => searchNodes(query, signal),
     enabled: query.trim().length > 0,
+    placeholderData: (previous) => previous,
   })
 }
 

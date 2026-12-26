@@ -13,6 +13,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CheckIcon,
+  ChevronDownIcon,
   CloseIcon,
   FolderPlusIcon,
   GridIcon,
@@ -63,6 +64,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
   const [sort, setSort] = useState<SortField>('name')
   const [order, setOrder] = useState<SortOrder>('asc')
+  const [sortMenuOpen, setSortMenuOpen] = useState(false)
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [selection, setSelection] = useState<Set<string>>(() => new Set())
   const [anchorId, setAnchorId] = useState<string | null>(null)
@@ -77,6 +79,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
   const gridRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const sortMenuRef = useRef<HTMLDivElement | null>(null)
   const dragDepth = useRef(0)
 
   const childrenQuery = useChildren(nodeId, sort, order)
@@ -311,8 +314,27 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   function onItemClick(event: ReactMouseEvent, node: NodeSummary) {
     if (event.shiftKey) selectRange(node.id)
     else if (event.metaKey || event.ctrlKey) toggle(node.id)
+    else if (node.kind === 'folder') openNode(node)
     else selectOnly(node.id)
   }
+
+  useEffect(() => {
+    if (!sortMenuOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (sortMenuRef.current && !sortMenuRef.current.contains(event.target as Node)) {
+        setSortMenuOpen(false)
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSortMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [sortMenuOpen])
 
   function gridColumns(): number {
     const grid = gridRef.current
@@ -551,16 +573,49 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                 Upload
               </button>
               <span className="dx-toolbar-divider" aria-hidden="true" />
-              <select
-                className="dx-select"
-                aria-label="Sort by"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as SortField)}
-              >
-                <option value="name">Name</option>
-                <option value="modified">Modified</option>
-                <option value="size">Size</option>
-              </select>
+              <div className="dx-sort-wrap" ref={sortMenuRef}>
+                <button
+                  type="button"
+                  className="dx-select dx-select-btn"
+                  aria-label="Sort by"
+                  aria-haspopup="menu"
+                  aria-expanded={sortMenuOpen}
+                  onClick={() => setSortMenuOpen((open) => !open)}
+                >
+                  <span>{sort === 'name' ? 'Name' : sort === 'modified' ? 'Modified' : 'Size'}</span>
+                  <ChevronDownIcon size={14} />
+                </button>
+                {sortMenuOpen ? (
+                  <div className="dx-menu dx-sort-menu" role="menu" aria-label="Sort by">
+                    {(
+                      [
+                        ['name', 'Name'],
+                        ['modified', 'Modified'],
+                        ['size', 'Size'],
+                      ] as Array<[SortField, string]>
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={sort === value}
+                        className="dx-menu-item"
+                        onClick={() => {
+                          setSort(value)
+                          setSortMenuOpen(false)
+                        }}
+                      >
+                        {label}
+                        {sort === value ? (
+                          <span className="dx-menu-check" aria-hidden="true">
+                            <CheckIcon size={14} />
+                          </span>
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               <button
                 type="button"
                 className="dx-icon-btn"

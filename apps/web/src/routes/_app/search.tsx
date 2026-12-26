@@ -15,6 +15,8 @@ const SUGGESTIONS = [
   'modified:>2026-01-01',
 ]
 
+const SEARCH_DEBOUNCE_MS = 300
+
 export const Route = createFileRoute('/_app/search')({
   component: SearchPage,
   validateSearch: (search: Record<string, unknown>): { q?: string } => ({
@@ -25,35 +27,54 @@ export const Route = createFileRoute('/_app/search')({
 
 function SearchPage() {
   const { q = '' } = Route.useSearch()
-  const navigate = useNavigate()
+  const navigate = useNavigate({ from: '/search' })
   const [input, setInput] = useState(q)
   const query = useSearch(q)
+  const trimmed = input.trim()
 
+  // Keep the field in sync when the URL changes from outside (chips, back/forward)
+  // without clobbering a trailing space the user is still typing.
   useEffect(() => {
-    setInput(q)
+    setInput((current) => (current.trim() === q ? current : q))
   }, [q])
+
+  // Search as you type: debounce input → URL q → query.
+  useEffect(() => {
+    if (trimmed === q) return
+    const timer = window.setTimeout(() => {
+      void navigate({
+        to: '/search',
+        search: trimmed ? { q: trimmed } : {},
+        replace: true,
+      })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [trimmed, q, navigate])
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const next = input.trim()
-    void navigate({ to: '/search', search: next ? { q: next } : {} })
+    void navigate({ to: '/search', search: trimmed ? { q: trimmed } : {}, replace: true })
   }
 
   function applySuggestion(suggestion: string) {
-    const next = input.trim() ? `${input.trim()} ${suggestion}` : suggestion
+    const next = trimmed ? `${trimmed} ${suggestion}` : suggestion
     setInput(next)
-    void navigate({ to: '/search', search: { q: next } })
+    void navigate({ to: '/search', search: { q: next }, replace: true })
   }
 
   const data = query.data
-  const items = data?.items ?? []
-  const errors = data?.errors ?? []
+  const active = q.trim().length > 0
+  // `placeholderData` keeps the previous results while the next debounced query
+  // loads — but a cleared search must not keep showing them.
+  const items = active ? (data?.items ?? []) : []
+  const errors = active ? (data?.errors ?? []) : []
+  const debouncing = trimmed !== q
 
   const topContent = (
     <div className="dx-search-panel">
       <form className="dx-search-form" onSubmit={submit}>
-        <span className="dx-search-form-icon">
-          <SearchIcon size={18} />
+        <span className="dx-search-form-icon" aria-hidden="true">
+          <SearchIcon size={17} />
         </span>
         <input
           className="dx-input dx-search-input"
@@ -65,6 +86,7 @@ function SearchPage() {
           autoFocus
           autoComplete="off"
           spellCheck={false}
+          enterKeyHint="search"
         />
         <button type="submit" className="dx-btn dx-btn-primary dx-btn-sm">
           Search
@@ -98,7 +120,7 @@ function SearchPage() {
       breadcrumbLabel="Search"
       breadcrumbKey="__search__"
       items={items}
-      isLoading={query.isPending && q.trim().length > 0}
+      isLoading={(query.isPending && q.trim().length > 0 && items.length === 0) || (debouncing && trimmed.length > 0 && items.length === 0)}
       isError={query.isError}
       errorMessage={query.error instanceof ApiClientError ? query.error.message : null}
       onRetry={() => void query.refetch()}
@@ -106,7 +128,7 @@ function SearchPage() {
       emptyText={
         q.trim()
           ? 'Try fewer words or a different filter. Search covers file and folder names in your drives.'
-          : 'Search by file name and combine filters like type:image, is:starred, owner:me or modified:>2026-01-01.'
+          : 'Start typing to search file and folder names, or pick a filter like type:image, is:starred or owner:me.'
       }
       emptyIcon={<SearchIcon size={30} />}
       live={q.trim().length > 0}
