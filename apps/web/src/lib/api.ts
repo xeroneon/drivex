@@ -1,5 +1,8 @@
 import type {
   ActivityData,
+  ApiTokensData,
+  CreateApiTokenRequest,
+  CreatedApiToken,
   Comment,
   CommentThread,
   CommentsData,
@@ -546,4 +549,19 @@ export function unregisterPushEndpoint(endpoint: string): Promise<{ removed: boo
     method: 'POST',
     body: { endpoint },
   })
+}
+
+
+// ── M6: app passwords / API tokens ──────────────────────────────────────────
+
+export function fetchApiTokens(signal?: AbortSignal): Promise<ApiTokensData> {
+  return apiRequest<ApiTokensData>('/api/v1/tokens', { signal })
+}
+
+export function createApiToken(body: CreateApiTokenRequest): Promise<CreatedApiToken> {
+  return apiRequest<CreatedApiToken>('/api/v1/tokens', { method: 'POST', body })
+}
+
+export function revokeApiToken(id: string): Promise<{ id: string; revoked: true }> {
+  return apiRequest<{ id: string; revoked: true }>(`/api/v1/tokens/${id}`, { method: 'DELETE' })
 }

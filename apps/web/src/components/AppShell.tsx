@@ -5,6 +5,7 @@ import { useLogout } from '~/hooks/useAuth'
 import { formatBytes, initialsOf, usagePercent } from '~/lib/format'
 import { Logo } from './Logo'
 import { NotificationsBell } from './NotificationsBell'
+import { InstallAppButton } from './PwaInstall'
 import { ShellContext, type FolderActions } from './ShellContext'
 import { StorageModal } from './StorageModal'
 import { UploadTray } from './UploadTray'
@@ -14,6 +15,7 @@ import {
   DocumentIcon,
   FolderIcon,
   FolderPlusIcon,
+  KeyIcon,
   LogOutIcon,
   MenuIcon,
   PlusIcon,
@@ -50,6 +52,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const onSearch = pathname === '/search'
   const onShared = pathname === '/shared'
   const onAdmin = pathname === '/admin'
+  const onDevelopers = pathname === '/developers'
 
   useEffect(() => {
     if (!/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)) {
@@ -247,6 +250,14 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               <UsersIcon size={18} />
               <span>Shared with me</span>
             </Link>
+            <Link
+              to="/developers"
+              className={`dx-nav-item${onDevelopers ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <KeyIcon size={18} />
+              <span>Developers</span>
+            </Link>
             {user.role === 'admin' ? (
               <Link
                 to="/admin"
@@ -260,6 +271,8 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
           </nav>
 
           <div className="dx-sidebar-spacer" />
+
+          <InstallAppButton />
 
           <button
             type="button"

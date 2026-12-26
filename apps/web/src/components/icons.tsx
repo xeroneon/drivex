@@ -376,3 +376,13 @@ export function LogInIcon(props: IconProps) {
     </Svg>
   )
 }
+
+
+export function KeyIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="8.2" cy="15.8" r="3.6" />
+      <path d="M10.8 13.2 19.5 4.5M16 8l2.3 2.3M13.3 10.7l2 2" />
+    </Svg>
+  )
+}

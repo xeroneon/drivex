@@ -33,8 +33,9 @@ import {
 } from '@drivex/db'
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import type { ApiConfig } from './config.ts'
-import { clearCookieFor, cookieShouldBeSecure, fail, requireAuth, serializeSessionCookie } from './auth.ts'
+import { clearCookieFor, cookieShouldBeSecure, effectiveSession, fail, isInteractiveAuth, requireAuth, serializeSessionCookie } from './auth.ts'
 import { parseBody } from './body.ts'
+import { buildOpenApiDocument, renderOpenApiHtml } from './openapi.ts'
 import { registerAdminRoutes } from './routes/admin.ts'
 import { registerCommentRoutes } from './routes/comments.ts'
 import { registerNotificationRoutes } from './routes/notifications.ts'
@@ -45,7 +46,9 @@ import { registerDiscoveryRoutes } from './routes/discovery.ts'
 import { registerPublicLinkRoutes } from './routes/links.ts'
 import { registerNodeRoutes } from './routes/nodes.ts'
 import { registerSharingRoutes } from './routes/sharing.ts'
+import { registerTokenRoutes } from './routes/tokens.ts'
 import { registerUploadRoutes } from './routes/uploads.ts'
+import { registerWebDavRoutes } from './routes/webdav.ts'
 import { serializeSession, serializeStorage, serializeUser } from './serialize.ts'
 
 export type AppOptions = {
@@ -223,6 +226,9 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   app.post(`${API_PREFIX}/auth/logout`, async (req, reply) => {
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
+    if (!auth.session || !isInteractiveAuth(auth)) {
+      return fail(reply, 403, ERROR_CODES.forbidden, 'App passwords cannot sign out interactive sessions.')
+    }
     revokeSessionForUser(db, auth.session.id, auth.user.id, now())
     if (auth.transport === 'cookie') {
       reply.header('set-cookie', clearCookieFor(req, config))
@@ -237,7 +243,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
       user: serializeUser(auth.user),
       drives: listDrivesForUser(db, auth.user.id),
       storage: serializeStorage(getDriveUsage(db, auth.user.id), auth.user.quotaBytes),
-      session: serializeSession(auth.session),
+      session: serializeSession(effectiveSession(auth, config, now())),
     }
     return reply.send({ ok: true, data })
   })
@@ -245,12 +251,16 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   app.get(`${API_PREFIX}/auth/sessions`, async (req, reply) => {
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
+    if (!auth.session || !isInteractiveAuth(auth)) {
+      return fail(reply, 403, ERROR_CODES.forbidden, 'Use a signed-in session to manage devices.')
+    }
     const ts = now()
+    const currentSessionId = auth.session.id
     const sessions = listSessionsForUser(db, auth.user.id)
       .filter((session) => session.revokedAt === null && session.expiresAt > ts)
       .map((session) => ({
         ...serializeSession(session),
-        current: session.id === auth.session.id,
+        current: session.id === currentSessionId,
       }))
     return reply.send({ ok: true, data: { sessions } })
   })
@@ -258,15 +268,29 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   app.delete(`${API_PREFIX}/auth/sessions/:id`, async (req, reply) => {
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
+    if (!auth.session || !isInteractiveAuth(auth)) {
+      return fail(reply, 403, ERROR_CODES.forbidden, 'Use a signed-in session to manage devices.')
+    }
     const params = req.params as { id?: string }
     const id = params.id?.trim() ?? ''
     if (!id) return fail(reply, 404, ERROR_CODES.notFound, 'Session not found.')
     const revoked = revokeSessionForUser(db, id, auth.user.id, now())
     if (!revoked) return fail(reply, 404, ERROR_CODES.notFound, 'Session not found.')
-    if (id === auth.session.id && auth.transport === 'cookie') {
+    if (auth.session && id === auth.session.id && auth.transport === 'cookie') {
       reply.header('set-cookie', clearCookieFor(req, config))
     }
     return reply.send({ ok: true, data: { id } })
+  })
+
+  // ── Tokens, API docs & WebDAV (M6) ────────────────────────────────────────
+  registerTokenRoutes(app, deps)
+  registerWebDavRoutes(app, deps)
+
+  app.get(`${API_PREFIX}/openapi.json`, async (_req, reply) => {
+    return reply.type('application/json; charset=utf-8').send(JSON.stringify(buildOpenApiDocument(config), null, 2))
+  })
+  app.get(`${API_PREFIX}/docs`, async (_req, reply) => {
+    return reply.type('text/html; charset=utf-8').send(renderOpenApiHtml(config))
   })
 
   // ── Files (M1) ────────────────────────────────────────────────────────────

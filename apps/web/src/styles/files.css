@@ -2910,3 +2910,253 @@
   font-size: 13px;
   color: var(--dx-text-muted);
 }
+
+
+/* ── M6: Developers page ─────────────────────────────────────────────────── */
+.dx-install-btn {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.dx-dev-card {
+  border: 1px solid var(--dx-border);
+  background: var(--dx-card-bg);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.dx-dev-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.dx-dev-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--dx-text);
+}
+
+.dx-dev-card-sub {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dx-text-muted);
+  max-width: 640px;
+}
+
+.dx-dev-facts {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.dx-dev-fact {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.dx-dev-fact-label {
+  font-size: 12px;
+  color: var(--dx-text-subtle);
+}
+
+.dx-dev-fact-value {
+  font-size: 13px;
+  color: var(--dx-text);
+}
+
+.dx-dev-code {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--dx-input-bg);
+  border: 1px solid var(--dx-border);
+  color: var(--dx-text);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.dx-dev-examples {
+  display: grid;
+  gap: 8px;
+}
+
+.dx-dev-example-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: var(--dx-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dx-dev-token-list {
+  display: grid;
+  gap: 8px;
+}
+
+.dx-dev-token-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--dx-border);
+  border-radius: 10px;
+  background: var(--dx-input-bg);
+}
+
+.dx-dev-token-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dx-dev-token-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--dx-text);
+}
+
+.dx-dev-token-meta {
+  font-size: 12px;
+  color: var(--dx-text-subtle);
+}
+
+.dx-dev-scopes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dx-dev-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dx-text-muted);
+}
+
+.dx-dev-links {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dx-dev-docs {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.dx-dev-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.dx-dev-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--dx-text-subtle);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dx-border);
+}
+
+.dx-dev-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--dx-border);
+  vertical-align: top;
+  color: var(--dx-text);
+}
+
+.dx-dev-table code {
+  font-size: 12px;
+  color: var(--dx-text);
+}
+
+.dx-dev-method {
+  display: inline-block;
+  min-width: 52px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: var(--dx-input-bg);
+  color: var(--dx-text-muted);
+}
+
+.dx-dev-method-get { color: #7dd3fc; }
+.dx-dev-method-post { color: #86efac; }
+.dx-dev-method-put, .dx-dev-method-patch { color: #fcd34d; }
+.dx-dev-method-delete { color: #fca5a5; }
+
+.dx-dev-form {
+  display: grid;
+  gap: 14px;
+}
+
+.dx-dev-scope-set {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.dx-dev-scope-set legend {
+  font-size: 12.5px;
+  color: var(--dx-text-muted);
+  margin-bottom: 6px;
+}
+
+.dx-dev-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--dx-text);
+  line-height: 1.45;
+}
+
+.dx-dev-check input {
+  margin-top: 2px;
+}
+
+.dx-dev-secret-warning {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--dx-text-muted);
+}
+
+.dx-dev-secret {
+  display: block;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--dx-input-bg);
+  border: 1px solid var(--dx-border);
+  color: var(--dx-text);
+  font-size: 13px;
+  word-break: break-all;
+  user-select: all;
+}
+
+@media (max-width: 720px) {
+  .dx-dev-card-head {
+    flex-direction: column;
+  }
+  .dx-dev-fact {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .dx-dev-token-row {
+    flex-wrap: wrap;
+  }
+}

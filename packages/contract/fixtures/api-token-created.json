@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "data": {
+    "token": "dx_example-app-password-value",
+    "apiToken": {
+      "id": "tok_019b0000000000000000000000000001",
+      "name": "rclone",
+      "scopes": [
+        "webdav",
+        "api"
+      ],
+      "createdAt": "2026-12-25T00:00:00.000Z",
+      "lastUsedAt": null
+    }
+  }
+}

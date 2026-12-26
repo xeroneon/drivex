@@ -1,6 +1,8 @@
 package dev.xeroneon.drivex
 
 import dev.xeroneon.drivex.data.ActivityData
+import dev.xeroneon.drivex.data.ApiTokensData
+import dev.xeroneon.drivex.data.CreatedApiTokenData
 import dev.xeroneon.drivex.data.CommentsData
 import dev.xeroneon.drivex.data.AdminUsersData
 import dev.xeroneon.drivex.data.GrantsData
@@ -228,5 +230,16 @@ class ContractFixturesTest {
         assertEquals(2, data.items.size)
         assertEquals("share", data.items[0].kind)
         assertTrue(data.items[1].readAt != null)
+    }
+
+    @Test
+    fun apiTokenFixturesDecode() {
+        val list = dataOf<ApiTokensData>("api-tokens.json")
+        assertEquals(1, list.tokens.size)
+        assertEquals("rclone", list.tokens.first().name)
+        assertEquals(listOf("webdav", "api"), list.tokens.first().scopes)
+        val created = dataOf<CreatedApiTokenData>("api-token-created.json")
+        assertEquals("rclone", created.apiToken.name)
+        assertTrue(created.token.startsWith("dx_"))
     }
 }

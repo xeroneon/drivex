@@ -34,6 +34,7 @@ import dev.xeroneon.drivex.ui.screens.AuthScreen
 import dev.xeroneon.drivex.ui.screens.DriveScreen
 import dev.xeroneon.drivex.ui.screens.MoveScreen
 import dev.xeroneon.drivex.ui.screens.PreviewScreen
+import dev.xeroneon.drivex.ui.screens.AppPasswordsScreen
 import dev.xeroneon.drivex.ui.screens.SettingsScreen
 import dev.xeroneon.drivex.ui.screens.SetupScreen
 import dev.xeroneon.drivex.ui.screens.SplashBox
@@ -131,6 +132,7 @@ fun DriveXApp(controller: DriveXController) {
                                 Screen.Admin -> AdminScreen(controller)
                                 is Screen.Comments -> CommentsScreen(controller, screen.nodeId, screen.name)
                                 Screen.Notifications -> NotificationsScreen(controller)
+                                Screen.AppPasswords -> AppPasswordsScreen(controller)
                             }
                         }
                     }

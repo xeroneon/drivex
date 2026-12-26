@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import {
   activityResponseSchema,
+  apiTokensResponseSchema,
+  createApiTokenResponseSchema,
   commentsResponseSchema,
   notificationsResponseSchema,
   onlyOfficeConfigResponseSchema,
@@ -58,6 +60,8 @@ const cases: Array<[string, z.ZodType]> = [
   ['notifications', notificationsResponseSchema],
   ['onlyoffice-config', onlyOfficeConfigResponseSchema],
   ['template-node', createTemplateResponseSchema],
+  ['api-tokens', apiTokensResponseSchema],
+  ['api-token-created', createApiTokenResponseSchema],
 ]
 
 describe('contract fixtures', () => {

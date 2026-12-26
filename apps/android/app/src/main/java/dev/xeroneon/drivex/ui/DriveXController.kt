@@ -11,6 +11,8 @@ import androidx.core.content.FileProvider
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.data.ActivityItem
 import dev.xeroneon.drivex.data.AdminUser
+import dev.xeroneon.drivex.data.ApiTokenSummary
+import dev.xeroneon.drivex.data.CreatedApiTokenData
 import dev.xeroneon.drivex.data.Comment
 import dev.xeroneon.drivex.data.CommentThread
 import dev.xeroneon.drivex.data.NodeDetailData
@@ -227,6 +229,31 @@ class DriveXController(private val app: DriveXApplication) {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return when (val res = api.sessions(s.origin, s.token)) {
             is ApiResult.Ok -> ApiResult.Ok(res.value.sessions)
+            is ApiResult.Err -> res
+        }
+    }
+
+    fun openAppPasswords() {
+        nav = nav?.push(Screen.AppPasswords)
+    }
+
+    suspend fun loadApiTokens(): ApiResult<List<ApiTokenSummary>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.apiTokens(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.tokens)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun createApiToken(name: String, scopes: List<String>): ApiResult<CreatedApiTokenData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.createApiToken(s.origin, s.token, name, scopes)
+    }
+
+    suspend fun revokeApiToken(id: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.revokeApiToken(s.origin, s.token, id)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
             is ApiResult.Err -> res
         }
     }

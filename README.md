@@ -5,24 +5,28 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M5 (collaboration).** Web + API files core plus discovery, sharing and collaboration:
+**Status: M6 (web access anywhere).** Web + API files core plus discovery, sharing, collaboration and remote access:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
-me, shared badges, admin users & quotas. M5 adds **comments** (threads, replies, resolve,
-viewer read-only), **OnlyOffice editing** for docx/xlsx/pptx (open/save-as-version via
-callback, new Document/Spreadsheet/Presentation templates), an **in-app notification
-centre** (bell on web, Notifications screen on Android, shares/comments/replies/versions)
-and **UnifiedPush** push delivery through ntfy. Plus Starred, Recent, FTS search with
+me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
+the in-app notification centre and UnifiedPush delivery. **M6 adds a WebDAV gateway at
+`/dav/`** (HTTP Basic with app passwords; PROPFIND, GET/HEAD Range, PUT → new version,
+MKCOL, MOVE, COPY, DELETE → trash, LOCK/UNLOCK; mount in Finder/Explorer/rclone), **app
+passwords / REST API tokens** (`/api/v1/tokens`, `dx_` prefix hashed at rest, scoped to
+WebDAV and/or REST API, revocable) managed on the web **Developers** page and Android
+Settings, a generated **OpenAPI JSON + HTML API reference** (`/api/v1/openapi.json`,
+`/api/v1/docs`), and an **installable PWA** (manifest, icons, service worker with offline
+fallback shell + install button when offered). Plus Starred, Recent, FTS search with
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.3.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.4.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
-admin users & quotas, Trash purge, details with versions/activity, storage overview,
-offline folder cache.
+app passwords/WebDAV info, admin users & quotas, Trash purge, details with
+versions/activity, storage overview, offline folder cache.
 Signed APK:
-[`drivex-native-v1.3.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.4.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 
@@ -37,7 +41,9 @@ source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone 
   sharing with expiry/password/download toggle), Shared with me, admin users & quotas,
   public `/s/:token` viewer, comments tab in Details (threads/replies/resolve), New →
   Document/Spreadsheet/Presentation templates, full-page OnlyOffice editor at
-  `/edit/$nodeId`, notification bell with unread count and mark-all-read.
+  `/edit/$nodeId`, notification bell with unread count and mark-all-read, Developers page
+  (app passwords, WebDAV mount info, API reference), PWA manifest + service worker +
+  offline shell (`/offline.html`), install prompt button.
 - **API** — Fastify 5 + SQLite (WAL + FTS5, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
   `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, copy, star, content with
   Range/ETag, versions + restore, activity), `/api/v1/uploads/*` (chunked resumable uploads +
@@ -48,7 +54,9 @@ source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone 
   (`/api/v1/nodes/:id/comments`, `/api/v1/threads/:id*`), templates
   (`/api/v1/nodes/templates`), OnlyOffice (`/api/v1/nodes/:id/onlyoffice/config|link`,
   `/api/v1/onlyoffice/files/:id`, `/api/v1/onlyoffice/callback/:id`) and notifications +
-  UnifiedPush (`/api/v1/notifications*`, `/api/v1/push/register|unregister`). Cookie
+  UnifiedPush (`/api/v1/notifications*`, `/api/v1/push/register|unregister`), app passwords
+  (`/api/v1/tokens*`), OpenAPI (`/api/v1/openapi.json`, `/api/v1/docs`) and WebDAV at `/dav/*`.
+  Cookie
   sessions for the web, Bearer device sessions for the Android app. In-process hourly
   maintenance sweep purges expired trash, expired upload staging and unreferenced blobs.
 - **Android** — native Kotlin + Jetpack Compose client (`apps/android`, `dev.xeroneon.drivex`):

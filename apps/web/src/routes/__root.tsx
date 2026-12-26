@@ -4,6 +4,7 @@ import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanst
 import tokensCss from '@drivex/ui/tokens.css?url'
 import type * as React from 'react'
 import appCss from '~/styles/app.css?url'
+import { PwaEffects } from '~/components/PwaInstall'
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -15,11 +16,16 @@ export const Route = createRootRouteWithContext<{
       { name: 'theme-color', content: '#09090d' },
       { title: 'DriveX' },
       { name: 'description', content: 'Your own private file drive.' },
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-title', content: 'DriveX' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
     ],
     links: [
       { rel: 'stylesheet', href: tokensCss },
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'manifest', href: '/manifest.webmanifest' },
+      { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
     ],
   }),
   component: RootComponent,
@@ -40,6 +46,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <PwaEffects />
         {children}
         <Scripts />
       </body>

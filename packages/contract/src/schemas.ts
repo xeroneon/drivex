@@ -524,6 +524,29 @@ export const pushRegisterResponseSchema = okEnvelope(z.object({ id: z.string() }
 export const pushUnregisterRequestSchema = z.object({ endpoint: z.string().min(1).max(1000) })
 export const pushUnregisterResponseSchema = okEnvelope(z.object({ removed: z.boolean() }))
 
+// ── M6: app passwords / API tokens ──────────────────────────────────────────
+export const apiTokenScopeSchema = z.enum(['webdav', 'api'])
+export const apiTokenSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  scopes: z.array(apiTokenScopeSchema),
+  createdAt: isoTimestampSchema,
+  lastUsedAt: isoTimestampSchema.nullable(),
+})
+export const apiTokensDataSchema = z.object({ tokens: z.array(apiTokenSchema) })
+export const apiTokensResponseSchema = okEnvelope(apiTokensDataSchema)
+export const createApiTokenRequestSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  scopes: z.array(apiTokenScopeSchema).min(1).max(2).default(['webdav', 'api']),
+})
+export const createdApiTokenSchema = z.object({
+  token: z.string(),
+  apiToken: apiTokenSchema,
+})
+export const createApiTokenResponseSchema = okEnvelope(createdApiTokenSchema)
+export const revokeApiTokenDataSchema = z.object({ id: z.string(), revoked: z.literal(true) })
+export const revokeApiTokenResponseSchema = okEnvelope(revokeApiTokenDataSchema)
+
 // ── Inferred types ───────────────────────────────────────────────────────────
 export type ApiError = z.infer<typeof apiErrorSchema>
 export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>
@@ -625,3 +648,10 @@ export type NotificationsData = z.infer<typeof notificationsDataSchema>
 export type NotificationsResponse = z.infer<typeof notificationsResponseSchema>
 export type PushRegisterRequest = z.infer<typeof pushRegisterRequestSchema>
 export type PushUnregisterRequest = z.infer<typeof pushUnregisterRequestSchema>
+export type ApiTokenScope = z.infer<typeof apiTokenScopeSchema>
+export type ApiTokenSummary = z.infer<typeof apiTokenSchema>
+export type ApiTokensData = z.infer<typeof apiTokensDataSchema>
+export type ApiTokensResponse = z.infer<typeof apiTokensResponseSchema>
+export type CreateApiTokenRequest = z.infer<typeof createApiTokenRequestSchema>
+export type CreatedApiToken = z.infer<typeof createdApiTokenSchema>
+export type RevokeApiTokenResponse = z.infer<typeof revokeApiTokenResponseSchema>

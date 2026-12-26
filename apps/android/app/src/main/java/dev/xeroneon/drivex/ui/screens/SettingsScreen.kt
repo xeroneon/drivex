@@ -182,6 +182,19 @@ fun SettingsScreen(controller: DriveXController) {
                 }
             }
 
+            SettingsCard {
+                Text("App passwords & WebDAV", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Create app passwords for WebDAV mounts (Finder, Explorer, rclone at ${session.origin}/dav/) and REST API scripts.",
+                    color = colors.textSubtle,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                PillButton(label = "App passwords", onClick = { controller.openAppPasswords() }, primary = true)
+            }
+
             if (session.me.user.role == "admin") {
                 SettingsCard {
                     Text("Administration", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)

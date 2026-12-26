@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.3.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.4.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -157,7 +157,37 @@ TanStack Start web app — talk to one versioned API through one origin.
   mark read; OnlyOffice reachable at https://office.xeroneon.dev (tunnel ingress + CNAME)
   with API→DS internal URL `http://192.168.1.108:8435`; tower JWT secret stored root-only at
   `/mnt/user/appdata/drivex/onlyoffice.env` (not in repo). Release `android-v1.3.0`.
-- **Next:** M7 — WebDAV, app tokens / PWA, mounts/agent/shared drives.
+- **M6 — shipped 2026-12-25.** Web access anywhere (API + web + Android). DB: additive
+  `api_tokens` (`id, user_id, name, token_hash UNIQUE, scopes, last_used_at, created_at,
+  revoked_at`). Tokens use the `dx_` prefix, are shown once and stored as SHA-256; scopes are
+  `webdav` and/or `api`. Auth: `Authorization: Bearer dx_…` authenticates REST API calls with
+  the `api` scope (never interactive sessions: cannot mint tokens, list sessions or log out),
+  HTTP Basic `email + dx_…` with the `webdav` scope authenticates `/dav`. API routes:
+  `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/:id` (interactive session only),
+  `GET /api/v1/openapi.json` and `/api/v1/docs` (generated OpenAPI 3.0 description).
+  WebDAV gateway `/dav/` (custom Fastify methods registered with `addHttpMethod`, raw-body
+  encapsulated plugin scope): OPTIONS advertises DAV 1,2; PROPFIND depth 0/1 root
+  (`/dav/` → drives) and drive paths; GET/HEAD with Range/ETag; PUT creates a node or adds a
+  new version (`WebDAV upload`); MKCOL creates folders; MOVE/COPY with Destination +
+  Overwrite rules; DELETE moves to trash; LOCK/UNLOCK are accepted no-ops. Paths are
+  `/dav/<drive name>/...`; effective ACLs use `nodeAccess` (viewer read-only, editor write).
+  Web: sidebar **Developers** page (`/developers`) with WebDAV URL/username/copy-URL, app
+  password create modal (scopes, secret shown once with copy), token list + revoke, REST
+  curl examples and API reference table from OpenAPI. PWA: `manifest.webmanifest` + PNG icons
+  (192/512/maskable/apple-touch), service worker `/sw.js` (versioned caches, network-first
+  navigation with static `/offline.html` fallback, asset caching, API/DAV excluded), install
+  button when `beforeinstallprompt` fires, root meta/manifest links. Caddy forwards `/dav`
+  and `/dav/*` to the API and serves `/sw.js` with `Cache-Control: no-store` (Cloudflare was
+  caching it for 4h). Android v1.4.0: Settings → App passwords & WebDAV screen
+  (`AppPasswordsScreen`, `Screen.AppPasswords`), list/create/revoke tokens + copy WebDAV URL
+  and one-time secret. Tests: **162 TS** (core 35, contract 33, db 18, web 10, api 66) +
+  **36 Android JVM** (including `api-tokens` contract fixtures). Live QA: Developers page
+  create/revoke token; curl WebDAV PROPFIND/MKCOL/PUT/GET over Cloudflare; rclone `lsd`,
+  `copyto` and `cat` against `https://drive.xeroneon.dev/dav/`; Bearer `dx_` token on
+  `/api/v1/auth/me`; revoked token 401 for both WebDAV and API; Chrome PWA manifest no
+  errors, `installabilityErrors: []`, service worker active, shell cache present, true
+  offline navigation rendered the cached `/offline.html` screen. Release `android-v1.4.0`.
+- **Next:** M7 — mounts/agent/shared drives (local mounted volumes, `drivex-agent`, shared drives).
 
 ---
 

@@ -50,3 +50,12 @@ export function newSessionToken(): string {
 export function newLinkToken(): string {
   return `dxl_${randomBytes(24).toString('base64url')}`
 }
+
+/**
+ * App password / REST API token (docs/PLAN.md §4.1, §5.10). Returned once to
+ * the user; only its SHA-256 hash is stored. `dx_` distinguishes it from a
+ * device session bearer (`dxs_`).
+ */
+export function newApiToken(): string {
+  return `dx_${randomBytes(32).toString('base64url')}`
+}

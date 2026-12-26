@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  ApiTokenSummary,
   Comment,
   CommentThread,
   NodeSummary,
@@ -11,6 +12,7 @@ import type {
 } from '@drivex/contract'
 import type {
   ActivityRecord,
+  ApiTokenRecord,
   CommentRecord,
   CommentThreadRecord,
   NodeRecord,
@@ -136,5 +138,16 @@ export function serializeNotification(record: NotificationRecord): NotificationI
     createdAt: iso(record.createdAt),
     readAt: record.readAt === null ? null : iso(record.readAt),
     actor: record.actor,
+  }
+}
+
+
+export function serializeApiToken(token: ApiTokenRecord): ApiTokenSummary {
+  return {
+    id: token.id,
+    name: token.name,
+    scopes: token.scopes,
+    createdAt: iso(token.createdAt),
+    lastUsedAt: token.lastUsedAt === null ? null : iso(token.lastUsedAt),
   }
 }

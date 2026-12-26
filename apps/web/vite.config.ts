@@ -9,6 +9,7 @@ export default defineConfig({
       // Same-origin in production (Caddy splits /api -> api). In dev Vite
       // forwards /api to the local API keeping the Host header intact.
       '/api': { target: 'http://127.0.0.1:3201', changeOrigin: false },
+      '/dav': { target: 'http://127.0.0.1:3201', changeOrigin: false },
     },
   },
   resolve: { tsconfigPaths: true },
