@@ -57,6 +57,7 @@ import type {
   RevokeResponse,
   SearchData,
   SessionsData,
+  TakeoutImportData,
   SignupRequest,
   SortField,
   SortOrder,
@@ -190,6 +191,38 @@ export function apiRevokeSession(id: string): Promise<RevokeResponse> {
   return apiRequest<{ id: string }>(`/api/v1/auth/sessions/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   }).then((data) => ({ ok: true as const, data }))
+}
+
+export async function importTakeoutZip(parentId: string, file: File): Promise<TakeoutImportData> {
+  let res: Response
+  try {
+    res = await fetch(`/api/v1/import/takeout?parentId=${encodeURIComponent(parentId)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/zip' },
+      credentials: 'same-origin',
+      body: file,
+    })
+  } catch {
+    throw new ApiClientError(0, {
+      code: 'network_error',
+      message: 'Could not reach the DriveX server. Check your connection and try again.',
+    })
+  }
+  let payload: unknown = null
+  try {
+    payload = await res.json()
+  } catch {
+    payload = null
+  }
+  if (payload && typeof payload === 'object' && 'ok' in payload) {
+    const envelope = payload as { ok: boolean; data?: unknown; error?: ApiError }
+    if (envelope.ok === true) return envelope.data as TakeoutImportData
+    if (envelope.error) throw new ApiClientError(res.status, envelope.error)
+  }
+  throw new ApiClientError(res.status, {
+    code: 'unexpected_response',
+    message: `Unexpected response from the server (${res.status}).`,
+  })
 }
 
 // ── Files (M1) ───────────────────────────────────────────────────────────────

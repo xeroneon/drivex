@@ -52,6 +52,7 @@ export function buildOpenApiDocument(config: ApiConfig): Record<string, unknown>
     { method: 'post', path: '/api/v1/nodes/templates', summary: 'Create a blank Document/Spreadsheet/Presentation', auth: 'api' },
     { method: 'post', path: '/api/v1/nodes/{id}/onlyoffice/config', summary: 'Signed OnlyOffice editor config', auth: 'api' },
     { method: 'post', path: '/api/v1/uploads', summary: 'Start a resumable upload', auth: 'api' },
+    { method: 'post', path: '/api/v1/import/takeout', summary: 'Import a Google Takeout ZIP archive into a folder', auth: 'session' },
     { method: 'put', path: '/api/v1/uploads/{id}', summary: 'Append a chunk (raw body, Content-Range)', auth: 'api' },
     { method: 'post', path: '/api/v1/uploads/{id}/complete', summary: 'Finish an upload (hash + node)', auth: 'api' },
     { method: 'delete', path: '/api/v1/uploads/{id}', summary: 'Cancel a pending upload', auth: 'api' },

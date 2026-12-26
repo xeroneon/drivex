@@ -12,6 +12,7 @@ import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
   DocumentIcon,
+  DownloadIcon,
   FolderIcon,
   FolderPlusIcon,
   KeyIcon,
@@ -174,6 +175,18 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                 >
                   <FolderIcon size={15} />
                   Upload folder
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dx-menu-item"
+                  onClick={() => {
+                    setNewMenuOpen(false)
+                    folderActions.importTakeout()
+                  }}
+                >
+                  <DownloadIcon size={15} />
+                  Import Google Takeout
                 </button>
                 <div className="dx-new-menu-sep" role="separator" />
                 <button

@@ -6,7 +6,7 @@ import { ShareDialog } from '../ShareDialog'
 import { useMe } from '~/hooks/useAuth'
 import { createTemplate } from '~/lib/api'
 import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
-import { ApiClientError, nodeContentUrl } from '~/lib/api'
+import { ApiClientError, importTakeoutZip, nodeContentUrl } from '~/lib/api'
 import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
 import {
@@ -95,6 +95,8 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const gridRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const folderInputRef = useRef<HTMLInputElement | null>(null)
+  const takeoutInputRef = useRef<HTMLInputElement | null>(null)
+  const [takeoutBusy, setTakeoutBusy] = useState(false)
   const sortMenuRef = useRef<HTMLDivElement | null>(null)
   const dragDepth = useRef(0)
 
@@ -166,6 +168,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       },
       uploadFiles: () => fileInputRef.current?.click(),
       uploadFolder: () => folderInputRef.current?.click(),
+      importTakeout: () => takeoutInputRef.current?.click(),
       newDocument: () => makeTemplate('doc'),
       newSpreadsheet: () => makeTemplate('sheet'),
       newPresentation: () => makeTemplate('slide'),
@@ -510,6 +513,32 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
     queueFiles(files)
   }
 
+  async function handleTakeoutInput(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || readOnly || takeoutBusy) return
+    if (!/\.zip$/i.test(file.name) && file.type !== 'application/zip' && file.type !== 'application/x-zip-compressed') {
+      toast('Choose a Google Takeout .zip archive.', 'error')
+      return
+    }
+    setTakeoutBusy(true)
+    toast(`Importing “${file.name}”… large Takeout archives can take a few minutes.`, 'info')
+    try {
+      const result = await importTakeoutZip(nodeId, file)
+      toast(
+        `Imported ${result.files} ${result.files === 1 ? 'file' : 'files'} and ${result.folders} ${result.folders === 1 ? 'folder' : 'folders'}${result.skipped ? ` · ${result.skipped} skipped` : ''}`,
+        'success',
+      )
+      for (const key of ['nodes', 'storage', 'search', 'recent', 'activity']) {
+        void queryClient.invalidateQueries({ queryKey: [key] })
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not import that Takeout archive.', 'error')
+    } finally {
+      setTakeoutBusy(false)
+    }
+  }
+
   function onDragEnter(event: DragEvent<HTMLDivElement>) {
     if (readOnly || !hasFiles(event.dataTransfer)) return
     event.preventDefault()
@@ -621,6 +650,15 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
         aria-hidden="true"
         onChange={handleFolderInput}
         {...({ webkitdirectory: '' } as Record<string, string>)}
+      />
+      <input
+        ref={takeoutInputRef}
+        type="file"
+        accept=".zip,application/zip"
+        className="dx-visually-hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleTakeoutInput}
       />
 
       <header className="dx-page-head">

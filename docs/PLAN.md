@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** (Android v1.10.0; web/API unchanged from M8.4)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** (web/API; Android v1.10.0 current)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -382,6 +382,28 @@ TanStack Start web app — talk to one versioned API through one origin.
   (~15 min minimum). Android **v1.10.0** release 173/asset 155: `drivex-native-v1.10.0.apk`
   9,866,342 B, SHA-256 `c28a9ad491fe141e1a21f8a9fb0eaf14d92c21f93e7a3836fb232d9f53f9ba62`,
   versionCode 11000, same cert; anonymously re-downloaded and verified.
+
+- **M8.7 — Google Takeout ZIP import (2026-12-26).** New `apps/api/src/takeout.ts` classic ZIP
+  central-directory reader + streaming entry extractor (`stored`/`deflate`, encrypted/unsupported
+  methods skipped, byte-cap limiter, rejects ZIP64) and `relativeTakeoutPath` (strips leading
+  `Takeout/` then `Drive/`/`Google Drive/`, rejects traversal, skips `archive_browser.html`,
+  `__MACOSX`, `.DS_Store`, `Thumbs.db`, `desktop.ini`). `POST /api/v1/import/takeout?parentId=…`
+  (raw ZIP stream, max upload cap, defaults to personal root) validates write access/read-only
+  mount, precomputes quota from central-directory sizes (403 `quota_exceeded` before creating),
+  extracts/stores blobs, creates folders/files with `(2)` name dedupe, records activity and
+  `import.takeout` audit, and indexes text (`indexNodeContent`). Contract adds
+  `takeoutImportDataSchema`/`TakeoutImportData`; OpenAPI lists the endpoint. Web API helper
+  `importTakeoutZip`, `FolderActions.importTakeout`, AppShell New → **Import Google Takeout**,
+  FolderBrowser hidden `.zip` input with progress/result/error toasts and cache invalidation.
+  Tests: **189 TS** (core 35, contract 33, db 18, web 12, api 87, agent 4) + Android JVM 37,
+  including `m8-takeout.test.ts` (stored/deflated entries, junk skipping, empty folders,
+  structure, content/search, re-import dedupe, non-ZIP 400, quota 403 with no files). Live QA on
+  Tower: temp user imported Python-built deflate Takeout ZIP (2 files/2 folders/3 skipped),
+  verified structure/nested file/search hit and second-import dedupe; QA user/audit removed.
+  Web bundle + OpenAPI verified live. No Android changes (v1.10.0 remains current; imported
+  files are visible via the normal client). Limits: classic non-ZIP64 archives only (Takeout
+  split parts must be imported one by one), raw ZIP must fit max upload bytes and quota; Google
+  Docs exports are imported in whatever format Takeout produced; no JSON sidecar conversion.
 
 ---
 

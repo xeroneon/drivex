@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M8 (admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 (admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload shipped; M7 server-wide storage done).** Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -25,6 +25,8 @@ password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Sear
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
 versions/activity, storage overview, offline folder cache.
+**M8 adds Google Takeout import:** web **New → Import Google Takeout** streams a Takeout ZIP to `POST /api/v1/import/takeout?parentId=…`, strips `Takeout/Drive/` (or the archive’s top structure), recreates folders/files with name dedupe, checks quota up front, skips `archive_browser.html`, `__MACOSX`, `.DS_Store`, and indexes imported file contents for search. Raw ZIP body; classic ZIP (non-ZIP64) up to the upload cap.
+
 **M8 adds Android camera auto-upload:** turn it on in Settings to upload new photos/videos (added after enabling) into My Drive / Camera Uploads, with a foreground app check loop, a persisted ~15-minute JobScheduler background check, a “Check now” action, and Android 13+ photo/video permissions.
 
 **M8 adds Android folder uploads:** DriveX → Upload → Folder opens Android's system folder picker, recreates the folder tree on the server via the API, copies files while the SAF grant is live, and queues them through the resumable uploader (empty folders included).

@@ -5,6 +5,7 @@ export type FolderActions = {
   newFolder: () => void
   uploadFiles: () => void
   uploadFolder: () => void
+  importTakeout: () => void
   newDocument: () => void
   newSpreadsheet: () => void
   newPresentation: () => void

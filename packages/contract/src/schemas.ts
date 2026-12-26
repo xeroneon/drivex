@@ -143,6 +143,13 @@ export const twoFactorSetupSchema = z.object({
   recoveryCodes: z.array(z.string()),
 })
 export const twoFactorEnabledSchema = z.object({ enabled: z.boolean() })
+export const takeoutImportDataSchema = z.object({
+  parentId: z.string(),
+  folders: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+})
 
 export const meDataSchema = z.object({
   user: publicUserSchema,
@@ -644,6 +651,7 @@ export type LoginResult = z.infer<typeof loginResultSchema>
 export type TwoFactorStatus = z.infer<typeof twoFactorStatusSchema>
 export type TwoFactorSetup = z.infer<typeof twoFactorSetupSchema>
 export type TwoFactorEnabled = z.infer<typeof twoFactorEnabledSchema>
+export type TakeoutImportData = z.infer<typeof takeoutImportDataSchema>
 export type AuthData = z.infer<typeof authDataSchema>
 export type AuthResponse = z.infer<typeof authResponseSchema>
 export type MeData = z.infer<typeof meDataSchema>

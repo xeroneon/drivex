@@ -65,6 +65,7 @@ import { registerTemplateRoutes } from './routes/templates.ts'
 import { registerContentRoutes } from './routes/content.ts'
 import { registerDiscoveryRoutes } from './routes/discovery.ts'
 import { registerPublicLinkRoutes } from './routes/links.ts'
+import { registerImportRoutes } from './routes/import.ts'
 import { registerNodeRoutes } from './routes/nodes.ts'
 import { registerSharingRoutes } from './routes/sharing.ts'
 import { registerTokenRoutes } from './routes/tokens.ts'
@@ -619,6 +620,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
 
   // ── Files (M1) ────────────────────────────────────────────────────────────
   registerNodeRoutes(app, deps)
+  registerImportRoutes(app, deps)
   registerContentRoutes(app, deps)
   registerUploadRoutes(app, deps)
   registerDiscoveryRoutes(app, deps)
