@@ -1,6 +1,8 @@
 import type {
+  ActivityData,
   ApiError,
   AuthData,
+  CopyNodeRequest,
   CreateNodeRequest,
   CreateUploadRequest,
   ListNodesData,
@@ -8,14 +10,19 @@ import type {
   LogoutResponse,
   MeData,
   NodeDetailData,
+  NodeListData,
   NodeSummary,
   RevokeResponse,
+  SearchData,
   SignupRequest,
   SortField,
   SortOrder,
+  StarData,
+  StorageOverviewData,
   TrashData,
   UpdateNodeRequest,
   UploadStatus,
+  VersionsData,
 } from '@drivex/contract'
 
 export class ApiClientError extends Error {
@@ -166,6 +173,75 @@ export function restoreNode(id: string): Promise<{ node: NodeSummary }> {
 
 export function fetchTrash(signal?: AbortSignal): Promise<TrashData> {
   return apiRequest<TrashData>('/api/v1/trash', { signal })
+}
+
+// ── Discovery (M3) ───────────────────────────────────────────────────────────
+
+export function setNodeStar(id: string, starred: boolean): Promise<StarData> {
+  return apiRequest<StarData>(`/api/v1/nodes/${encodeURIComponent(id)}/star`, {
+    method: starred ? 'POST' : 'DELETE',
+  })
+}
+
+export function fetchStarred(signal?: AbortSignal): Promise<NodeListData> {
+  return apiRequest<NodeListData>('/api/v1/starred', { signal })
+}
+
+export function fetchRecent(signal?: AbortSignal): Promise<NodeListData> {
+  return apiRequest<NodeListData>('/api/v1/recent', { signal })
+}
+
+export function searchNodes(q: string, signal?: AbortSignal): Promise<SearchData> {
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  return apiRequest<SearchData>(`/api/v1/search${params.toString() ? `?${params.toString()}` : ''}`, {
+    signal,
+  })
+}
+
+export function fetchStorageOverview(signal?: AbortSignal): Promise<StorageOverviewData> {
+  return apiRequest<StorageOverviewData>('/api/v1/storage', { signal })
+}
+
+export function copyNode(id: string, body: CopyNodeRequest = {}): Promise<{ node: NodeSummary }> {
+  return apiRequest<{ node: NodeSummary }>(`/api/v1/nodes/${encodeURIComponent(id)}/copy`, {
+    method: 'POST',
+    body,
+  })
+}
+
+export function deleteNodeForever(id: string): Promise<{ id: string; deleted: boolean }> {
+  return apiRequest<{ id: string; deleted: boolean }>(
+    `/api/v1/nodes/${encodeURIComponent(id)}/permanent`,
+    { method: 'DELETE' },
+  )
+}
+
+export function emptyTrash(): Promise<{ deleted: number }> {
+  return apiRequest<{ deleted: number }>('/api/v1/trash/empty', { method: 'POST' })
+}
+
+export function fetchVersions(id: string, signal?: AbortSignal): Promise<VersionsData> {
+  return apiRequest<VersionsData>(`/api/v1/nodes/${encodeURIComponent(id)}/versions`, { signal })
+}
+
+export function restoreVersion(id: string, version: number): Promise<{ node: NodeSummary }> {
+  return apiRequest<{ node: NodeSummary }>(
+    `/api/v1/nodes/${encodeURIComponent(id)}/versions/${version}/restore`,
+    { method: 'POST' },
+  )
+}
+
+export function versionContentUrl(
+  id: string,
+  version: number,
+  disposition: 'inline' | 'attachment' = 'attachment',
+): string {
+  return `/api/v1/nodes/${encodeURIComponent(id)}/versions/${version}/content?disposition=${disposition}`
+}
+
+export function fetchActivity(id: string, signal?: AbortSignal): Promise<ActivityData> {
+  return apiRequest<ActivityData>(`/api/v1/nodes/${encodeURIComponent(id)}/activity`, { signal })
 }
 
 /** Same-origin URL that streams a file's content (safe to use in img/video/src). */

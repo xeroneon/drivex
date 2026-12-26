@@ -114,4 +114,40 @@ export const SCHEMA_SQL: string[] = [
     expires_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_uploads_user ON uploads(user_id)`,
+  // ── M3 discovery: stars, recent, activity, search, jobs ────────────────────
+  `CREATE TABLE IF NOT EXISTS stars (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, node_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_stars_node ON stars(node_id)`,
+  `CREATE TABLE IF NOT EXISTS recent (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    accessed_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, node_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_recent_user ON recent(user_id, accessed_at)`,
+  `CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    node_id TEXT NOT NULL,
+    actor_id TEXT,
+    action TEXT NOT NULL,
+    detail_json TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_activity_node ON activity(node_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'queued',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    run_after INTEGER NOT NULL,
+    started_at INTEGER,
+    finished_at INTEGER,
+    error TEXT
+  )`,
+  `CREATE VIRTUAL TABLE IF NOT EXISTS node_fts USING fts5(node_id UNINDEXED, name, text, tokenize='unicode61')`,
 ]

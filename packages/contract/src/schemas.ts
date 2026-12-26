@@ -145,6 +145,8 @@ export const nodeSummarySchema = z.object({
   modifiedAt: isoTimestampSchema,
   trashedAt: isoTimestampSchema.nullable(),
   inTrash: z.boolean(),
+  /** Whether the signed-in caller has starred this node. */
+  starred: z.boolean(),
 })
 export const breadcrumbItemSchema = z.object({ id: z.string(), name: z.string() })
 
@@ -187,8 +189,89 @@ export const nodeActionResponseSchema = okEnvelope(z.object({ node: nodeSummaryS
 export const deleteNodeDataSchema = z.object({ id: z.string(), trashed: z.boolean() })
 export const deleteNodeResponseSchema = okEnvelope(deleteNodeDataSchema)
 
-export const trashDataSchema = z.object({ items: z.array(nodeSummarySchema) })
+export const trashDataSchema = z.object({
+  items: z.array(nodeSummarySchema),
+  /** Days a trashed item is kept before automatic purge. */
+  retentionDays: z.number().int().positive(),
+})
 export const trashResponseSchema = okEnvelope(trashDataSchema)
+
+// ── Discovery (M3): star, copy, forever-delete, versions, activity, search ───
+export const starDataSchema = z.object({ id: z.string(), starred: z.boolean() })
+export const starResponseSchema = okEnvelope(starDataSchema)
+
+export const copyNodeRequestSchema = z
+  .object({
+    name: z.string().min(1).max(255).optional(),
+    parentId: z.string().min(1).optional(),
+  })
+  .optional()
+export const copyNodeResponseSchema = okEnvelope(z.object({ node: nodeSummarySchema }))
+
+export const deleteForeverDataSchema = z.object({ id: z.string(), deleted: z.boolean() })
+export const deleteForeverResponseSchema = okEnvelope(deleteForeverDataSchema)
+
+export const emptyTrashDataSchema = z.object({ deleted: z.number().int().nonnegative() })
+export const emptyTrashResponseSchema = okEnvelope(emptyTrashDataSchema)
+
+export const versionSummarySchema = z.object({
+  id: z.string(),
+  version: z.number().int().positive(),
+  sizeBytes: z.number().int().nonnegative(),
+  mime: z.string().nullable(),
+  createdBy: z.string(),
+  createdByName: z.string().nullable(),
+  createdAt: isoTimestampSchema,
+  note: z.string().nullable(),
+  current: z.boolean(),
+})
+export const versionsDataSchema = z.object({ versions: z.array(versionSummarySchema) })
+export const versionsResponseSchema = okEnvelope(versionsDataSchema)
+export const restoreVersionResponseSchema = okEnvelope(z.object({ node: nodeSummarySchema }))
+
+export const activityActorSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  email: z.string(),
+})
+export const activityItemSchema = z.object({
+  id: z.number().int(),
+  action: z.string(),
+  detail: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: isoTimestampSchema,
+  actor: activityActorSchema.nullable(),
+})
+export const activityDataSchema = z.object({ items: z.array(activityItemSchema) })
+export const activityResponseSchema = okEnvelope(activityDataSchema)
+
+export const nodeListDataSchema = z.object({ items: z.array(nodeSummarySchema) })
+export const starredResponseSchema = okEnvelope(nodeListDataSchema)
+export const recentResponseSchema = okEnvelope(nodeListDataSchema)
+
+export const searchQuerySchema = z.object({
+  q: z.string().max(500).optional(),
+})
+export const searchDataSchema = z.object({
+  items: z.array(nodeSummarySchema),
+  query: z.string(),
+  errors: z.array(z.string()),
+})
+export const searchResponseSchema = okEnvelope(searchDataSchema)
+
+export const storageOverviewDataSchema = z.object({
+  usedBytes: z.number().int().nonnegative(),
+  quotaBytes: z.number().int().nonnegative(),
+  trashedBytes: z.number().int().nonnegative(),
+  versionsBytes: z.number().int().nonnegative(),
+  fileCount: z.number().int().nonnegative(),
+  folderCount: z.number().int().nonnegative(),
+  trashedCount: z.number().int().nonnegative(),
+  disk: z.object({
+    totalBytes: z.number().int().nonnegative(),
+    freeBytes: z.number().int().nonnegative(),
+  }),
+})
+export const storageOverviewResponseSchema = okEnvelope(storageOverviewDataSchema)
 
 // ── Uploads ──────────────────────────────────────────────────────────────────
 export const createUploadRequestSchema = z.object({
@@ -196,6 +279,8 @@ export const createUploadRequestSchema = z.object({
   name: z.string().min(1).max(255),
   sizeBytes: z.number().int().nonnegative(),
   mime: z.string().max(255).optional(),
+  /** When set, the completed upload becomes a new version of this file node. */
+  replaceNodeId: z.string().min(1).optional(),
 })
 export const uploadStatusSchema = z.object({
   id: z.string(),
@@ -249,6 +334,26 @@ export type CreateNodeRequest = z.infer<typeof createNodeRequestSchema>
 export type UpdateNodeRequest = z.infer<typeof updateNodeRequestSchema>
 export type NodeActionResponse = z.infer<typeof nodeActionResponseSchema>
 export type DeleteNodeResponse = z.infer<typeof deleteNodeResponseSchema>
+export type StarData = z.infer<typeof starDataSchema>
+export type StarResponse = z.infer<typeof starResponseSchema>
+export type CopyNodeRequest = z.infer<typeof copyNodeRequestSchema>
+export type CopyNodeResponse = z.infer<typeof copyNodeResponseSchema>
+export type DeleteForeverResponse = z.infer<typeof deleteForeverResponseSchema>
+export type EmptyTrashResponse = z.infer<typeof emptyTrashResponseSchema>
+export type VersionSummary = z.infer<typeof versionSummarySchema>
+export type VersionsData = z.infer<typeof versionsDataSchema>
+export type VersionsResponse = z.infer<typeof versionsResponseSchema>
+export type RestoreVersionResponse = z.infer<typeof restoreVersionResponseSchema>
+export type ActivityItem = z.infer<typeof activityItemSchema>
+export type ActivityData = z.infer<typeof activityDataSchema>
+export type ActivityResponse = z.infer<typeof activityResponseSchema>
+export type NodeListData = z.infer<typeof nodeListDataSchema>
+export type StarredResponse = z.infer<typeof starredResponseSchema>
+export type RecentResponse = z.infer<typeof recentResponseSchema>
+export type SearchData = z.infer<typeof searchDataSchema>
+export type SearchResponse = z.infer<typeof searchResponseSchema>
+export type StorageOverviewData = z.infer<typeof storageOverviewDataSchema>
+export type StorageOverviewResponse = z.infer<typeof storageOverviewResponseSchema>
 export type TrashData = z.infer<typeof trashDataSchema>
 export type TrashResponse = z.infer<typeof trashResponseSchema>
 export type CreateUploadRequest = z.infer<typeof createUploadRequestSchema>

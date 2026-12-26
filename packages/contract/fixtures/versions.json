@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "data": {
+    "versions": [
+      {
+        "id": "ver_a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "version": 2,
+        "sizeBytes": 1400,
+        "mime": "text/markdown",
+        "createdBy": "usr_a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "createdByName": "Jane Doe",
+        "createdAt": "2026-12-25T22:05:00.000Z",
+        "note": "New version",
+        "current": true
+      },
+      {
+        "id": "ver_b2c3d4e5f60718293a4b5c6d7e8f90a1",
+        "version": 1,
+        "sizeBytes": 1234,
+        "mime": "text/markdown",
+        "createdBy": "usr_a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "createdByName": "Jane Doe",
+        "createdAt": "2026-12-25T22:02:00.000Z",
+        "note": null,
+        "current": false
+      }
+    ]
+  }
+}

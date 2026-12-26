@@ -119,3 +119,4 @@ All variables are documented in [.env.example](../.env.example). Highlights:
 | `DRIVEX_MAX_UPLOAD_BYTES` | `5242880` (5 MiB) | Per-file upload cap enforced before an upload session starts |
 | `DRIVEX_UPLOAD_CHUNK_BYTES` | `4194304` (4 MiB) | Chunk size advertised to clients (clamped 16 KiB–64 MiB) |
 | `DRIVEX_UPLOAD_TTL_HOURS` | `24` | Unfinished upload sessions (and their temp parts) expire after this |
+| `DRIVEX_TRASH_RETENTION_DAYS` | `30` | Trashed items older than this are purged by the hourly maintenance sweep (blob GC follows after 24 h grace) |

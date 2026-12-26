@@ -9,6 +9,10 @@ sealed interface Screen {
     data class Move(val nodeIds: List<String>, val sourceFolderId: String) : Screen
     data object Trash : Screen
     data object Settings : Screen
+    data object Starred : Screen
+    data object Recent : Screen
+    data object Search : Screen
+    data class Details(val node: NodeSummary) : Screen
 }
 
 /** Pure navigation stack: back pops, opening a folder reuses an existing ancestor. */

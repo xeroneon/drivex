@@ -13,7 +13,8 @@
       "createdAt": "2026-12-25T22:02:00.000Z",
       "modifiedAt": "2026-12-25T22:02:00.000Z",
       "trashedAt": null,
-      "inTrash": false
+      "inTrash": false,
+      "starred": false
     }
   }
 }

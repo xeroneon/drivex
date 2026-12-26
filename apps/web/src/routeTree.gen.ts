@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppRecentRouteImport } from './routes/_app/recent'
+import { Route as AppSearchRouteImport } from './routes/_app/search'
+import { Route as AppStarredRouteImport } from './routes/_app/starred'
 import { Route as AppTrashRouteImport } from './routes/_app/trash'
 import { Route as AppFNodeIdRouteImport } from './routes/_app/f.$nodeId'
 
@@ -29,6 +32,21 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRecentRoute = AppRecentRouteImport.update({
+  id: '/recent',
+  path: '/recent',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStarredRoute = AppStarredRouteImport.update({
+  id: '/starred',
+  path: '/starred',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTrashRoute = AppTrashRouteImport.update({
   id: '/trash',
   path: '/trash',
@@ -43,11 +61,17 @@ const AppFNodeIdRoute = AppFNodeIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
+  '/recent': typeof AppRecentRoute
+  '/search': typeof AppSearchRoute
+  '/starred': typeof AppStarredRoute
   '/trash': typeof AppTrashRoute
   '/f/$nodeId': typeof AppFNodeIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/recent': typeof AppRecentRoute
+  '/search': typeof AppSearchRoute
+  '/starred': typeof AppStarredRoute
   '/trash': typeof AppTrashRoute
   '/': typeof AppIndexRoute
   '/f/$nodeId': typeof AppFNodeIdRoute
@@ -56,19 +80,39 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/recent': typeof AppRecentRoute
+  '/_app/search': typeof AppSearchRoute
+  '/_app/starred': typeof AppStarredRoute
   '/_app/trash': typeof AppTrashRoute
   '/_app/': typeof AppIndexRoute
   '/_app/f/$nodeId': typeof AppFNodeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/trash' | '/f/$nodeId'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/recent'
+    | '/search'
+    | '/starred'
+    | '/trash'
+    | '/f/$nodeId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/trash' | '/' | '/f/$nodeId'
+  to:
+    | '/login'
+    | '/recent'
+    | '/search'
+    | '/starred'
+    | '/trash'
+    | '/'
+    | '/f/$nodeId'
   id:
     | '__root__'
     | '/_app'
     | '/login'
+    | '/_app/recent'
+    | '/_app/search'
+    | '/_app/starred'
     | '/_app/trash'
     | '/_app/'
     | '/_app/f/$nodeId'
@@ -102,6 +146,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/recent': {
+      id: '/_app/recent'
+      path: '/recent'
+      fullPath: '/recent'
+      preLoaderRoute: typeof AppRecentRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/starred': {
+      id: '/_app/starred'
+      path: '/starred'
+      fullPath: '/starred'
+      preLoaderRoute: typeof AppStarredRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/trash': {
       id: '/_app/trash'
       path: '/trash'
@@ -120,12 +185,18 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppRecentRoute: typeof AppRecentRoute
+  AppSearchRoute: typeof AppSearchRoute
+  AppStarredRoute: typeof AppStarredRoute
   AppTrashRoute: typeof AppTrashRoute
   AppIndexRoute: typeof AppIndexRoute
   AppFNodeIdRoute: typeof AppFNodeIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppRecentRoute: AppRecentRoute,
+  AppSearchRoute: AppSearchRoute,
+  AppStarredRoute: AppStarredRoute,
   AppTrashRoute: AppTrashRoute,
   AppIndexRoute: AppIndexRoute,
   AppFNodeIdRoute: AppFNodeIdRoute,

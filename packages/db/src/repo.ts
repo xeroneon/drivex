@@ -3,7 +3,7 @@
  * handle explicitly (no globals) and returns camelCase records. Callers pass
  * timestamps so behaviour stays deterministic in tests.
  */
-import { newId } from '@drivex/core'
+import { newId, type SearchTypePredicate } from '@drivex/core'
 import type { Db } from './db.ts'
 import { MANAGED_VOLUME_ID } from './schema.ts'
 
@@ -92,6 +92,7 @@ export type UploadRecord = {
   tempPath: string
   status: 'pending' | 'complete'
   nodeId: string | null
+  replaceNodeId: string | null
   createdAt: number
   expiresAt: number
 }
@@ -170,6 +171,7 @@ type UploadRow = {
   temp_path: string
   status: string
   node_id: string | null
+  replace_node_id: string | null
   created_at: number
   expires_at: number
 }
@@ -251,6 +253,7 @@ const toUpload = (r: UploadRow): UploadRecord => ({
   tempPath: r.temp_path,
   status: r.status as UploadRecord['status'],
   nodeId: r.node_id,
+  replaceNodeId: r.replace_node_id ?? null,
   createdAt: r.created_at,
   expiresAt: r.expires_at,
 })
@@ -553,6 +556,7 @@ export function createFolderNode(db: Db, input: CreateFolderNodeInput): NodeReco
     input.now,
   )
   const row = db.prepare(`SELECT * FROM nodes WHERE id = ?`).get(id) as NodeRow
+  ftsIndexNode(db, id, input.name)
   return toNode(row)
 }
 
@@ -576,7 +580,11 @@ export function updateNode(db: Db, id: string, input: UpdateNodeInput): NodeReco
   }
   values.push(id)
   db.prepare(`UPDATE nodes SET ${sets.join(', ')} WHERE id = ?`).run(...values)
-  return getNode(db, id)
+  const updated = getNode(db, id)
+  if (updated && (input.name !== undefined || input.parentId !== undefined)) {
+    ftsIndexNode(db, id, updated.name)
+  }
+  return updated
 }
 
 /** True when `nodeId` is `ancestorId` itself or one of its descendants. */
@@ -702,6 +710,7 @@ export function createFileNode(db: Db, input: CreateFileNodeInput): NodeRecord {
       `INSERT INTO node_versions (id, node_id, version, blob_id, size_bytes, mime, created_by, created_at)
        VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
     ).run(newId('ver'), nodeId, input.blobId, input.sizeBytes, input.mime, input.ownerId, input.now)
+    ftsIndexNode(db, nodeId, input.name)
     const row = db.prepare(`SELECT * FROM nodes WHERE id = ?`).get(nodeId) as NodeRow
     return toNode(row)
   })
@@ -719,6 +728,7 @@ export type CreateUploadInput = {
   mime: string | null
   chunkSize: number
   tempPath: string
+  replaceNodeId?: string | null
   createdAt: number
   expiresAt: number
 }
@@ -727,8 +737,8 @@ export function createUpload(db: Db, input: CreateUploadInput): UploadRecord {
   const id = newId('up')
   db.prepare(
     `INSERT INTO uploads (id, user_id, drive_id, parent_id, name, size_bytes, mime, chunk_size,
-                          received_bytes, temp_path, status, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'pending', ?, ?)`,
+                          received_bytes, temp_path, status, replace_node_id, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'pending', ?, ?, ?)`,
   ).run(
     id,
     input.userId,
@@ -739,6 +749,7 @@ export function createUpload(db: Db, input: CreateUploadInput): UploadRecord {
     input.mime,
     input.chunkSize,
     input.tempPath,
+    input.replaceNodeId ?? null,
     input.createdAt,
     input.expiresAt,
   )
@@ -766,4 +777,641 @@ export function setUploadStatus(
 
 export function deleteUpload(db: Db, id: string): void {
   db.prepare(`DELETE FROM uploads WHERE id = ?`).run(id)
+}
+
+
+// ── M3 discovery: FTS, stars, recent, activity, versions, copy, purge ────────
+
+/** Replace a node's row in the FTS index (name is indexed; text reserved for extraction). */
+export function ftsIndexNode(db: Db, nodeId: string, name: string, text: string = ''): void {
+  db.prepare(`DELETE FROM node_fts WHERE node_id = ?`).run(nodeId)
+  db.prepare(`INSERT INTO node_fts (node_id, name, text) VALUES (?, ?, ?)`).run(nodeId, name, text)
+}
+
+export function ftsDeleteNode(db: Db, nodeId: string): void {
+  db.prepare(`DELETE FROM node_fts WHERE node_id = ?`).run(nodeId)
+}
+
+// ── Stars ────────────────────────────────────────────────────────────────────
+
+export function isNodeStarred(db: Db, userId: string, nodeId: string): boolean {
+  const row = db
+    .prepare(`SELECT 1 AS hit FROM stars WHERE user_id = ? AND node_id = ?`)
+    .get(userId, nodeId) as { hit: number } | undefined
+  return row !== undefined
+}
+
+export function starredNodeIds(db: Db, userId: string, nodeIds: string[]): Set<string> {
+  if (nodeIds.length === 0) return new Set()
+  const placeholders = nodeIds.map(() => '?').join(', ')
+  const rows = db
+    .prepare(`SELECT node_id FROM stars WHERE user_id = ? AND node_id IN (${placeholders})`)
+    .all(userId, ...nodeIds) as Array<{ node_id: string }>
+  return new Set(rows.map((row) => row.node_id))
+}
+
+export function setNodeStarred(
+  db: Db,
+  userId: string,
+  nodeId: string,
+  starred: boolean,
+  now: number,
+): boolean {
+  if (starred) {
+    db.prepare(
+      `INSERT INTO stars (user_id, node_id, created_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id, node_id) DO NOTHING`,
+    ).run(userId, nodeId, now)
+  } else {
+    db.prepare(`DELETE FROM stars WHERE user_id = ? AND node_id = ?`).run(userId, nodeId)
+  }
+  return starred
+}
+
+export function listStarredNodes(db: Db, userId: string, limit = 200): NodeRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT n.* FROM stars s
+         JOIN nodes n ON n.id = s.node_id
+         JOIN drives d ON d.id = n.drive_id
+         LEFT JOIN drive_members m ON m.drive_id = d.id AND m.user_id = ?
+        WHERE s.user_id = ? AND n.in_trash = 0 AND n.present = 1
+          AND (d.owner_id = ? OR m.user_id IS NOT NULL)
+        ORDER BY s.created_at DESC, n.name COLLATE NOCASE ASC
+        LIMIT ?`,
+    )
+    .all(userId, userId, userId, limit) as NodeRow[]
+  return rows.map(toNode)
+}
+
+// ── Recent ───────────────────────────────────────────────────────────────────
+
+export function touchRecent(db: Db, userId: string, nodeId: string, now: number): void {
+  db.prepare(
+    `INSERT INTO recent (user_id, node_id, accessed_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, node_id) DO UPDATE SET accessed_at = excluded.accessed_at`,
+  ).run(userId, nodeId, now)
+  // Keep the per-user table small (200 most recent entries).
+  db.prepare(
+    `DELETE FROM recent WHERE user_id = ? AND node_id NOT IN (
+       SELECT node_id FROM recent WHERE user_id = ? ORDER BY accessed_at DESC LIMIT 200
+     )`,
+  ).run(userId, userId)
+}
+
+export function listRecentNodes(db: Db, userId: string, limit = 50): NodeRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT n.* FROM recent r
+         JOIN nodes n ON n.id = r.node_id
+         JOIN drives d ON d.id = n.drive_id
+         LEFT JOIN drive_members m ON m.drive_id = d.id AND m.user_id = ?
+        WHERE r.user_id = ? AND n.in_trash = 0 AND n.present = 1
+          AND (d.owner_id = ? OR m.user_id IS NOT NULL)
+        ORDER BY r.accessed_at DESC
+        LIMIT ?`,
+    )
+    .all(userId, userId, userId, limit) as NodeRow[]
+  return rows.map(toNode)
+}
+
+// ── Activity ─────────────────────────────────────────────────────────────────
+
+export type ActivityRecord = {
+  id: number
+  nodeId: string
+  actorId: string | null
+  action: string
+  detail: Record<string, unknown> | null
+  createdAt: number
+  actorName: string | null
+  actorEmail: string | null
+}
+
+type ActivityRow = {
+  id: number
+  node_id: string
+  actor_id: string | null
+  action: string
+  detail_json: string | null
+  created_at: number
+  actor_name: string | null
+  actor_email: string | null
+}
+
+export function addActivity(
+  db: Db,
+  input: {
+    nodeId: string
+    actorId: string | null
+    action: string
+    detail?: Record<string, unknown> | null
+    createdAt: number
+  },
+): void {
+  db.prepare(
+    `INSERT INTO activity (node_id, actor_id, action, detail_json, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(
+    input.nodeId,
+    input.actorId,
+    input.action,
+    input.detail ? JSON.stringify(input.detail) : null,
+    input.createdAt,
+  )
+}
+
+export function listActivityForNode(db: Db, nodeId: string, limit = 50): ActivityRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT a.id, a.node_id, a.actor_id, a.action, a.detail_json, a.created_at,
+              u.display_name AS actor_name, u.email AS actor_email
+         FROM activity a
+         LEFT JOIN users u ON u.id = a.actor_id
+        WHERE a.node_id = ?
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT ?`,
+    )
+    .all(nodeId, limit) as ActivityRow[]
+  return rows.map((row) => {
+    let detail: Record<string, unknown> | null = null
+    if (row.detail_json) {
+      try {
+        const parsed = JSON.parse(row.detail_json)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          detail = parsed as Record<string, unknown>
+        }
+      } catch {
+        detail = null
+      }
+    }
+    return {
+      id: row.id,
+      nodeId: row.node_id,
+      actorId: row.actor_id,
+      action: row.action,
+      detail,
+      createdAt: row.created_at,
+      actorName: row.actor_name,
+      actorEmail: row.actor_email,
+    }
+  })
+}
+
+// ── Versions ─────────────────────────────────────────────────────────────────
+
+export type NodeVersionRecord = {
+  id: string
+  nodeId: string
+  version: number
+  blobId: string
+  sizeBytes: number
+  mime: string | null
+  createdBy: string
+  createdAt: number
+  note: string | null
+  createdByName: string | null
+  createdByEmail: string | null
+}
+
+type VersionRow = {
+  id: string
+  node_id: string
+  version: number
+  blob_id: string
+  size_bytes: number
+  mime: string | null
+  created_by: string
+  created_at: number
+  note: string | null
+  created_by_name: string | null
+  created_by_email: string | null
+}
+
+export function listNodeVersions(db: Db, nodeId: string): NodeVersionRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT v.id, v.node_id, v.version, v.blob_id, v.size_bytes, v.mime, v.created_by,
+              v.created_at, v.note,
+              u.display_name AS created_by_name, u.email AS created_by_email
+         FROM node_versions v
+         LEFT JOIN users u ON u.id = v.created_by
+        WHERE v.node_id = ?
+        ORDER BY v.version DESC`,
+    )
+    .all(nodeId) as VersionRow[]
+  return rows.map((r) => ({
+    id: r.id,
+    nodeId: r.node_id,
+    version: r.version,
+    blobId: r.blob_id,
+    sizeBytes: r.size_bytes,
+    mime: r.mime,
+    createdBy: r.created_by,
+    createdAt: r.created_at,
+    note: r.note,
+    createdByName: r.created_by_name,
+    createdByEmail: r.created_by_email,
+  }))
+}
+
+export function getNodeVersion(db: Db, nodeId: string, version: number): NodeVersionRecord | null {
+  const row = db
+    .prepare(
+      `SELECT v.id, v.node_id, v.version, v.blob_id, v.size_bytes, v.mime, v.created_by,
+              v.created_at, v.note,
+              u.display_name AS created_by_name, u.email AS created_by_email
+         FROM node_versions v
+         LEFT JOIN users u ON u.id = v.created_by
+        WHERE v.node_id = ? AND v.version = ?`,
+    )
+    .get(nodeId, version) as VersionRow | undefined
+  if (!row) return null
+  return {
+    id: row.id,
+    nodeId: row.node_id,
+    version: row.version,
+    blobId: row.blob_id,
+    sizeBytes: row.size_bytes,
+    mime: row.mime,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    note: row.note,
+    createdByName: row.created_by_name,
+    createdByEmail: row.created_by_email,
+  }
+}
+
+/**
+ * Append a new version to an existing file node (new bytes or a restore of an
+ * older version) and advance nodes.blob_id / version / modified_at.
+ */
+export function addNodeVersion(
+  db: Db,
+  input: {
+    nodeId: string
+    blobId: string
+    sizeBytes: number
+    mime: string | null
+    createdBy: string
+    now: number
+    note?: string | null
+  },
+): NodeRecord | null {
+  const tx = db.transaction((): NodeRecord | null => {
+    const node = getNode(db, input.nodeId)
+    if (!node || node.kind !== 'file') return null
+    const nextVersion = node.version + 1
+    db.prepare(
+      `INSERT INTO node_versions (id, node_id, version, blob_id, size_bytes, mime, created_by, created_at, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      newId('ver'),
+      input.nodeId,
+      nextVersion,
+      input.blobId,
+      input.sizeBytes,
+      input.mime,
+      input.createdBy,
+      input.now,
+      input.note ?? null,
+    )
+    db.prepare(
+      `UPDATE nodes SET blob_id = ?, size_bytes = ?, mime = ?, version = ?,
+                        modified_by = ?, modified_at = ?
+        WHERE id = ?`,
+    ).run(
+      input.blobId,
+      input.sizeBytes,
+      input.mime,
+      nextVersion,
+      input.createdBy,
+      input.now,
+      input.nodeId,
+    )
+    return getNode(db, input.nodeId)
+  })
+  return tx()
+}
+
+// ── Copy ─────────────────────────────────────────────────────────────────────
+
+export type CopyNodeOptions = {
+  targetParentId: string
+  /** Name for the copied root node; children keep their names. */
+  name: string
+  actorId: string
+  now: number
+}
+
+/**
+ * Copy a node (recursively for folders) into `targetParentId`. Files share the
+ * source blob; each copy gets fresh ids + version 1 rows + FTS entries.
+ */
+export function copyNodeTree(db: Db, sourceId: string, opts: CopyNodeOptions): NodeRecord | null {
+  const tx = db.transaction((): NodeRecord | null => {
+    const source = getNode(db, sourceId)
+    if (!source) return null
+    let guard = 0
+    const copyRecursive = (node: NodeRecord, parentId: string, overrideName: string | null): string => {
+      guard += 1
+      if (guard > 10000) throw new Error('copy recursion limit reached')
+      const id = newId('nd')
+      const name = overrideName ?? node.name
+      if (node.kind === 'folder') {
+        db.prepare(
+          `INSERT INTO nodes (id, drive_id, parent_id, kind, name, volume_id, version, owner_id,
+                              created_by, modified_by, created_at, modified_at)
+           VALUES (?, ?, ?, 'folder', ?, ?, 1, ?, ?, ?, ?, ?)`,
+        ).run(id, node.driveId, parentId, name, node.volumeId, opts.actorId, opts.actorId, opts.actorId, opts.now, opts.now)
+        ftsIndexNode(db, id, name)
+        const children = db
+          .prepare(`SELECT * FROM nodes WHERE parent_id = ? AND in_trash = 0 AND present = 1 ORDER BY name COLLATE NOCASE ASC`)
+          .all(node.id) as NodeRow[]
+        for (const childRow of children) {
+          copyRecursive(toNode(childRow), id, null)
+        }
+      } else {
+        db.prepare(
+          `INSERT INTO nodes (id, drive_id, parent_id, kind, name, volume_id, blob_id, mime, size_bytes,
+                              version, owner_id, created_by, modified_by, created_at, modified_at)
+           VALUES (?, ?, ?, 'file', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+        ).run(
+          id,
+          node.driveId,
+          parentId,
+          name,
+          node.volumeId,
+          node.blobId,
+          node.mime,
+          node.sizeBytes,
+          opts.actorId,
+          opts.actorId,
+          opts.actorId,
+          opts.now,
+          opts.now,
+        )
+        if (node.blobId !== null) {
+          db.prepare(
+            `INSERT INTO node_versions (id, node_id, version, blob_id, size_bytes, mime, created_by, created_at)
+             VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
+          ).run(
+            newId('ver'),
+            id,
+            node.blobId,
+            node.sizeBytes ?? 0,
+            node.mime,
+            opts.actorId,
+            opts.now,
+          )
+        }
+        ftsIndexNode(db, id, name)
+      }
+      return id
+    }
+    const newIdValue = copyRecursive(source, opts.targetParentId, opts.name)
+    return getNode(db, newIdValue)
+  })
+  return tx()
+}
+
+// ── Permanent delete / purge ─────────────────────────────────────────────────
+
+function subtreeIds(db: Db, nodeId: string): string[] {
+  const rows = db
+    .prepare(
+      `WITH RECURSIVE sub(id) AS (
+         SELECT id FROM nodes WHERE id = ?
+         UNION ALL
+         SELECT c.id FROM nodes c JOIN sub s ON c.parent_id = s.id
+       )
+       SELECT id FROM sub`,
+    )
+    .all(nodeId) as Array<{ id: string }>
+  return rows.map((row) => row.id)
+}
+
+/** Hard-delete a node and its entire subtree (rows, versions, stars, recent, FTS, activity). */
+export function deleteNodePermanently(db: Db, nodeId: string): boolean {
+  const tx = db.transaction((): boolean => {
+    const node = getNode(db, nodeId)
+    if (!node) return false
+    const ids = subtreeIds(db, nodeId)
+    const placeholders = ids.map(() => '?').join(', ')
+    db.prepare(`DELETE FROM node_fts WHERE node_id IN (${placeholders})`).run(...ids)
+    db.prepare(`DELETE FROM activity WHERE node_id IN (${placeholders})`).run(...ids)
+    db.prepare(`DELETE FROM nodes WHERE id = ?`).run(nodeId)
+    return true
+  })
+  return tx()
+}
+
+/** Empty the trash for a drive: hard-delete every top-level trashed node. */
+export function emptyTrashForDrive(db: Db, driveId: string): number {
+  const rows = db
+    .prepare(`SELECT id FROM nodes WHERE drive_id = ? AND trashed_at IS NOT NULL`)
+    .all(driveId) as Array<{ id: string }>
+  let deleted = 0
+  for (const row of rows) {
+    if (deleteNodePermanently(db, row.id)) deleted += 1
+  }
+  return deleted
+}
+
+/**
+ * Retention purge: permanently delete every trashed node whose trashed_at is
+ * at or before `cutoff` (unix ms). Returns the number of top-level nodes purged.
+ */
+export function purgeExpiredTrash(db: Db, cutoff: number): number {
+  const rows = db
+    .prepare(
+      `SELECT id FROM nodes WHERE trashed_at IS NOT NULL AND trashed_at <= ? ORDER BY trashed_at ASC`,
+    )
+    .all(cutoff) as Array<{ id: string }>
+  let purged = 0
+  for (const row of rows) {
+    if (deleteNodePermanently(db, row.id)) purged += 1
+  }
+  return purged
+}
+
+/** Pending uploads whose TTL has expired (for the maintenance sweep). */
+export function listExpiredUploads(db: Db, now: number): UploadRecord[] {
+  const rows = db
+    .prepare(`SELECT * FROM uploads WHERE status = 'pending' AND expires_at <= ?`)
+    .all(now) as UploadRow[]
+  return rows.map(toUpload)
+}
+
+/** Blobs referenced by no node and no version, older than `createdBefore`. */
+export function listUnreferencedBlobs(db: Db, createdBefore: number): BlobRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT b.sha256, b.size_bytes, b.created_at FROM blobs b
+        WHERE b.created_at < ?
+          AND NOT EXISTS (SELECT 1 FROM nodes n WHERE n.blob_id = b.sha256)
+          AND NOT EXISTS (SELECT 1 FROM node_versions v WHERE v.blob_id = b.sha256)`,
+    )
+    .all(createdBefore) as Array<{ sha256: string; size_bytes: number; created_at: number }>
+  return rows.map((row) => ({ sha256: row.sha256, sizeBytes: row.size_bytes, createdAt: row.created_at }))
+}
+
+export function deleteBlobRecord(db: Db, sha256: string): void {
+  db.prepare(`DELETE FROM blobs WHERE sha256 = ?`).run(sha256)
+}
+
+// ── Search ───────────────────────────────────────────────────────────────────
+
+export type NodeSearchFilters = {
+  driveIds: string[]
+  userId: string
+  ftsQuery?: string | null
+  types?: SearchTypePredicate[]
+  starred?: boolean
+  trashed?: boolean
+  ownerMe?: boolean
+  modifiedAfter?: number
+  modifiedBefore?: number
+  limit?: number
+}
+
+function typeClause(
+  predicate: SearchTypePredicate,
+  params: Array<string | number>,
+): string | null {
+  const parts: string[] = []
+  if (predicate.kind === 'folder') {
+    parts.push(`n.kind = 'folder'`)
+  } else if (predicate.kind === 'file') {
+    parts.push(`n.kind = 'file'`)
+  }
+  if (predicate.mimePrefixes && predicate.mimePrefixes.length > 0) {
+    const like = predicate.mimePrefixes.map(() => `n.mime LIKE ?`).join(' OR ')
+    parts.push(`(${like})`)
+    for (const prefix of predicate.mimePrefixes) params.push(`${prefix}%`)
+  }
+  if (predicate.mimes && predicate.mimes.length > 0) {
+    const placeholders = predicate.mimes.map(() => '?').join(', ')
+    parts.push(`n.mime IN (${placeholders})`)
+    for (const mimeValue of predicate.mimes) params.push(mimeValue)
+  }
+  for (const prefix of predicate.excludeMimePrefixes ?? []) {
+    parts.push(`COALESCE(n.mime, '') NOT LIKE ?`)
+    params.push(`${prefix}%`)
+  }
+  if (predicate.excludeMimes && predicate.excludeMimes.length > 0) {
+    const placeholders = predicate.excludeMimes.map(() => '?').join(', ')
+    parts.push(`COALESCE(n.mime, '') NOT IN (${placeholders})`)
+    for (const mimeValue of predicate.excludeMimes) params.push(mimeValue)
+  }
+  return parts.length > 0 ? `(${parts.join(' AND ')})` : null
+}
+
+export function searchNodes(db: Db, filters: NodeSearchFilters): NodeRecord[] {
+  if (filters.driveIds.length === 0) return []
+  const params: Array<string | number> = []
+  const where: string[] = []
+
+  where.push(`n.drive_id IN (${filters.driveIds.map(() => '?').join(', ')})`)
+  params.push(...filters.driveIds)
+  where.push(`n.present = 1`)
+  if (filters.trashed) {
+    where.push(`n.trashed_at IS NOT NULL`)
+  } else {
+    where.push(`n.in_trash = 0`)
+  }
+  if (filters.ownerMe) {
+    where.push(`n.owner_id = ?`)
+    params.push(filters.userId)
+  }
+  if (filters.starred) {
+    where.push(`EXISTS (SELECT 1 FROM stars s WHERE s.node_id = n.id AND s.user_id = ?)`)
+    params.push(filters.userId)
+  }
+  if (filters.types && filters.types.length > 0) {
+    const typeClauses: string[] = []
+    for (const predicate of filters.types) {
+      const clause = typeClause(predicate, params)
+      if (clause) typeClauses.push(clause)
+    }
+    if (typeClauses.length > 0) where.push(`(${typeClauses.join(' OR ')})`)
+  }
+  if (filters.modifiedAfter !== undefined) {
+    where.push(`n.modified_at >= ?`)
+    params.push(filters.modifiedAfter)
+  }
+  if (filters.modifiedBefore !== undefined) {
+    where.push(`n.modified_at < ?`)
+    params.push(filters.modifiedBefore)
+  }
+  const limit = Math.max(1, Math.min(filters.limit ?? 100, 500))
+  params.push(limit)
+
+  if (filters.ftsQuery) {
+    const rows = db
+      .prepare(
+        `SELECT n.* FROM node_fts
+           JOIN nodes n ON n.id = node_fts.node_id
+          WHERE node_fts MATCH ? AND ${where.join(' AND ')}
+          ORDER BY n.modified_at DESC
+          LIMIT ?`,
+      )
+      .all(filters.ftsQuery, ...params) as NodeRow[]
+    return rows.map(toNode)
+  }
+  const rows = db
+    .prepare(
+      `SELECT n.* FROM nodes n
+        WHERE ${where.join(' AND ')}
+        ORDER BY n.modified_at DESC, n.name COLLATE NOCASE ASC
+        LIMIT ?`,
+    )
+    .all(...params) as NodeRow[]
+  return rows.map(toNode)
+}
+
+// ── Storage overview ─────────────────────────────────────────────────────────
+
+export type StorageStats = {
+  trashedBytes: number
+  versionsBytes: number
+  fileCount: number
+  folderCount: number
+  trashedCount: number
+}
+
+export function getStorageStats(db: Db, userId: string): StorageStats {
+  const trashed = db
+    .prepare(
+      `SELECT COALESCE(SUM(COALESCE(size_bytes, 0)), 0) AS bytes,
+              COUNT(*) AS count
+         FROM nodes WHERE owner_id = ? AND trashed_at IS NOT NULL AND kind = 'file'`,
+    )
+    .get(userId) as { bytes: number; count: number }
+  const trashedNodes = db
+    .prepare(
+      `SELECT COUNT(*) AS count FROM nodes WHERE owner_id = ? AND trashed_at IS NOT NULL`,
+    )
+    .get(userId) as { count: number }
+  const versions = db
+    .prepare(
+      `SELECT COALESCE(SUM(v.size_bytes), 0) AS bytes
+         FROM node_versions v JOIN nodes n ON n.id = v.node_id
+        WHERE n.owner_id = ? AND n.kind = 'file' AND v.version < n.version`,
+    )
+    .get(userId) as { bytes: number }
+  const live = db
+    .prepare(
+      `SELECT COALESCE(SUM(CASE WHEN kind = 'file' THEN 1 ELSE 0 END), 0) AS files,
+              COALESCE(SUM(CASE WHEN kind = 'folder' THEN 1 ELSE 0 END), 0) AS folders
+         FROM nodes WHERE owner_id = ? AND in_trash = 0 AND present = 1`,
+    )
+    .get(userId) as { files: number; folders: number }
+  return {
+    trashedBytes: trashed.bytes,
+    versionsBytes: versions.bytes,
+    fileCount: live.files,
+    folderCount: Math.max(0, live.folders),
+    trashedCount: trashedNodes.count,
+  }
 }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -38,7 +39,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.BottomSheetDefaults
@@ -85,6 +88,7 @@ import dev.xeroneon.drivex.domain.SortOrder
 import dev.xeroneon.drivex.upload.TaskStatus
 import dev.xeroneon.drivex.upload.UploadTask
 import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.ui.components.ClockGlyph
 import dev.xeroneon.drivex.ui.components.ConfirmDialog
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.GridGlyph
@@ -217,6 +221,15 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                             .padding(horizontal = 6.dp, vertical = 6.dp),
                     )
                 }
+            }
+            IconButton(onClick = { controller.openSearch() }) {
+                Icon(Icons.Default.Search, contentDescription = "Search", tint = colors.textMuted)
+            }
+            IconButton(onClick = { controller.openStarred() }) {
+                Icon(Icons.Default.Star, contentDescription = "Starred", tint = colors.textMuted)
+            }
+            IconButton(onClick = { controller.openRecent() }) {
+                ClockGlyph(modifier = Modifier.size(20.dp), tint = colors.textMuted)
             }
             IconButton(onClick = { controller.openTrash() }) {
                 Icon(Icons.Default.Delete, contentDescription = "Trash", tint = colors.textMuted)
@@ -563,6 +576,37 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     controller.openMove(node)
                 }
                 SheetAction(
+                    label = if (node.starred) "Remove star" else "Add to starred",
+                    icon = Icons.Default.Star,
+                ) {
+                    sheetNode = null
+                    scope.launch {
+                        when (val res = controller.toggleStar(node)) {
+                            is ApiResult.Ok -> {
+                                controller.showNotice(if (node.starred) "Removed star" else "Added to starred")
+                                controller.refreshFolder(folderId, showError = false)
+                            }
+                            is ApiResult.Err -> controller.showNotice(res.message)
+                        }
+                    }
+                }
+                SheetAction(label = "Make a copy", icon = Icons.Default.Add) {
+                    sheetNode = null
+                    scope.launch {
+                        when (val res = controller.copyNode(node)) {
+                            is ApiResult.Ok -> {
+                                controller.showNotice("Copied to “${res.value.name}”")
+                                controller.refreshFolder(folderId, showError = false)
+                            }
+                            is ApiResult.Err -> controller.showNotice(res.message)
+                        }
+                    }
+                }
+                SheetAction(label = "Details", icon = Icons.Default.MoreVert) {
+                    sheetNode = null
+                    controller.openDetails(node)
+                }
+                SheetAction(
                     label = "Move to trash",
                     icon = Icons.Default.Delete,
                     tint = colors.danger,
@@ -731,8 +775,8 @@ private fun NodeCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            if (node.kind == "folder") "Folder · ${Format.date(node.modifiedAt)}"
-            else "${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}",
+            (if (node.starred) "★ " else "") + (if (node.kind == "folder") "Folder · ${Format.date(node.modifiedAt)}"
+            else "${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}"),
             color = colors.textSubtle,
             fontSize = 10.5.sp,
             maxLines = 1,
@@ -786,8 +830,8 @@ private fun NodeRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (node.kind == "folder") "Folder · ${Format.date(node.modifiedAt)}"
-                else "${visual.label} · ${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}",
+                (if (node.starred) "★ " else "") + (if (node.kind == "folder") "Folder · ${Format.date(node.modifiedAt)}"
+                else "${visual.label} · ${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}"),
                 color = colors.textSubtle,
                 fontSize = 11.5.sp,
                 maxLines = 1,

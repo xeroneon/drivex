@@ -1,11 +1,14 @@
 import type { NodeSummary } from '@drivex/contract'
 import { useEffect, useRef } from 'react'
 import {
+  CopyIcon,
   DownloadIcon,
   FolderIcon,
   InfoIcon,
   MoveIcon,
   PencilIcon,
+  StarFilledIcon,
+  StarIcon,
   TrashIcon,
 } from '../icons'
 
@@ -20,6 +23,8 @@ export function ContextMenu({
   onMove,
   onDetails,
   onTrash,
+  onStar,
+  onCopy,
 }: {
   state: ContextMenuState
   onClose: () => void
@@ -29,6 +34,8 @@ export function ContextMenu({
   onMove: () => void
   onDetails: () => void
   onTrash: () => void
+  onStar?: () => void
+  onCopy?: () => void
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -52,7 +59,7 @@ export function ContextMenu({
   }, [onClose])
 
   const left = Math.max(8, Math.min(state.x, window.innerWidth - 228))
-  const top = Math.max(8, Math.min(state.y, window.innerHeight - 322))
+  const top = Math.max(8, Math.min(state.y, window.innerHeight - 396))
   const { node } = state
 
   const run = (action: () => void) => {
@@ -89,6 +96,29 @@ export function ContextMenu({
           Download
         </button>
       ) : null}
+      {onStar ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dx-menu-item"
+          onClick={() => run(onStar)}
+        >
+          {node.starred ? <StarFilledIcon size={15} /> : <StarIcon size={15} />}
+          {node.starred ? 'Remove star' : 'Star'}
+        </button>
+      ) : null}
+      {onCopy ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dx-menu-item"
+          onClick={() => run(onCopy)}
+        >
+          <CopyIcon size={15} />
+          Make a copy
+        </button>
+      ) : null}
+      <div className="dx-menu-sep" role="separator" />
       <button
         type="button"
         role="menuitem"

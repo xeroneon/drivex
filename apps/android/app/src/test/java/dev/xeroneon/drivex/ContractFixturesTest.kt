@@ -1,12 +1,18 @@
 package dev.xeroneon.drivex
 
+import dev.xeroneon.drivex.data.ActivityData
 import dev.xeroneon.drivex.data.AuthData
 import dev.xeroneon.drivex.data.HealthData
 import dev.xeroneon.drivex.data.ListNodesData
 import dev.xeroneon.drivex.data.MeData
+import dev.xeroneon.drivex.data.NodeListData
 import dev.xeroneon.drivex.data.NodeEnvelope
+import dev.xeroneon.drivex.data.SearchData
 import dev.xeroneon.drivex.data.SessionsData
+import dev.xeroneon.drivex.data.StorageOverviewData
+import dev.xeroneon.drivex.data.TrashData
 import dev.xeroneon.drivex.data.UploadEnvelope
+import dev.xeroneon.drivex.data.VersionsData
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -112,5 +118,51 @@ class ContractFixturesTest {
         val data = dataOf<SessionsData>("sessions.json")
         assertTrue(data.sessions.isNotEmpty())
         assertTrue(data.sessions.any { it.current })
+    }
+
+    @Test
+    fun discoveryFixturesDecode() {
+        val search = dataOf<SearchData>("search.json")
+        assertEquals(1, search.items.size)
+        assertTrue(search.items.first().starred)
+        assertTrue(search.errors.isEmpty())
+        val starred = dataOf<NodeListData>("starred.json")
+        assertEquals(1, starred.items.size)
+        val recent = dataOf<NodeListData>("recent.json")
+        assertEquals(1, recent.items.size)
+    }
+
+    @Test
+    fun trashFixtureCarriesRetentionDays() {
+        val trash = dataOf<TrashData>("trash.json")
+        assertEquals(30, trash.retentionDays)
+        assertEquals(1, trash.items.size)
+        assertTrue(trash.items.first().inTrash)
+    }
+
+    @Test
+    fun versionsFixtureDecodesHistory() {
+        val versions = dataOf<VersionsData>("versions.json").versions
+        assertEquals(2, versions.size)
+        assertEquals(2, versions.first().version)
+        assertTrue(versions.first().current)
+        assertEquals("v1", "v${versions.last().version}")
+    }
+
+    @Test
+    fun activityFixtureAllowsNullActor() {
+        val activity = dataOf<ActivityData>("activity.json").items
+        assertEquals(2, activity.size)
+        assertEquals("jane@example.com", activity.first().actor?.email)
+        assertEquals(null, activity.last().actor)
+    }
+
+    @Test
+    fun storageOverviewFixtureDecodes() {
+        val data = dataOf<StorageOverviewData>("storage.json")
+        assertEquals(73400320L, data.usedBytes)
+        assertEquals(4096L, data.trashedBytes)
+        assertEquals(12, data.fileCount)
+        assertTrue(data.disk.totalBytes > 0)
     }
 }

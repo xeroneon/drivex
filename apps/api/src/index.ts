@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { bootstrap, openDatabase } from '@drivex/db'
 import { buildApp } from './app.ts'
 import { loadConfig } from './config.ts'
+import { runMaintenance } from './maintenance.ts'
 
 const config = loadConfig()
 
@@ -34,6 +35,16 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'))
 try {
   await app.listen({ port: config.port, host: config.host })
   app.log.info({ dataDir: config.dataDir, publicUrl: config.publicUrl }, 'drivex api ready')
+  const sweep = () => {
+    try {
+      app.log.info(runMaintenance(db, config), 'maintenance sweep')
+    } catch (err) {
+      app.log.error({ err }, 'maintenance sweep failed')
+    }
+  }
+  sweep()
+  const timer = setInterval(sweep, 60 * 60 * 1000)
+  timer.unref()
 } catch (err) {
   app.log.error({ err }, 'failed to start drivex api')
   process.exit(1)

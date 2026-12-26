@@ -9,12 +9,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import dev.xeroneon.drivex.DriveXApplication
+import dev.xeroneon.drivex.data.ActivityItem
 import dev.xeroneon.drivex.data.ApiJson
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.data.MeData
 import dev.xeroneon.drivex.data.NodeSummary
 import dev.xeroneon.drivex.data.SessionListItem
+import dev.xeroneon.drivex.data.SearchData
 import dev.xeroneon.drivex.data.Storage
+import dev.xeroneon.drivex.data.StorageOverviewData
+import dev.xeroneon.drivex.data.TrashData
+import dev.xeroneon.drivex.data.VersionSummary
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.domain.NavState
 import dev.xeroneon.drivex.domain.OriginRules
@@ -341,6 +346,22 @@ class DriveXController(private val app: DriveXApplication) {
         nav = nav?.push(Screen.Settings)
     }
 
+    fun openStarred() {
+        nav = nav?.push(Screen.Starred)
+    }
+
+    fun openRecent() {
+        nav = nav?.push(Screen.Recent)
+    }
+
+    fun openSearch() {
+        nav = nav?.push(Screen.Search)
+    }
+
+    fun openDetails(node: NodeSummary) {
+        nav = nav?.push(Screen.Details(node))
+    }
+
     fun back(): Boolean {
         val current = nav ?: return false
         val previous = current.back() ?: return false
@@ -429,12 +450,141 @@ class DriveXController(private val app: DriveXApplication) {
         }
     }
 
-    suspend fun loadTrash(): ApiResult<List<NodeSummary>> {
+    suspend fun loadTrash(): ApiResult<TrashData> {
         val s = session ?: return ApiResult.Err("Not signed in.")
-        return when (val res = api.trash(s.origin, s.token)) {
+        return api.trash(s.origin, s.token)
+    }
+
+    suspend fun deleteForever(node: NodeSummary): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.deleteForever(s.origin, s.token, node.id)) {
+            is ApiResult.Ok -> {
+                val parent = node.parentId ?: rootId()
+                refreshFolder(parent, showError = false)
+                refreshFolder(rootId(), showError = false)
+                refreshMeQuiet()
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun emptyTrash(): ApiResult<Int> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.emptyTrash(s.origin, s.token)) {
+            is ApiResult.Ok -> {
+                refreshFolder(rootId(), showError = false)
+                refreshMeQuiet()
+                ApiResult.Ok(res.value.deleted)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    // ── Discovery (M3) ──────────────────────────────────────────────────────
+
+    suspend fun loadStarred(): ApiResult<List<NodeSummary>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.starred(s.origin, s.token)) {
             is ApiResult.Ok -> ApiResult.Ok(res.value.items)
             is ApiResult.Err -> res
         }
+    }
+
+    suspend fun loadRecent(): ApiResult<List<NodeSummary>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.recent(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun search(query: String): ApiResult<SearchData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.search(s.origin, s.token, query)
+    }
+
+    suspend fun toggleStar(node: NodeSummary): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.setStar(s.origin, s.token, node.id, !node.starred)) {
+            is ApiResult.Ok -> {
+                if (node.parentId != null) refreshFolder(node.parentId, showError = false)
+                ApiResult.Ok(Unit)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun copyNode(node: NodeSummary): ApiResult<NodeSummary> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.copyNode(s.origin, s.token, node.id)) {
+            is ApiResult.Ok -> {
+                val parent = node.parentId ?: rootId()
+                refreshFolder(parent, showError = false)
+                if (parent != rootId()) refreshFolder(rootId(), showError = false)
+                ApiResult.Ok(res.value.node)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadVersions(nodeId: String): ApiResult<List<VersionSummary>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.versions(s.origin, s.token, nodeId)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.versions)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun restoreVersion(node: NodeSummary, version: Int): ApiResult<NodeSummary> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.restoreVersion(s.origin, s.token, node.id, version)) {
+            is ApiResult.Ok -> {
+                refreshFolder(node.parentId ?: rootId(), showError = false)
+                ApiResult.Ok(res.value.node)
+            }
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadActivity(nodeId: String): ApiResult<List<ActivityItem>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.activity(s.origin, s.token, nodeId)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadStorageOverview(): ApiResult<StorageOverviewData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.storageOverview(s.origin, s.token)
+    }
+
+    suspend fun openVersionInApp(context: Context, node: NodeSummary, version: VersionSummary): String? {
+        val s = session ?: return "Not signed in."
+        val dir = File(app.cacheDir, "versions").apply { mkdirs() }
+        val out = File(dir, "${node.id}-v${version.version}-${safeFileName(node.name)}")
+        try {
+            out.outputStream().use { stream ->
+                when (val res = api.saveVersionContentTo(s.origin, s.token, node.id, version.version, stream)) {
+                    is ApiResult.Ok -> Unit
+                    is ApiResult.Err -> return res.message
+                }
+            }
+        } catch (e: Exception) {
+            return e.message ?: "Could not download the version."
+        }
+        val opened = openWith(context, out, version.mime ?: node.mime)
+        return if (opened) null else "No app can open this file."
+    }
+
+    suspend fun uploadNewVersion(node: NodeSummary, uri: Uri): ApiResult<Int> {
+        val dir = File(app.filesDir, "upload-src")
+        val raw = dev.xeroneon.drivex.upload.FileIntake.intake(app, uri, dir)
+            ?: return ApiResult.Err("Could not read the selected file.")
+        val incoming = raw.copy(name = node.name, replaceNodeId = node.id)
+        val count = uploads.enqueue(listOf(incoming), node.parentId ?: rootId())
+        return ApiResult.Ok(count)
     }
 
     // ── Previews / downloads / share ─────────────────────────────────────────

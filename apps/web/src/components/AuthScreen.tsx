@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiClientError, apiLogin, apiSignup } from '~/lib/api'
 import { AUTH_QUERY_KEY, useMe } from '~/hooks/useAuth'
 import { Logo } from './Logo'
+import { EyeIcon, EyeOffIcon } from './icons'
 
 type Mode = 'login' | 'signup'
 
@@ -138,9 +139,10 @@ export function AuthScreen() {
                 className="dx-password-toggle"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
-                {showPassword ? 'Hide' : 'Show'}
+                {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
               </button>
             </div>
           </div>

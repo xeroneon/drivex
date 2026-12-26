@@ -1,4 +1,4 @@
-# apps/android — native Android client (M2 · v1.0.0)
+# apps/android — native Android client (M3 · v1.1.0)
 
 Kotlin + Jetpack Compose client for DriveX (`dev.xeroneon.drivex`). It is a first-class
 client, not a WebView wrapper: it talks directly to a DriveX server's `/api/v1` API with a
@@ -7,7 +7,9 @@ revocable device bearer token.
 ## Features
 
 - **First run:** server URL probe (`GET /api/v1/health`, prefilled `https://drive.xeroneon.dev`),
-  then sign in or create an account. Instance-agnostic — point it at any DriveX server.
+  then sign in or create an account. Password is masked by default with an eye-icon show/hide
+  toggle; fields are native autofill-aware (`AutofillManager` save prompt on success).
+  Instance-agnostic — point it at any DriveX server.
 - **My Drive:** grid/list views, image thumbnails (Coil, authenticated), breadcrumbs,
   folder create, sort by name/modified/size with natural ordering, storage meter,
   dark/light/system theme.
@@ -18,8 +20,12 @@ revocable device bearer token.
   progress notification. The queue and byte offsets persist to `upload-queue.json`, so a
   dropped connection or app restart resumes from the server's offset. Source files are
   copied into app storage on enqueue so resuming never depends on a SAF permission.
-- **Manage:** rename, move (folder picker), move to trash, restore from Trash; Settings →
-  signed-in devices with revoke; sign out.
+- **Manage:** rename, move (folder picker), move to trash, restore from Trash, delete forever
+  and Empty trash with a retention countdown; star/unstar, make a copy; Details screen with
+  version history (open a version, restore an older version, upload a new version) and the
+  activity feed; Settings → storage overview + signed-in devices with revoke; sign out.
+- **Discovery (M3):** Starred, Recent, and Search views (FTS operators like `type:image`,
+  `is:starred`, `owner:me`, `modified:>2026-01-01`), reachable from the folder-browser top bar.
 - **Offline:** Room caches listings of visited folders (offline banner when the server is
   unreachable); network mutations require a connection.
 - **Logo/icon:** adaptive icon (gradient background + cloud foreground + monochrome layer)
@@ -35,7 +41,7 @@ apps/android/
     DriveXApplication.kt       wiring, Room DB, Coil auth image loader
     auth/                      AppPrefs (non-secret) + TokenStore (EncryptedSharedPreferences)
     data/                      ApiClient (OkHttp + kotlinx.serialization), DTOs, Room cache, repo
-    domain/                    Format, FileVisuals, NodeSort, NavState, UploadRules, OriginRules
+    domain/                    Format, FileVisuals, NodeSort, NavState, UploadRules, OriginRules, TrashRules
     upload/                    FileIntake, ShareInbox, UploadManager queue, UploadService
     ui/                        DriveXController, DriveXApp, theme tokens, components, screens
   app/src/test/java/...        JVM unit tests (contract fixtures + domain logic)

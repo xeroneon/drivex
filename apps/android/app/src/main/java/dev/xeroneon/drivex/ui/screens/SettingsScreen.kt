@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.BuildConfig
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.data.SessionListItem
+import dev.xeroneon.drivex.data.StorageOverviewData
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.DangerButton
@@ -53,6 +54,18 @@ fun SettingsScreen(controller: DriveXController) {
     var sessions by remember { mutableStateOf<List<SessionListItem>?>(null) }
     var sessionsError by remember { mutableStateOf<String?>(null) }
     var busyId by remember { mutableStateOf<String?>(null) }
+    var overview by remember { mutableStateOf<StorageOverviewData?>(null) }
+    var overviewError by remember { mutableStateOf<String?>(null) }
+
+    fun loadOverview() {
+        overviewError = null
+        scope.launch {
+            when (val res = controller.loadStorageOverview()) {
+                is ApiResult.Ok -> overview = res.value
+                is ApiResult.Err -> overviewError = res.message
+            }
+        }
+    }
 
     fun loadSessions() {
         sessionsError = null
@@ -64,7 +77,10 @@ fun SettingsScreen(controller: DriveXController) {
         }
     }
 
-    LaunchedEffect(Unit) { loadSessions() }
+    LaunchedEffect(Unit) {
+        loadSessions()
+        loadOverview()
+    }
 
     Column(
         modifier = Modifier
@@ -129,6 +145,40 @@ fun SettingsScreen(controller: DriveXController) {
                         color = colors.textSubtle,
                         fontSize = 12.sp,
                     )
+                }
+                Spacer(Modifier.height(10.dp))
+                when {
+                    overview == null && overviewError == null -> Text(
+                        "Loading storage overview…",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp,
+                    )
+                    overviewError != null -> Text(
+                        overviewError!!,
+                        color = colors.danger,
+                        fontSize = 12.sp,
+                    )
+                    else -> overview?.let { data ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "${data.fileCount} files · ${data.folderCount} folders · ${data.trashedCount} in trash",
+                                color = colors.textSubtle,
+                                fontSize = 12.sp,
+                            )
+                            Text(
+                                "Trash ${Format.bytes(data.trashedBytes)} · older versions ${Format.bytes(data.versionsBytes)}",
+                                color = colors.textSubtle,
+                                fontSize = 12.sp,
+                            )
+                            if (data.disk.totalBytes > 0) {
+                                Text(
+                                    "Server disk ${Format.bytes(data.disk.freeBytes)} free of ${Format.bytes(data.disk.totalBytes)}",
+                                    color = colors.textSubtle,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

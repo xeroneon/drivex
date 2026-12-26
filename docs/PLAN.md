@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.0.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.1.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -66,9 +66,40 @@ TanStack Start web app — talk to one versioned API through one origin.
   icon (gradient background + foreground + monochrome layers), 24dp status-bar glyph. One
   geometry source (`docs/icon-concepts/generate.py`) + preview sheet; rules in
   [LOGO.md](LOGO.md).
-- **Next:** M3 — discovery & views (API + web + Android): Trash view with countdown +
-  delete-forever/purge job, Starred, Recent, FTS search with operators/filters, copy, version
-  history, activity panel, storage overview.
+- **M3 — shipped 2026-12-25.** Discovery & views (API + web + Android). DB: additive tables
+  `stars`, `recent`, `activity`, `jobs`, FTS5 `node_fts` (name indexed; content extraction
+  later), `uploads.replace_node_id` + `node_versions.note` columns; boot `ensureColumn`.
+  API: `POST/DELETE /nodes/:id/star`, `GET /starred`, `GET /recent` (touch on detail +
+  content), `GET /search?q=` (FTS5 prefix/phrase search + pure parser in
+  `packages/core/src/search.ts`: `type:image|video|audio|pdf|text|document|spreadsheet|
+  presentation|archive|folder|other`, `is:starred|trashed`, `owner:me`,
+  `modified:>YYYY-MM-DD|<|exact`, quoted phrases; access-filtered to caller drives, errors
+  returned not thrown), `POST /nodes/:id/copy` (recursive, file copies share the blob),
+  `GET /nodes/:id/versions`, `GET /nodes/:id/versions/:version/content` (Range/ETag/safe
+  inline), `POST /nodes/:id/versions/:version/restore` (creates v(n+1)), `POST /uploads`
+  accepts `replaceNodeId` (new version upload), `GET /nodes/:id/activity`, `GET /trash`
+  now carries `retentionDays` (default 30, `DRIVEX_TRASH_RETENTION_DAYS`),
+  `DELETE /nodes/:id/permanent`, `POST /trash/empty`, `GET /storage` overview (usage,
+  trash/versions bytes, counts, `statfs` disk). Maintenance sweep on boot + hourly in the
+  API process: purge trash past retention, clean expired upload stage files, mark-and-sweep
+  GC blobs unreferenced for 24 h. Serializers include the caller-relative `starred` flag.
+  Web: sidebar Starred/Recent/Trash + storage overview modal, top-bar Search link with
+  Cmd/Ctrl-K, `/starred` `/recent` `/search?q=` routes via shared `NodeCollection`, presence
+  filters/chips, context-menu Star/Copy, Details panel with version history (download/
+  restore + upload new version) and activity feed, Trash countdown + Delete forever + Empty
+  trash confirms, folder browser star badges + Make a copy. Android v1.1.0: eye-icon password
+  toggle, Starred/Recent/Search views, Trash countdown + delete forever + empty trash, copy,
+  item Details screen (versions open/restore, new-version upload via `replaceNodeId`,
+  activity), storage overview in Settings, star badges/actions in the folder browser.
+  Tests: **130 TS** (core 35, contract 21, db 18, api 46, web 10) + **23 Android JVM**;
+  browser QA covered every new web view/action on scratch servers. Contract fixtures added:
+  search, starred, recent, trash, versions, activity, storage. Release `android-v1.1.0`.
+- **Android updates (2026-12-25):** `android-v1.0.1` fixed auth (password masked by default
+  with Show/Hide toggle; native `EditText` autofill hints + `AutofillManager.commit` save
+  prompt); `android-v1.1.0` adds the M3 surface and swaps the Show/Hide words for an eye
+  glyph (web sign-in uses the same eye icon).
+- **Next:** M4 — sharing & permissions (grants, link sharing, Shared-with-me, admin users &
+  quotas).
 
 ---
 

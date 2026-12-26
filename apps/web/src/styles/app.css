@@ -277,8 +277,12 @@ a {
   top: 50%;
   right: 5px;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
   height: 32px;
-  padding: 0 9px;
+  padding: 0;
   border: 0;
   border-radius: var(--dx-radius-sm);
   background: transparent;
@@ -516,6 +520,31 @@ a {
   border: 1px solid var(--dx-border);
   border-radius: var(--dx-radius-md);
   background: var(--dx-card-bg);
+}
+
+.dx-storage-btn {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dx-fast) var(--dx-ease),
+    border-color var(--dx-fast) var(--dx-ease);
+}
+
+.dx-storage-btn:hover {
+  background: var(--dx-surface-hover);
+  border-color: var(--dx-border-strong);
+}
+
+.dx-search-pill {
+  text-decoration: none;
+}
+
+.dx-search-pill.is-active {
+  border-color: var(--dx-border-focus);
+  box-shadow: var(--dx-ring);
 }
 
 .dx-storage-row {

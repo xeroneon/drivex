@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import {
+  activityResponseSchema,
   apiErrorEnvelopeSchema,
   authResponseSchema,
   completeUploadResponseSchema,
@@ -10,8 +11,14 @@ import {
   listNodesResponseSchema,
   logoutResponseSchema,
   meResponseSchema,
+  recentResponseSchema,
+  searchResponseSchema,
   sessionsResponseSchema,
+  starredResponseSchema,
+  storageOverviewResponseSchema,
+  trashResponseSchema,
   uploadStatusResponseSchema,
+  versionsResponseSchema,
 } from '../src/schemas.ts'
 
 const fixture = (name: string): unknown =>
@@ -28,6 +35,13 @@ const cases: Array<[string, z.ZodType]> = [
   ['nodes-children', listNodesResponseSchema],
   ['upload-created', uploadStatusResponseSchema],
   ['upload-complete', completeUploadResponseSchema],
+  ['search', searchResponseSchema],
+  ['starred', starredResponseSchema],
+  ['recent', recentResponseSchema],
+  ['trash', trashResponseSchema],
+  ['versions', versionsResponseSchema],
+  ['activity', activityResponseSchema],
+  ['storage', storageOverviewResponseSchema],
 ]
 
 describe('contract fixtures', () => {
@@ -38,6 +52,17 @@ describe('contract fixtures', () => {
       expect(parsed.success).toBe(true)
     })
   }
+
+  it('search results carry the caller-relative starred flag', () => {
+    const data = searchResponseSchema.parse(fixture('search'))
+    expect(data.ok && data.data.items[0]?.starred).toBe(true)
+    expect(data.ok && data.data.errors.length).toBe(0)
+  })
+
+  it('activity entries allow a null actor', () => {
+    const data = activityResponseSchema.parse(fixture('activity'))
+    expect(data.ok && data.data.items[1]?.actor).toBeNull()
+  })
 
   it('browser auth responses never carry a token', () => {
     const data = authResponseSchema.parse(fixture('auth-browser'))

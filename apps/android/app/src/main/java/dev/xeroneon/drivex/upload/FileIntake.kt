@@ -16,6 +16,7 @@ data class IncomingUpload(
     val name: String,
     val mime: String? = null,
     val sizeBytes: Long,
+    val replaceNodeId: String? = null,
 )
 
 /** Copies a content:// (SAF / share) file into app-private storage so uploads can resume. */

@@ -8,14 +8,18 @@ import {
 } from '@drivex/contract'
 import { newId, normalizeMime, roleAllows, validateNodeName } from '@drivex/core'
 import {
+  addActivity,
+  addNodeVersion,
   createFileNode,
   createUpload,
   deleteUpload,
   getDriveUsage,
   getUpload,
   insertBlobIfAbsent,
+  isNodeStarred,
   setUploadReceived,
   setUploadStatus,
+  type NodeRecord,
   type UploadRecord,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -125,7 +129,30 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
     if (parsed.data.sizeBytes > config.maxUploadBytes) {
       return fail(reply, 413, ERROR_CODES.payloadTooLarge, 'This file is larger than the server allows.')
     }
-    const parent = nodeAccess(db, auth.user, parsed.data.parentId)
+    let replaceNode: NodeRecord | null = null
+    if (parsed.data.replaceNodeId !== undefined) {
+      const fileAccess = nodeAccess(db, auth.user, parsed.data.replaceNodeId)
+      if (!fileAccess || fileAccess.node.inTrash || fileAccess.node.kind !== 'file') {
+        return fail(reply, 404, ERROR_CODES.notFound, 'File not found.')
+      }
+      if (!roleAllows(fileAccess.role, 'write')) {
+        return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to update this file.')
+      }
+      if (fileAccess.node.parentId === null) {
+        return fail(reply, 400, ERROR_CODES.validation, 'This file has no parent folder.')
+      }
+      const currentParent = nodeAccess(db, auth.user, fileAccess.node.parentId)
+      if (!currentParent || currentParent.node.inTrash || currentParent.node.kind !== 'folder') {
+        return fail(reply, 404, ERROR_CODES.notFound, 'Folder not found.')
+      }
+      if (!roleAllows(currentParent.role, 'write')) {
+        return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add files here.')
+      }
+      replaceNode = fileAccess.node
+    }
+    const parent = replaceNode
+      ? nodeAccess(db, auth.user, replaceNode.parentId as string)
+      : nodeAccess(db, auth.user, parsed.data.parentId)
     if (!parent || parent.node.inTrash) {
       return fail(reply, 404, ERROR_CODES.notFound, 'Folder not found.')
     }
@@ -135,7 +162,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
     if (parent.node.kind !== 'folder') {
       return fail(reply, 400, ERROR_CODES.validation, 'Files can only be uploaded into a folder.')
     }
-    const used = getDriveUsage(db, auth.user.id)
+    const used = getDriveUsage(db, auth.user.id) - (replaceNode?.sizeBytes ?? 0)
     if (used + parsed.data.sizeBytes > auth.user.quotaBytes) {
       return fail(reply, 403, ERROR_CODES.quotaExceeded, 'This upload would exceed your storage quota.', {
         usedBytes: used,
@@ -148,15 +175,17 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
     const tempPath = tempUploadPath(config.dataDir, id)
     writeFileSync(tempPath, Buffer.alloc(0))
     const now = deps.now()
+    const effectiveName = replaceNode ? replaceNode.name : name.value
     const upload = createUpload(db, {
       userId: auth.user.id,
       driveId: parent.drive.id,
       parentId: parent.node.id,
-      name: name.value,
+      name: effectiveName,
       sizeBytes: parsed.data.sizeBytes,
-      mime: normalizeMime(parsed.data.mime, name.value),
+      mime: normalizeMime(parsed.data.mime, effectiveName),
       chunkSize: config.uploadChunkBytes,
       tempPath,
+      replaceNodeId: replaceNode?.id ?? null,
       createdAt: now,
       expiresAt: now + config.uploadTtlMs,
     })
@@ -314,6 +343,53 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
         sizeBytes: upload.sizeBytes,
       })
     }
+    if (upload.replaceNodeId !== null) {
+      const fileAccess = nodeAccess(db, auth.user, upload.replaceNodeId)
+      if (!fileAccess || fileAccess.node.inTrash || fileAccess.node.kind !== 'file') {
+        return fail(reply, 404, ERROR_CODES.notFound, 'The target file no longer exists.')
+      }
+      if (!roleAllows(fileAccess.role, 'write')) {
+        return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to update this file.')
+      }
+      const existing = fileAccess.node
+      const used = getDriveUsage(db, auth.user.id) - (existing.sizeBytes ?? 0)
+      if (used + upload.sizeBytes > auth.user.quotaBytes) {
+        return fail(reply, 403, ERROR_CODES.quotaExceeded, 'This upload would exceed your storage quota.', {
+          usedBytes: used,
+          quotaBytes: auth.user.quotaBytes,
+          uploadBytes: upload.sizeBytes,
+        })
+      }
+      const stored = await storeBlobFromTemp(config.dataDir, upload.tempPath)
+      const now = deps.now()
+      const finishVersion = db.transaction(() => {
+        insertBlobIfAbsent(db, stored.sha256, stored.sizeBytes, now)
+        const updated = addNodeVersion(db, {
+          nodeId: existing.id,
+          blobId: stored.sha256,
+          sizeBytes: stored.sizeBytes,
+          mime: upload.mime ?? existing.mime,
+          createdBy: auth.user.id,
+          now,
+          note: 'New version',
+        })
+        if (!updated) throw new Error('target file disappeared during upload')
+        addActivity(db, {
+          nodeId: existing.id,
+          actorId: auth.user.id,
+          action: 'new_version',
+          detail: { version: updated.version },
+          createdAt: now,
+        })
+        setUploadStatus(db, upload.id, 'complete', existing.id)
+        return updated
+      })
+      const updated = finishVersion()
+      return reply.send({
+        ok: true,
+        data: { node: serializeNode(updated, isNodeStarred(db, auth.user.id, updated.id)) },
+      })
+    }
     const parent = nodeAccess(db, auth.user, upload.parentId)
     if (!parent || parent.node.inTrash || parent.node.kind !== 'folder') {
       return fail(reply, 404, ERROR_CODES.notFound, 'The destination folder no longer exists.')
@@ -343,11 +419,18 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
         ownerId: auth.user.id,
         now,
       })
+      addActivity(db, {
+        nodeId: node.id,
+        actorId: auth.user.id,
+        action: 'uploaded',
+        detail: { version: 1, sizeBytes: stored.sizeBytes },
+        createdAt: now,
+      })
       setUploadStatus(db, upload.id, 'complete', node.id)
       return node
     })
     const node = finish()
-    return reply.send({ ok: true, data: { node: serializeNode(node) } })
+    return reply.send({ ok: true, data: { node: serializeNode(node, isNodeStarred(db, auth.user.id, node.id)) } })
   })
 
   // DELETE /uploads/:id — cancel an upload

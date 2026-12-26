@@ -2,7 +2,7 @@ import type { NodeSummary, SortField, SortOrder } from '@drivex/contract'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { useMe } from '~/hooks/useAuth'
-import { useChildren, useCreateFolder, useTrashNode, useUpdateNode } from '~/hooks/files'
+import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
 import { ApiClientError, nodeContentUrl } from '~/lib/api'
 import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
@@ -19,6 +19,7 @@ import {
   ListIcon,
   MoreIcon,
   RefreshIcon,
+  StarFilledIcon,
   UploadIcon,
 } from '../icons'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
@@ -86,6 +87,8 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const createFolderM = useCreateFolder()
   const updateNodeM = useUpdateNode()
   const trashNodeM = useTrashNode()
+  const starNodeM = useStarNode()
+  const copyNodeM = useCopyNode()
 
   // Restore view preferences after mount so SSR and the first client render agree.
   useEffect(() => {
@@ -178,6 +181,36 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
       }
     },
     [toast, trashNodeM],
+  )
+
+  const toggleStar = useCallback(
+    async (node: NodeSummary) => {
+      try {
+        await starNodeM.mutateAsync({ id: node.id, starred: !node.starred })
+        toast(node.starred ? `Removed star from “${node.name}”` : `Starred “${node.name}”`, 'success')
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Could not update star.', 'error')
+      }
+    },
+    [starNodeM, toast],
+  )
+
+  const copyNodes = useCallback(
+    async (nodes: NodeSummary[]) => {
+      if (nodes.length === 0) return
+      try {
+        for (const node of nodes) {
+          await copyNodeM.mutateAsync({ id: node.id })
+        }
+        toast(
+          nodes.length === 1 ? `Copied “${nodes[0]!.name}”` : `Copied ${nodes.length} items`,
+          'success',
+        )
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Could not copy item.', 'error')
+      }
+    },
+    [copyNodeM, toast],
   )
 
   const queueFiles = useCallback(
@@ -453,6 +486,13 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
               <button
                 type="button"
                 className="dx-btn dx-btn-secondary dx-btn-sm"
+                onClick={() => void copyNodes(selectedNodes)}
+              >
+                Make a copy
+              </button>
+              <button
+                type="button"
+                className="dx-btn dx-btn-secondary dx-btn-sm"
                 onClick={() => {
                   setMoveError(null)
                   setMoveTargets(selectedNodes)
@@ -654,6 +694,11 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                   >
                     <div className="dx-card-thumb">
                       <NodeThumb node={node} visual={visual} />
+                      {node.starred ? (
+                        <span className="dx-card-star" title="Starred" aria-label="Starred">
+                          <StarFilledIcon size={13} />
+                        </span>
+                      ) : null}
                       {selected ? (
                         <span className="dx-card-check" aria-hidden="true">
                           <CheckIcon size={12} />
@@ -732,6 +777,11 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                       <NodeThumb node={node} visual={visual} />
                       <span className="dx-row-label" title={node.name}>
                         {node.name}
+                        {node.starred ? (
+                          <span className="dx-row-star" title="Starred" aria-label="Starred">
+                            <StarFilledIcon size={12} />
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                     <span className="dx-cell-size">
@@ -819,6 +869,8 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
             setMoveTargets(selection.has(menuNode.id) ? selectedNodes : [menuNode])
           }}
           onDetails={() => setDetailsId(menuNode.id)}
+          onStar={() => void toggleStar(menuNode)}
+          onCopy={() => void copyNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
           onTrash={() => void trashNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
         />
       ) : null}

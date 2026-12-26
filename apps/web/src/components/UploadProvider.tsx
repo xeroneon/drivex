@@ -38,9 +38,10 @@ type Job = {
   xhr: XMLHttpRequest | null
   canceled: boolean
   phase: 'queued' | 'uploading' | 'processing'
+  replaceNodeId: string | null
 }
 
-export type EnqueueEntry = { file: File; name: string }
+export type EnqueueEntry = { file: File; name: string; replaceNodeId?: string }
 
 type UploadsValue = {
   items: UploadItem[]
@@ -69,9 +70,9 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const invalidate = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ['nodes'] })
-    void queryClient.invalidateQueries({ queryKey: ['trash'] })
-    void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+    for (const key of ['nodes', 'trash', 'starred', 'recent', 'search', 'storage', 'versions', 'activity', 'auth']) {
+      void queryClient.invalidateQueries({ queryKey: [key] })
+    }
   }, [queryClient])
 
   const runJob = useCallback(
@@ -86,6 +87,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
           name: job.name,
           sizeBytes: job.file.size,
           mime: job.file.type || undefined,
+          ...(job.replaceNodeId ? { replaceNodeId: job.replaceNodeId } : {}),
         })
         job.uploadId = created.upload.id
         if (job.canceled) {
@@ -171,6 +173,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
           xhr: null,
           canceled: false,
           phase: 'queued',
+          replaceNodeId: entry.replaceNodeId ?? null,
         }
         jobsRef.current.set(key, job)
         newJobs.push(job)

@@ -29,6 +29,7 @@ data class PendingUpload(
     val sizeBytes: Long,
     val uploadId: String? = null,
     val receivedBytes: Long = 0,
+    val replaceNodeId: String? = null,
 )
 
 enum class TaskStatus { QUEUED, UPLOADING, PROCESSING, DONE, FAILED, CANCELED }
@@ -42,6 +43,7 @@ data class UploadTask(
     val status: TaskStatus,
     val error: String? = null,
     val nodeId: String? = null,
+    val replaceNodeId: String? = null,
 )
 
 /**
@@ -122,12 +124,13 @@ class UploadManager(
                 localPath = it.localPath,
                 mime = it.mime,
                 sizeBytes = it.sizeBytes,
+                replaceNodeId = it.replaceNodeId,
             )
         }
         synchronized(lock) {
             pending.addAll(created)
             _tasks.value = _tasks.value + created.map {
-                UploadTask(it.id, it.name, it.folderId, it.sizeBytes, 0, TaskStatus.QUEUED)
+                UploadTask(it.id, it.name, it.folderId, it.sizeBytes, 0, TaskStatus.QUEUED, replaceNodeId = it.replaceNodeId)
             }
             saveQueueLocked()
         }
@@ -269,7 +272,7 @@ class UploadManager(
             }
 
             if (uploadId == null) {
-                when (val created = api.createUpload(origin, token, item.folderId, item.name, item.sizeBytes, item.mime)) {
+                when (val created = api.createUpload(origin, token, item.folderId, item.name, item.sizeBytes, item.mime, item.replaceNodeId)) {
                     is dev.xeroneon.drivex.data.ApiResult.Ok -> {
                         uploadId = created.value.upload.id
                         received = created.value.upload.receivedBytes

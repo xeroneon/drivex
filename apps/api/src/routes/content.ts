@@ -1,6 +1,6 @@
 import { API_PREFIX, ERROR_CODES } from '@drivex/contract'
 import { inlineContentType, parseRangeHeader, roleAllows } from '@drivex/core'
-import { getBlob } from '@drivex/db'
+import { getBlob, touchRecent } from '@drivex/db'
 import type { FastifyInstance } from 'fastify'
 import { nodeAccess } from '../access.ts'
 import { requireAuth } from '../auth.ts'
@@ -42,6 +42,7 @@ export function registerContentRoutes(app: FastifyInstance, deps: RouteDeps): vo
         error: { code: ERROR_CODES.notFound, message: 'Not found.' },
       })
     }
+    touchRecent(db, auth.user.id, node.id, deps.now())
     const blob = getBlob(db, blobId)
     if (!blob) {
       return reply.code(404).send({

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +47,7 @@ import dev.xeroneon.drivex.domain.OriginRules
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.AutofillTextField
 import dev.xeroneon.drivex.ui.components.DxTextField
+import dev.xeroneon.drivex.ui.components.EyeGlyph
 import dev.xeroneon.drivex.ui.components.LogoMark
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.StatusPill
@@ -245,19 +247,18 @@ fun AuthScreen(controller: DriveXController) {
             passwordVisible = passwordVisible,
             onView = { passwordEdit = it },
             trailing = {
-                Text(
-                    text = if (passwordVisible) "Hide" else "Show",
-                    color = colors.accentStrong,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = !busy) { passwordVisible = !passwordVisible }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
                         .semantics {
                             contentDescription = if (passwordVisible) "Hide password" else "Show password"
                         },
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EyeGlyph(visible = passwordVisible, tint = colors.accentStrong)
+                }
             },
         )
         Spacer(Modifier.height(16.dp))

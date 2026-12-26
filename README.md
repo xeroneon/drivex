@@ -5,11 +5,15 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M2 (native Android v1).** Web + API files core (file tree, resumable uploads,
-streaming Range downloads, safe previews, rename/move, trash/restore, full grid/list web UI)
-plus the first-class native Android app (Kotlin/Compose): login, browse, preview, resumable
-background uploads + share target, download, manage, offline folder cache. Signed APK:
-[`drivex-native-v1.0.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+**Status: M3 (discovery & views).** Web + API files core plus discovery: Starred, Recent,
+FTS search with operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version
+history with restore + new-version upload, activity feed, trash retention countdown with
+delete-forever / empty-trash and an hourly purge + blob-GC sweep, storage overview. The
+native Android app (Kotlin/Compose, v1.1.0) ships the same surface: first-class login
+(autofill + eye-toggle password), browse/upload/preview/manage, Starred/Recent/Search,
+Trash purge, details with versions/activity, storage overview, offline folder cache.
+Signed APK:
+[`drivex-native-v1.1.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 
@@ -18,15 +22,22 @@ source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone 
 - **Web** — TanStack Start + React 19, Linear-ish dark/light tokens (`@drivex/ui`): folder
   browser (grid/list, sort, breadcrumbs, multi-select, context menu, details panel), rename/move
   dialogs, trash + restore, preview modal (images, PDFs, text/code, audio, video), drag-drop /
-  paste / button uploads with a resumable progress tray, live storage meter.
-- **API** — Fastify 5 + SQLite (WAL, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
-  `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, content with Range/ETag),
-  `/api/v1/uploads/*` (chunked resumable uploads + completion), `/api/v1/trash`. Cookie sessions
-  for the web, Bearer device sessions for the Android app.
+  paste / button uploads with a resumable progress tray, live storage meter (click for the
+  storage overview), Starred / Recent / Search pages, version history + activity in Details,
+  copy, Trash countdown + delete-forever / empty-trash.
+- **API** — Fastify 5 + SQLite (WAL + FTS5, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
+  `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, copy, star, content with
+  Range/ETag, versions + restore, activity), `/api/v1/uploads/*` (chunked resumable uploads +
+  completion, `replaceNodeId` for new versions), `/api/v1/trash` (+ permanent delete, empty,
+  retention), `/api/v1/starred`, `/api/v1/recent`, `/api/v1/search`, `/api/v1/storage`. Cookie
+  sessions for the web, Bearer device sessions for the Android app. In-process hourly
+  maintenance sweep purges expired trash, expired upload staging and unreferenced blobs.
 - **Android** — native Kotlin + Jetpack Compose client (`apps/android`, `dev.xeroneon.drivex`):
   instance-agnostic server setup, device bearer auth, My Drive grid/list + thumbnails,
   in-app previews, SAF upload + share target, resumable foreground uploads with progress
-  notification, rename/move/trash/restore, signed-in devices, Room offline cache.
+  notification, rename/move/trash/restore, Starred/Recent/Search views, copy, Details with
+  version history (open/restore/upload new version) and activity, Trash countdown + delete
+  forever/empty, storage overview, signed-in devices, Room offline cache.
 - **Contract** — `@drivex/contract` (zod schemas + JSON fixtures validated in tests, shared by
   the TS clients and the Kotlin client — `ContractFixturesTest.kt`).
 - **Storage** — SQLite metadata + content-addressed blob store (`blobs/aa/bb/<sha256>`), atomic

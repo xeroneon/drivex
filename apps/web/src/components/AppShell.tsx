@@ -1,10 +1,11 @@
 import type { BreadcrumbItem, MeData } from '@drivex/contract'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLogout } from '~/hooks/useAuth'
 import { formatBytes, initialsOf, usagePercent } from '~/lib/format'
 import { Logo } from './Logo'
 import { ShellContext, type FolderActions } from './ShellContext'
+import { StorageModal } from './StorageModal'
 import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
@@ -25,13 +26,13 @@ type IconComponent = (props: { size?: number }) => ReactNode
 
 const SOON_ITEMS: Array<{ label: string; hint: string; icon: IconComponent }> = [
   { label: 'Shared with me', hint: 'Sharing arrives in M4', icon: UsersIcon },
-  { label: 'Recent', hint: 'Recent files arrive in M3', icon: ClockIcon },
-  { label: 'Starred', hint: 'Starred files arrive in M3', icon: StarIcon },
 ]
 
 export function AppShell({ me, children }: { me: MeData; children: ReactNode }) {
+  const navigate = useNavigate()
   const [navOpen, setNavOpen] = useState(false)
   const [newMenuOpen, setNewMenuOpen] = useState(false)
+  const [storageOpen, setStorageOpen] = useState(false)
   const [folderActions, setFolderActions] = useState<FolderActions | null>(null)
   const rootDrive = me.drives[0]
   const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>(() =>
@@ -44,6 +45,20 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const onDrive = pathname.startsWith('/f/')
   const onTrash = pathname === '/trash'
+  const onStarred = pathname === '/starred'
+  const onRecent = pathname === '/recent'
+  const onSearch = pathname === '/search'
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        void navigate({ to: '/search' })
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [navigate])
 
   const usedPercent = usagePercent(me.storage.usedBytes, me.storage.quotaBytes)
 
@@ -145,6 +160,22 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               <span>My Drive</span>
             </Link>
             <Link
+              to="/recent"
+              className={`dx-nav-item${onRecent ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <ClockIcon size={18} />
+              <span>Recent</span>
+            </Link>
+            <Link
+              to="/starred"
+              className={`dx-nav-item${onStarred ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <StarIcon size={18} />
+              <span>Starred</span>
+            </Link>
+            <Link
               to="/trash"
               className={`dx-nav-item${onTrash ? ' is-active' : ''}`}
               onClick={closeNav}
@@ -168,7 +199,13 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
 
           <div className="dx-sidebar-spacer" />
 
-          <div className="dx-storage" aria-label="Storage">
+          <button
+            type="button"
+            className="dx-storage dx-storage-btn"
+            aria-label="Storage overview"
+            title="Storage overview"
+            onClick={() => setStorageOpen(true)}
+          >
             <div className="dx-storage-row">
               <span>Storage</span>
               <span className="dx-storage-value">
@@ -178,7 +215,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
             <div className="dx-meter" role="presentation">
               <div className="dx-meter-fill" style={{ width: `${usedPercent}%` }} />
             </div>
-          </div>
+          </button>
 
           <div className="dx-user">
             <span className="dx-avatar" aria-hidden="true">
@@ -234,23 +271,30 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               })}
             </nav>
             <div className="dx-topbar-right">
-              <span
-                className="dx-search-pill"
+              <Link
+                to="/search"
+                className={`dx-search-pill${onSearch ? ' is-active' : ''}`}
                 role="search"
-                aria-disabled="true"
-                aria-label="Search DriveX (arrives in M3)"
-                title="Search arrives in M3"
+                aria-label="Search DriveX"
+                title="Search DriveX"
               >
                 <SearchIcon size={15} />
                 <span className="dx-search-label">Search DriveX</span>
                 <kbd className="dx-kbd">⌘K</kbd>
-              </span>
+              </Link>
             </div>
           </header>
           <main className="dx-main-body">{children}</main>
         </div>
 
         <UploadTray />
+        {storageOpen ? (
+          <StorageModal
+            usedBytes={me.storage.usedBytes}
+            quotaBytes={me.storage.quotaBytes}
+            onClose={() => setStorageOpen(false)}
+          />
+        ) : null}
       </div>
     </ShellContext.Provider>
   )

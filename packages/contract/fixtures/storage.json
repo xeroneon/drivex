@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "data": {
+    "usedBytes": 73400320,
+    "quotaBytes": 16106127360,
+    "trashedBytes": 4096,
+    "versionsBytes": 1234,
+    "fileCount": 12,
+    "folderCount": 4,
+    "trashedCount": 2,
+    "disk": {
+      "totalBytes": 1000000000000,
+      "freeBytes": 400000000000
+    }
+  }
+}

@@ -360,3 +360,70 @@ fun StatusPill(text: String, tint: Color, modifier: Modifier = Modifier) {
 
 /** Adds a testTag-like semantics label without needing compose-ui-test. */
 fun Modifier.describe(label: String): Modifier = semantics { contentDescription = label }
+
+/** Eye / eye-off toggle used by the password field (24dp optical box). */
+@Composable
+fun EyeGlyph(visible: Boolean, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val eye = Path().apply {
+            moveTo(w * 0.10f, h * 0.50f)
+            cubicTo(w * 0.28f, h * 0.22f, w * 0.72f, h * 0.22f, w * 0.90f, h * 0.50f)
+            cubicTo(w * 0.72f, h * 0.78f, w * 0.28f, h * 0.78f, w * 0.10f, h * 0.50f)
+            close()
+        }
+        drawPath(eye, tint, style = stroke)
+        drawCircle(tint, radius = w * 0.125f, center = Offset(w * 0.5f, h * 0.5f), style = stroke)
+        if (!visible) {
+            drawLine(
+                tint,
+                start = Offset(w * 0.16f, h * 0.84f),
+                end = Offset(w * 0.84f, h * 0.16f),
+                strokeWidth = w * 0.10f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+/** Small clock used for the Recent destination. */
+@Composable
+fun ClockGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.textMuted) {
+    Canvas(modifier.size(20.dp)) {
+        val stroke = Stroke(width = size.width * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val r = size.width * 0.38f
+        drawCircle(tint, radius = r, center = Offset(size.width / 2f, size.height / 2f), style = stroke)
+        drawLine(tint, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.5f, size.height * 0.28f), strokeWidth = size.width * 0.09f, cap = StrokeCap.Round)
+        drawLine(tint, Offset(size.width * 0.5f, size.height * 0.5f), Offset(size.width * 0.66f, size.height * 0.58f), strokeWidth = size.width * 0.09f, cap = StrokeCap.Round)
+    }
+}
+
+/** Copy / duplicate glyph (two overlapping rounded rectangles). */
+@Composable
+fun CopyGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.accentStrong) {
+    Canvas(modifier.size(18.dp)) {
+        val stroke = Stroke(width = size.width * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val w = size.width
+        val h = size.height
+        drawRoundRect(
+            tint,
+            topLeft = Offset(w * 0.36f, h * 0.36f),
+            size = Size(w * 0.52f, h * 0.52f),
+            cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+            style = stroke,
+        )
+        val back = Path().apply {
+            moveTo(w * 0.62f, h * 0.36f)
+            lineTo(w * 0.62f, h * 0.16f)
+            quadraticTo(w * 0.62f, h * 0.12f, w * 0.58f, h * 0.12f)
+            lineTo(w * 0.16f, h * 0.12f)
+            quadraticTo(w * 0.12f, h * 0.12f, w * 0.12f, h * 0.16f)
+            lineTo(w * 0.12f, h * 0.58f)
+            quadraticTo(w * 0.12f, h * 0.62f, w * 0.16f, h * 0.62f)
+            lineTo(w * 0.36f, h * 0.62f)
+        }
+        drawPath(back, tint, style = stroke)
+    }
+}

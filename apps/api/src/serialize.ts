@@ -1,10 +1,12 @@
 import type {
+  ActivityItem,
   NodeSummary,
   PublicUser,
   SessionInfo,
   Storage,
+  VersionSummary,
 } from '@drivex/contract'
-import type { NodeRecord, Session, User } from '@drivex/db'
+import type { ActivityRecord, NodeRecord, NodeVersionRecord, Session, User } from '@drivex/db'
 
 export const iso = (ms: number): string => new Date(ms).toISOString()
 
@@ -30,7 +32,7 @@ export function serializeSession(session: Session): SessionInfo {
   }
 }
 
-export function serializeNode(node: NodeRecord): NodeSummary {
+export function serializeNode(node: NodeRecord, starred = false): NodeSummary {
   return {
     id: node.id,
     driveId: node.driveId,
@@ -44,9 +46,44 @@ export function serializeNode(node: NodeRecord): NodeSummary {
     modifiedAt: iso(node.modifiedAt),
     trashedAt: node.trashedAt === null ? null : iso(node.trashedAt),
     inTrash: node.inTrash,
+    starred,
   }
 }
 
 export function serializeStorage(usedBytes: number, quotaBytes: number): Storage {
   return { usedBytes, quotaBytes }
+}
+
+export function serializeVersion(
+  version: NodeVersionRecord,
+  currentVersion: number,
+): VersionSummary {
+  return {
+    id: version.id,
+    version: version.version,
+    sizeBytes: version.sizeBytes,
+    mime: version.mime,
+    createdBy: version.createdBy,
+    createdByName: version.createdByName,
+    createdAt: iso(version.createdAt),
+    note: version.note,
+    current: version.version === currentVersion,
+  }
+}
+
+export function serializeActivity(record: ActivityRecord): ActivityItem {
+  return {
+    id: record.id,
+    action: record.action,
+    detail: record.detail,
+    createdAt: iso(record.createdAt),
+    actor:
+      record.actorId === null
+        ? null
+        : {
+            id: record.actorId,
+            displayName: record.actorName ?? '',
+            email: record.actorEmail ?? '',
+          },
+  }
 }

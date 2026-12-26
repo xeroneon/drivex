@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +38,9 @@ import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.data.NodeSummary
 import dev.xeroneon.drivex.domain.FileVisuals
 import dev.xeroneon.drivex.domain.Format
+import dev.xeroneon.drivex.domain.TrashRules
 import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.ui.components.ConfirmDialog
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.LoadingBox
@@ -53,9 +54,12 @@ fun TrashScreen(controller: DriveXController) {
     val colors = LocalDx.current
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<NodeSummary>?>(null) }
+    var retentionDays by remember { mutableStateOf(30) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var busyId by remember { mutableStateOf<String?>(null) }
+    var deleteTarget by remember { mutableStateOf<NodeSummary?>(null) }
+    var confirmEmpty by remember { mutableStateOf(false) }
 
     fun load() {
         if (loading) return
@@ -63,7 +67,10 @@ fun TrashScreen(controller: DriveXController) {
         error = null
         scope.launch {
             when (val res = controller.loadTrash()) {
-                is ApiResult.Ok -> items = res.value
+                is ApiResult.Ok -> {
+                    items = res.value.items
+                    retentionDays = res.value.retentionDays
+                }
                 is ApiResult.Err -> error = res.message
             }
             loading = false
@@ -85,6 +92,11 @@ fun TrashScreen(controller: DriveXController) {
                 IconButton(onClick = { load() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh trash", tint = colors.textMuted)
                 }
+                if (!items.isNullOrEmpty()) {
+                    TextButton(onClick = { confirmEmpty = true }) {
+                        Text("Empty trash", color = colors.danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             },
         )
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -97,7 +109,7 @@ fun TrashScreen(controller: DriveXController) {
                 )
                 items?.isEmpty() == true -> MessageState(
                     title = "Trash is empty",
-                    body = "Items you move to trash show up here and can be restored to My Drive.",
+                    body = "Items you move to trash show up here and can be restored to My Drive. Deleted items are purged after $retentionDays days.",
                 )
                 else -> {
                     if (error != null) {
@@ -108,6 +120,12 @@ fun TrashScreen(controller: DriveXController) {
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                         )
                     }
+                    Text(
+                        "Items stay in Trash for $retentionDays days before being deleted automatically.",
+                        color = colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                    )
                     LazyColumn(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -116,60 +134,86 @@ fun TrashScreen(controller: DriveXController) {
                         items(items.orEmpty(), key = { it.id }) { node ->
                             val visual = remember(node) { FileVisuals.of(node.kind, node.mime, node.name) }
                             val shape = RoundedCornerShape(14.dp)
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(shape)
                                     .background(colors.card)
                                     .border(1.dp, colors.border, shape)
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                FileBadge(visual = visual, size = 42.dp)
-                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                    Text(
-                                        node.name,
-                                        color = colors.text,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        buildString {
-                                            append(visual.label)
-                                            if (node.kind == "file") append(" · ${Format.bytes(node.sizeBytes ?: 0)}")
-                                            append(" · Trashed ${Format.date(node.trashedAt ?: node.modifiedAt)}")
-                                        },
-                                        color = colors.textSubtle,
-                                        fontSize = 11.5.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    FileBadge(visual = visual, size = 42.dp)
+                                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                        Text(
+                                            node.name,
+                                            color = colors.text,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            buildString {
+                                                append(visual.label)
+                                                if (node.kind == "file") append(" · ${Format.bytes(node.sizeBytes ?: 0)}")
+                                                append(" · Trashed ${Format.date(node.trashedAt ?: node.modifiedAt)}")
+                                                append(" · ")
+                                                append(
+                                                    TrashRules.countdownLabel(
+                                                        node.trashedAt,
+                                                        retentionDays,
+                                                        System.currentTimeMillis(),
+                                                    ),
+                                                )
+                                            },
+                                            color = colors.textSubtle,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
-                                TextButton(
-                                    onClick = {
-                                        if (busyId != null) return@TextButton
-                                        busyId = node.id
-                                        scope.launch {
-                                            when (val res = controller.restoreNode(node)) {
-                                                is ApiResult.Ok -> {
-                                                    controller.showNotice("Restored “${node.name}”")
-                                                    load()
-                                                }
-                                                is ApiResult.Err -> error = res.message
-                                            }
-                                            busyId = null
-                                        }
-                                    },
-                                    enabled = busyId != node.id,
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        if (busyId == node.id) "Restoring…" else "Restore",
-                                        color = colors.accentStrong,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                    TextButton(
+                                        onClick = {
+                                            if (busyId != null) return@TextButton
+                                            busyId = node.id
+                                            scope.launch {
+                                                when (val res = controller.restoreNode(node)) {
+                                                    is ApiResult.Ok -> {
+                                                        controller.showNotice("Restored “${node.name}”")
+                                                        load()
+                                                    }
+                                                    is ApiResult.Err -> error = res.message
+                                                }
+                                                busyId = null
+                                            }
+                                        },
+                                        enabled = busyId != node.id,
+                                    ) {
+                                        Text(
+                                            if (busyId == node.id) "Restoring…" else "Restore",
+                                            color = colors.accentStrong,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { deleteTarget = node },
+                                        enabled = busyId != node.id,
+                                    ) {
+                                        Text(
+                                            "Delete forever",
+                                            color = colors.danger,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -177,5 +221,41 @@ fun TrashScreen(controller: DriveXController) {
                 }
             }
         }
+    }
+
+    deleteTarget?.let { node ->
+        ConfirmDialog(
+            title = "Delete forever?",
+            body = "“${node.name}” will be permanently deleted. This cannot be undone.",
+            confirmLabel = "Delete forever",
+            onDismiss = { deleteTarget = null },
+            onConfirm = {
+                val res = controller.deleteForever(node)
+                if (res is ApiResult.Ok) {
+                    controller.showNotice("Deleted “${node.name}” forever")
+                    load()
+                }
+                res
+            },
+        )
+    }
+
+    if (confirmEmpty) {
+        ConfirmDialog(
+            title = "Empty trash?",
+            body = "All ${items?.size ?: 0} items in Trash will be permanently deleted. This cannot be undone.",
+            confirmLabel = "Empty trash",
+            onDismiss = { confirmEmpty = false },
+            onConfirm = {
+                when (val res = controller.emptyTrash()) {
+                    is ApiResult.Ok -> {
+                        controller.showNotice("Deleted ${res.value} ${if (res.value == 1) "item" else "items"} forever")
+                        load()
+                        ApiResult.Ok(Unit)
+                    }
+                    is ApiResult.Err -> res
+                }
+            },
+        )
     }
 }
