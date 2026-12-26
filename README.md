@@ -5,15 +5,19 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M3 (discovery & views).** Web + API files core plus discovery: Starred, Recent,
-FTS search with operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version
-history with restore + new-version upload, activity feed, trash retention countdown with
-delete-forever / empty-trash and an hourly purge + blob-GC sweep, storage overview. The
-native Android app (Kotlin/Compose, v1.1.1) ships the same surface: first-class login
-(autofill + eye-toggle password), browse/upload/preview/manage, Starred/Recent/Search,
-Trash purge, details with versions/activity, storage overview, offline folder cache.
+**Status: M4 (sharing & permissions).** Web + API files core plus discovery and sharing:
+people/group grants with viewer/commenter/editor roles and inheritance, public links with
+password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
+me, shared badges, admin users & quotas. Plus Starred, Recent, FTS search with operators
+(`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with restore +
+new-version upload, activity feed, trash retention countdown with delete-forever /
+empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
+(Kotlin/Compose, v1.2.0) ships the same surface: first-class login (autofill + eye-toggle
+password), browse/upload/preview/manage, Starred/Recent/Search, Shared with me, Share
+screen, admin users & quotas, Trash purge, details with versions/activity, storage
+overview, offline folder cache.
 Signed APK:
-[`drivex-native-v1.1.1.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
+[`drivex-native-v1.2.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
 source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
 [docs/PLAN.md](docs/PLAN.md).
 
@@ -24,12 +28,16 @@ source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone 
   dialogs, trash + restore, preview modal (images, PDFs, text/code, audio, video), drag-drop /
   paste / button uploads with a resumable progress tray, live storage meter (click for the
   storage overview), Starred / Recent / Search pages, version history + activity in Details,
-  copy, Trash countdown + delete-forever / empty-trash.
+  copy, Trash countdown + delete-forever / empty-trash, Share dialog (people + link
+  sharing with expiry/password/download toggle), Shared with me, admin users & quotas,
+  public `/s/:token` viewer.
 - **API** — Fastify 5 + SQLite (WAL + FTS5, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
   `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, copy, star, content with
   Range/ETag, versions + restore, activity), `/api/v1/uploads/*` (chunked resumable uploads +
   completion, `replaceNodeId` for new versions), `/api/v1/trash` (+ permanent delete, empty,
-  retention), `/api/v1/starred`, `/api/v1/recent`, `/api/v1/search`, `/api/v1/storage`. Cookie
+  retention),  `/api/v1/starred`, `/api/v1/recent`, `/api/v1/search`, `/api/v1/storage`, sharing
+  (`/api/v1/nodes/:id/grants`, `/api/v1/nodes/:id/link`, `/api/v1/links/:token*`,
+  `/api/v1/shared-with-me`) and admin (`/api/v1/admin/users`). Cookie
   sessions for the web, Bearer device sessions for the Android app. In-process hourly
   maintenance sweep purges expired trash, expired upload staging and unreferenced blobs.
 - **Android** — native Kotlin + Jetpack Compose client (`apps/android`, `dev.xeroneon.drivex`):

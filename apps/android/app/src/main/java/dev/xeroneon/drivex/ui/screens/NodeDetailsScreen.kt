@@ -194,6 +194,10 @@ fun NodeDetailsScreen(controller: DriveXController, initial: NodeSummary) {
                             }
                         },
                     )
+                    PillButton(
+                        label = "Share",
+                        onClick = { controller.openShare(node) },
+                    )
                 }
             }
 

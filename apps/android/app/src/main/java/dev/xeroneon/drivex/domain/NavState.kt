@@ -13,6 +13,9 @@ sealed interface Screen {
     data object Recent : Screen
     data object Search : Screen
     data class Details(val node: NodeSummary) : Screen
+    data object Shared : Screen
+    data class Share(val node: NodeSummary) : Screen
+    data object Admin : Screen
 }
 
 /** Pure navigation stack: back pops, opening a folder reuses an existing ancestor. */

@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.1.1 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** (live at https://drive.xeroneon.dev on Tower; Android v1.2.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -103,8 +103,32 @@ TanStack Start web app — talk to one versioned API through one origin.
   it (modifier-clicks still multi-select), custom sort dropdown replacing the native select,
   Cmd/Ctrl+K capture-phase shortcut (platform-aware hint), search icon/placeholder spacing,
   and 300 ms debounced live search (old results cleared when the query is emptied).
-- **Next:** M4 — sharing & permissions (grants, link sharing, Shared-with-me, admin users &
-  quotas).
+- **M4 — shipped 2026-12-25.** Sharing & permissions (API + web + Android). DB: additive
+  tables `grants`, `groups`, `group_members`, `share_links` (unique token, optional password
+  hash, expiry, `allow_download`, immediate revoke), `users.status` + admin quota updates.
+  API: `GET/POST /nodes/:id/grants`, `DELETE /nodes/:id/grants/:grantId`,
+  `POST/GET/DELETE /nodes/:id/link` (link create/update/revoke; returns `url` from
+  `DRIVEX_PUBLIC_URL`), `GET /links/:token` (public metadata; 404/410-style errors for
+  unknown/expired/revoked, `link_password_required`, unlock via cookie/session grant),
+  `GET/POST /links/:token/children`, `GET /links/:token/content` (inline/attachment, Range;
+  `allow_download=false` blocks attachment), `GET /shared-with-me` (grouped by owner on web),
+  `GET/POST /admin/users`, `PATCH /admin/users/:id` (role, status, quota); admin-only
+  guard, role matrix viewer/commenter/editor enforced in `access.ts`, group grants resolve
+  through membership, inheritance when moving into shared folders. Web: Share dialog from
+  the context menu / Details panel (people list with remove, add by email + role picker,
+  link section with copy/expiry/password/download toggle/revoke), `/shared` Shared with me
+  grouped by owner with role chips + preview/details, `/admin` users & quotas (create user,
+  quota edit, role + disable toggles), shared badges on cards/rows, public `/s/:token` page
+  (password gate, text/image/pdf/audio/video preview, folder browsing with breadcrumbs,
+  download only when allowed). Android v1.2.0: top-bar overflow (Shared with me / Starred /
+  Recent / Trash / Settings), Shared with me screen grouped by owner with role chips,
+  Share screen (people add/remove, link create/copy/open/save/revoke, password, expiry,
+  downloads toggle), Admin users & quotas screen from Settings, Share action in item sheet
+  and Details. Tests: **139 TS** (core 35, contract 25, db 18, api 51, web 10) + **31
+  Android JVM**; browser QA covered admin create/quota, share dialog, public password link
+  + revoke 404, Bob's shared-with-me and admin denial. Contract fixtures added: grants,
+  link-public, shared-with-me, admin-users. Release `android-v1.2.0`.
+- **Next:** M5 — collaboration (comments, OnlyOffice, templates, pushes).
 
 ---
 
@@ -117,7 +141,7 @@ Google Drive is a stack of layers. We hit them in this order (each is a mileston
 | L1 File manager | My Drive, folders, upload/download, preview, rename, move, trash/restore, multi-select, grid/list, details | **M1** managed store + tree + streaming I/O (API + web) |
 | L2 On the phone | the same core in a native Android app | **M2** Kotlin/Compose v1 client |
 | L3 Discovery | Starred, Recent, Trash, search (name → content), sort/filter, type icons | **M3** views + FTS5 + versions/activity (web + Android) |
-| L4 Sharing | users/groups, viewer/commenter/editor/owner, link sharing + expiry/password/download toggle, Shared with me | **M4** grants + inheritance + share links (web + Android) |
+| L4 Sharing | users/groups, viewer/commenter/editor/owner, link sharing + expiry/password/download toggle, Shared with me | **M4 done** grants + inheritance + share links + public page + admin (web + Android) |
 | L5 Collaboration | comments + replies + resolve, version history, activity, real-time doc editing | **M5** comments/versions + OnlyOffice + push (web + Android) |
 | L6 Access from elsewhere | WebDAV/sync client, API tokens, PWA | **M6** WebDAV gateway, app passwords, PWA |
 | L7 Server-wide storage | files across the machine(s), shared drives | **M7** mounted volumes, remote agent, shared drives |

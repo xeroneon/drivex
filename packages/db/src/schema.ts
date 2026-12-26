@@ -150,4 +150,41 @@ export const SCHEMA_SQL: string[] = [
     error TEXT
   )`,
   `CREATE VIRTUAL TABLE IF NOT EXISTS node_fts USING fts5(node_id UNINDEXED, name, text, tokenize='unicode61')`,
+  // ── M4 sharing: grants, groups, link unlock sessions ───────────────────────
+  `CREATE TABLE IF NOT EXISTS groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (group_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_group_members_user ON group_members(user_id)`,
+  `CREATE TABLE IF NOT EXISTS grants (
+    id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    grantee_type TEXT NOT NULL,
+    grantee_id TEXT,
+    role TEXT NOT NULL,
+    link_token TEXT UNIQUE,
+    link_password_hash TEXT,
+    link_allow_download INTEGER NOT NULL DEFAULT 1,
+    expires_at INTEGER,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_grants_node ON grants(node_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_grants_grantee ON grants(grantee_type, grantee_id)`,
+  `CREATE TABLE IF NOT EXISTS link_sessions (
+    id TEXT PRIMARY KEY,
+    grant_id TEXT NOT NULL REFERENCES grants(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_link_sessions_grant ON link_sessions(grant_id)`,
 ]

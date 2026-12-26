@@ -4,7 +4,9 @@ import { SEARCH_TYPE_PREDICATES, buildFtsQuery, parseSearchQuery } from '@drivex
 import {
   getDriveUsage,
   getStorageStats,
+  isNodeShared,
   listDrivesForUser,
+  listGrantAccessibleNodeIds,
   listRecentNodes,
   listStarredNodes,
   searchNodes,
@@ -22,7 +24,11 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: RouteDeps): 
   app.get(`${API_PREFIX}/starred`, async (req, reply) => {
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
-    const items = listStarredNodes(db, auth.user.id).map((node) => serializeNode(node, true))
+    const now = deps.now()
+    const sharedIds = listGrantAccessibleNodeIds(db, auth.user.id, now)
+    const items = listStarredNodes(db, auth.user.id, 200, sharedIds).map((node) =>
+      serializeNode(node, true, isNodeShared(db, node.id)),
+    )
     return reply.send({ ok: true, data: { items } })
   })
 
@@ -30,13 +36,17 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: RouteDeps): 
   app.get(`${API_PREFIX}/recent`, async (req, reply) => {
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
-    const nodes = listRecentNodes(db, auth.user.id)
+    const now = deps.now()
+    const sharedIds = listGrantAccessibleNodeIds(db, auth.user.id, now)
+    const nodes = listRecentNodes(db, auth.user.id, 50, sharedIds)
     const starred = starredNodeIds(
       db,
       auth.user.id,
       nodes.map((node) => node.id),
     )
-    const items = nodes.map((node) => serializeNode(node, starred.has(node.id)))
+    const items = nodes.map((node) =>
+      serializeNode(node, starred.has(node.id), isNodeShared(db, node.id)),
+    )
     return reply.send({ ok: true, data: { items } })
   })
 
@@ -53,9 +63,12 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: RouteDeps): 
       return reply.send({ ok: true, data: { items: [], query: '', errors: [] } })
     }
     const parsed = parseSearchQuery(raw)
+    const now = deps.now()
     const driveIds = listDrivesForUser(db, auth.user.id).map((drive) => drive.id)
+    const extraNodeIds = listGrantAccessibleNodeIds(db, auth.user.id, now)
     const nodes = searchNodes(db, {
       driveIds,
+      extraNodeIds,
       userId: auth.user.id,
       ftsQuery: buildFtsQuery(parsed.text),
       types: parsed.types.map((type) => SEARCH_TYPE_PREDICATES[type]),
@@ -74,7 +87,9 @@ export function registerDiscoveryRoutes(app: FastifyInstance, deps: RouteDeps): 
     return reply.send({
       ok: true,
       data: {
-        items: nodes.map((node) => serializeNode(node, starred.has(node.id))),
+        items: nodes.map((node) =>
+          serializeNode(node, starred.has(node.id), isNodeShared(db, node.id)),
+        ),
         query: raw,
         errors: parsed.errors,
       },

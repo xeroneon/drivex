@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "data": {
+    "nodeId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+    "grants": [
+      {
+        "id": "grt_a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "nodeId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+        "granteeType": "user",
+        "role": "editor",
+        "granteeId": "usr_b1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "email": "bob@example.com",
+        "displayName": "Bob",
+        "groupName": null,
+        "memberCount": null,
+        "createdAt": "2026-12-25T22:10:00.000Z"
+      },
+      {
+        "id": "grt_b2c3d4e5f60718293a4b5c6d7e8f90a1",
+        "nodeId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+        "granteeType": "group",
+        "role": "viewer",
+        "granteeId": "grp_c1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "email": null,
+        "displayName": null,
+        "groupName": "Team",
+        "memberCount": 3,
+        "createdAt": "2026-12-25T22:11:00.000Z"
+      }
+    ],
+    "link": {
+      "id": "grt_c3d4e5f60718293a4b5c6d7e8f90a1b2",
+      "nodeId": "nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+      "role": "viewer",
+      "token": "dxl_a1b2c3d4e5f60718",
+      "url": "https://drive.xeroneon.dev/s/dxl_a1b2c3d4e5f60718",
+      "expiresAt": null,
+      "requiresPassword": false,
+      "allowDownload": true,
+      "createdAt": "2026-12-25T22:12:00.000Z"
+    }
+  }
+}

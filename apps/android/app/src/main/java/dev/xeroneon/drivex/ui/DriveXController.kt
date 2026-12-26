@@ -10,6 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.data.ActivityItem
+import dev.xeroneon.drivex.data.AdminUser
+import dev.xeroneon.drivex.data.GrantSummary
+import dev.xeroneon.drivex.data.GrantsData
+import dev.xeroneon.drivex.data.SharedWithMeItem
 import dev.xeroneon.drivex.data.ApiJson
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.data.MeData
@@ -362,6 +366,18 @@ class DriveXController(private val app: DriveXApplication) {
         nav = nav?.push(Screen.Details(node))
     }
 
+    fun openShared() {
+        nav = nav?.push(Screen.Shared)
+    }
+
+    fun openShare(node: NodeSummary) {
+        nav = nav?.push(Screen.Share(node))
+    }
+
+    fun openAdmin() {
+        nav = nav?.push(Screen.Admin)
+    }
+
     fun back(): Boolean {
         val current = nav ?: return false
         val previous = current.back() ?: return false
@@ -558,6 +574,95 @@ class DriveXController(private val app: DriveXApplication) {
     suspend fun loadStorageOverview(): ApiResult<StorageOverviewData> {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return api.storageOverview(s.origin, s.token)
+    }
+
+    // ── Sharing & admin (M4) ───────────────────────────────────────────────
+
+    suspend fun loadSharedWithMe(): ApiResult<List<SharedWithMeItem>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.sharedWithMe(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.items)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadGrants(nodeId: String): ApiResult<GrantsData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.grants(s.origin, s.token, nodeId)
+    }
+
+    suspend fun addGrant(nodeId: String, email: String, role: String): ApiResult<GrantsData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.addGrant(s.origin, s.token, nodeId, email.trim(), null, role)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.grants)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun removeGrant(nodeId: String, grantId: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.removeGrant(s.origin, s.token, nodeId, grantId)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun saveLink(
+        nodeId: String,
+        role: String,
+        allowDownload: Boolean,
+        expiresInDays: Int?,
+        password: String?,
+        clearPassword: Boolean,
+        expiresAtExplicit: Boolean,
+    ): ApiResult<GrantsData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        val expiresAt = dev.xeroneon.drivex.domain.ShareRules.expiresAtFromDays(expiresInDays)
+        return when (
+            val res = api.shareLink(
+                s.origin,
+                s.token,
+                nodeId,
+                role,
+                allowDownload,
+                expiresAt,
+                expiresAtExplicit || expiresInDays == null,
+                password,
+                clearPassword,
+            )
+        ) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.grants)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun revokeLink(nodeId: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.revokeLink(s.origin, s.token, nodeId)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadAdminUsers(): ApiResult<List<AdminUser>> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.adminUsers(s.origin, s.token)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.users)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun updateAdminUser(
+        userId: String,
+        role: String? = null,
+        status: String? = null,
+        quotaBytes: Long? = null,
+    ): ApiResult<AdminUser> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.adminUpdateUser(s.origin, s.token, userId, role, status, quotaBytes)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.user)
+            is ApiResult.Err -> res
+        }
     }
 
     suspend fun openVersionInApp(context: Context, node: NodeSummary, version: VersionSummary): String? {

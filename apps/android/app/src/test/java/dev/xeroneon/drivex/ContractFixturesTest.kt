@@ -1,6 +1,8 @@
 package dev.xeroneon.drivex
 
 import dev.xeroneon.drivex.data.ActivityData
+import dev.xeroneon.drivex.data.AdminUsersData
+import dev.xeroneon.drivex.data.GrantsData
 import dev.xeroneon.drivex.data.AuthData
 import dev.xeroneon.drivex.data.HealthData
 import dev.xeroneon.drivex.data.ListNodesData
@@ -8,6 +10,7 @@ import dev.xeroneon.drivex.data.MeData
 import dev.xeroneon.drivex.data.NodeListData
 import dev.xeroneon.drivex.data.NodeEnvelope
 import dev.xeroneon.drivex.data.SearchData
+import dev.xeroneon.drivex.data.SharedWithMeData
 import dev.xeroneon.drivex.data.SessionsData
 import dev.xeroneon.drivex.data.StorageOverviewData
 import dev.xeroneon.drivex.data.TrashData
@@ -164,5 +167,45 @@ class ContractFixturesTest {
         assertEquals(4096L, data.trashedBytes)
         assertEquals(12, data.fileCount)
         assertTrue(data.disk.totalBytes > 0)
+    }
+
+    @Test
+    fun grantsFixtureDecodesUsersGroupsAndLink() {
+        val data = dataOf<GrantsData>("grants.json")
+        assertEquals("nd_5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d", data.nodeId)
+        assertEquals(2, data.grants.size)
+        assertEquals("user", data.grants[0].granteeType)
+        assertEquals("bob@example.com", data.grants[0].email)
+        assertEquals("editor", data.grants[0].role)
+        assertEquals("group", data.grants[1].granteeType)
+        assertEquals(3, data.grants[1].memberCount)
+        val link = data.link
+        assertNotNull(link)
+        assertEquals("dxl_a1b2c3d4e5f60718", link!!.token)
+        assertEquals("https://drive.xeroneon.dev/s/dxl_a1b2c3d4e5f60718", link.url)
+        assertTrue(link.allowDownload)
+    }
+
+    @Test
+    fun sharedWithMeFixtureDecodesOwnerAndRole() {
+        val data = dataOf<SharedWithMeData>("shared-with-me.json")
+        assertEquals(1, data.items.size)
+        val item = data.items.first()
+        assertEquals("notes.md", item.name)
+        assertEquals("jane@example.com", item.owner.email)
+        assertEquals("viewer", item.role)
+        assertTrue(item.shared)
+        assertEquals("notes.md", item.toNode().name)
+    }
+
+    @Test
+    fun adminUsersFixtureDecodesQuotaAndStatus() {
+        val data = dataOf<AdminUsersData>("admin-users.json")
+        assertEquals(2, data.users.size)
+        assertEquals("admin", data.users[0].role)
+        assertEquals(16106127360L, data.users[0].quotaBytes)
+        assertEquals(12, data.users[0].fileCount)
+        assertEquals("disabled", data.users[1].status)
+        assertEquals(0L, data.users[1].usedBytes)
     }
 }

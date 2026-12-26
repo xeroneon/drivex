@@ -45,3 +45,8 @@ export function hashToken(token: string): string {
 export function newSessionToken(): string {
   return `dxs_${randomBytes(32).toString('base64url')}`
 }
+
+/** Opaque token for a public share link (returned in the URL; capability secret). */
+export function newLinkToken(): string {
+  return `dxl_${randomBytes(24).toString('base64url')}`
+}

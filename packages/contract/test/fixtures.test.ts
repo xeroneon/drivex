@@ -4,16 +4,20 @@ import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import {
   activityResponseSchema,
+  adminUsersResponseSchema,
   apiErrorEnvelopeSchema,
   authResponseSchema,
   completeUploadResponseSchema,
+  grantsResponseSchema,
   healthResponseSchema,
+  publicLinkResponseSchema,
   listNodesResponseSchema,
   logoutResponseSchema,
   meResponseSchema,
   recentResponseSchema,
   searchResponseSchema,
   sessionsResponseSchema,
+  sharedWithMeResponseSchema,
   starredResponseSchema,
   storageOverviewResponseSchema,
   trashResponseSchema,
@@ -42,6 +46,10 @@ const cases: Array<[string, z.ZodType]> = [
   ['versions', versionsResponseSchema],
   ['activity', activityResponseSchema],
   ['storage', storageOverviewResponseSchema],
+  ['grants', grantsResponseSchema],
+  ['shared-with-me', sharedWithMeResponseSchema],
+  ['link-public', publicLinkResponseSchema],
+  ['admin-users', adminUsersResponseSchema],
 ]
 
 describe('contract fixtures', () => {

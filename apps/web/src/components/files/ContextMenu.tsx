@@ -10,6 +10,7 @@ import {
   StarFilledIcon,
   StarIcon,
   TrashIcon,
+  UsersIcon,
 } from '../icons'
 
 export type ContextMenuState = { x: number; y: number; node: NodeSummary }
@@ -25,6 +26,7 @@ export function ContextMenu({
   onTrash,
   onStar,
   onCopy,
+  onShare,
 }: {
   state: ContextMenuState
   onClose: () => void
@@ -36,6 +38,7 @@ export function ContextMenu({
   onTrash: () => void
   onStar?: () => void
   onCopy?: () => void
+  onShare?: () => void
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -59,7 +62,7 @@ export function ContextMenu({
   }, [onClose])
 
   const left = Math.max(8, Math.min(state.x, window.innerWidth - 228))
-  const top = Math.max(8, Math.min(state.y, window.innerHeight - 396))
+  const top = Math.max(8, Math.min(state.y, window.innerHeight - 430))
   const { node } = state
 
   const run = (action: () => void) => {
@@ -116,6 +119,17 @@ export function ContextMenu({
         >
           <CopyIcon size={15} />
           Make a copy
+        </button>
+      ) : null}
+      {onShare ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dx-menu-item"
+          onClick={() => run(onShare)}
+        >
+          <UsersIcon size={15} />
+          Share
         </button>
       ) : null}
       <div className="dx-menu-sep" role="separator" />

@@ -1,9 +1,22 @@
 import type {
   ActivityData,
+  AddGrantRequest,
+  AdminCreateUserRequest,
+  AdminUpdateUserRequest,
+  AdminUser,
+  AdminUsersData,
   ApiError,
   AuthData,
   CopyNodeRequest,
   CreateNodeRequest,
+  GrantSummary,
+  GrantsData,
+  GroupSummary,
+  GroupsData,
+  LinkGrantSummary,
+  LinkShareRequest,
+  PublicLinkInfo,
+  SharedWithMeData,
   CreateUploadRequest,
   ListNodesData,
   LoginRequest,
@@ -242,6 +255,126 @@ export function versionContentUrl(
 
 export function fetchActivity(id: string, signal?: AbortSignal): Promise<ActivityData> {
   return apiRequest<ActivityData>(`/api/v1/nodes/${encodeURIComponent(id)}/activity`, { signal })
+}
+
+// ── Sharing (M4) ─────────────────────────────────────────────────────────────
+
+export function fetchGrants(nodeId: string, signal?: AbortSignal): Promise<GrantsData> {
+  return apiRequest<GrantsData>(`/api/v1/nodes/${encodeURIComponent(nodeId)}/grants`, { signal })
+}
+
+export function addGrant(
+  nodeId: string,
+  body: AddGrantRequest,
+): Promise<{ grant: GrantSummary; grants: GrantsData }> {
+  return apiRequest<{ grant: GrantSummary; grants: GrantsData }>(
+    `/api/v1/nodes/${encodeURIComponent(nodeId)}/grants`,
+    { method: 'POST', body },
+  )
+}
+
+export function removeGrant(nodeId: string, grantId: string): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>(
+    `/api/v1/nodes/${encodeURIComponent(nodeId)}/grants/${encodeURIComponent(grantId)}`,
+    { method: 'DELETE' },
+  )
+}
+
+export function shareLink(
+  nodeId: string,
+  body: LinkShareRequest,
+): Promise<{ link: LinkGrantSummary; grants: GrantsData }> {
+  return apiRequest<{ link: LinkGrantSummary; grants: GrantsData }>(
+    `/api/v1/nodes/${encodeURIComponent(nodeId)}/link`,
+    { method: 'POST', body },
+  )
+}
+
+export function revokeLink(nodeId: string): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>(`/api/v1/nodes/${encodeURIComponent(nodeId)}/link`, {
+    method: 'DELETE',
+  })
+}
+
+export function fetchSharedWithMe(signal?: AbortSignal): Promise<SharedWithMeData> {
+  return apiRequest<SharedWithMeData>('/api/v1/shared-with-me', { signal })
+}
+
+export function fetchGroups(signal?: AbortSignal): Promise<GroupsData> {
+  return apiRequest<GroupsData>('/api/v1/groups', { signal })
+}
+
+export function createGroup(name: string): Promise<{ group: GroupSummary }> {
+  return apiRequest<{ group: GroupSummary }>('/api/v1/groups', { method: 'POST', body: { name } })
+}
+
+export function addGroupMember(groupId: string, email: string): Promise<{ group: GroupSummary }> {
+  return apiRequest<{ group: GroupSummary }>(
+    `/api/v1/groups/${encodeURIComponent(groupId)}/members`,
+    { method: 'POST', body: { email } },
+  )
+}
+
+export function removeGroupMember(groupId: string, userId: string): Promise<{ group: GroupSummary }> {
+  return apiRequest<{ group: GroupSummary }>(
+    `/api/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+  )
+}
+
+// Public link endpoints (no auth; credentials carry the unlock cookie if set).
+export function fetchPublicLink(token: string, signal?: AbortSignal): Promise<PublicLinkInfo> {
+  return apiRequest<PublicLinkInfo>(`/api/v1/links/${encodeURIComponent(token)}`, { signal })
+}
+
+export function unlockPublicLink(token: string, password: string): Promise<{ unlocked: true }> {
+  return apiRequest<{ unlocked: true }>(`/api/v1/links/${encodeURIComponent(token)}/unlock`, {
+    method: 'POST',
+    body: { password },
+  })
+}
+
+export function fetchPublicChildren(
+  token: string,
+  nodeId: string,
+  signal?: AbortSignal,
+): Promise<{ parent: NodeSummary; breadcrumb: Array<{ id: string; name: string }>; children: NodeSummary[] }> {
+  return apiRequest<{
+    parent: NodeSummary
+    breadcrumb: Array<{ id: string; name: string }>
+    children: NodeSummary[]
+  }>(
+    `/api/v1/links/${encodeURIComponent(token)}/nodes/${encodeURIComponent(nodeId)}/children`,
+    { signal },
+  )
+}
+
+export function publicContentUrl(
+  token: string,
+  nodeId: string,
+  disposition: 'inline' | 'attachment' = 'inline',
+): string {
+  return `/api/v1/links/${encodeURIComponent(token)}/nodes/${encodeURIComponent(nodeId)}/content?disposition=${disposition}`
+}
+
+// ── Admin (M4) ───────────────────────────────────────────────────────────────
+
+export function fetchAdminUsers(signal?: AbortSignal): Promise<AdminUsersData> {
+  return apiRequest<AdminUsersData>('/api/v1/admin/users', { signal })
+}
+
+export function adminCreateUser(body: AdminCreateUserRequest): Promise<{ user: AdminUser }> {
+  return apiRequest<{ user: AdminUser }>('/api/v1/admin/users', { method: 'POST', body })
+}
+
+export function adminUpdateUser(
+  id: string,
+  body: AdminUpdateUserRequest,
+): Promise<{ user: AdminUser }> {
+  return apiRequest<{ user: AdminUser }>(`/api/v1/admin/users/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body,
+  })
 }
 
 /** Same-origin URL that streams a file's content (safe to use in img/video/src). */

@@ -32,7 +32,7 @@ export function serializeSession(session: Session): SessionInfo {
   }
 }
 
-export function serializeNode(node: NodeRecord, starred = false): NodeSummary {
+export function serializeNode(node: NodeRecord, starred = false, shared = false): NodeSummary {
   return {
     id: node.id,
     driveId: node.driveId,
@@ -47,6 +47,7 @@ export function serializeNode(node: NodeRecord, starred = false): NodeSummary {
     trashedAt: node.trashedAt === null ? null : iso(node.trashedAt),
     inTrash: node.inTrash,
     starred,
+    shared,
   }
 }
 

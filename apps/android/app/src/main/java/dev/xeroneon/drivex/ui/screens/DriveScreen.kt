@@ -133,6 +133,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
     var deleteTarget by remember { mutableStateOf<NodeSummary?>(null) }
     var sheetNode by remember { mutableStateOf<NodeSummary?>(null) }
     var uploadsSheet by remember { mutableStateOf(false) }
+    var topMenu by remember { mutableStateOf(false) }
 
     val uploadTasks by controller.uploadsRef.tasks.collectAsStateWithLifecycle()
     val completedTick by controller.uploadsRef.completedTick.collectAsStateWithLifecycle()
@@ -225,17 +226,47 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             IconButton(onClick = { controller.openSearch() }) {
                 Icon(Icons.Default.Search, contentDescription = "Search", tint = colors.textMuted)
             }
-            IconButton(onClick = { controller.openStarred() }) {
-                Icon(Icons.Default.Star, contentDescription = "Starred", tint = colors.textMuted)
-            }
-            IconButton(onClick = { controller.openRecent() }) {
-                ClockGlyph(modifier = Modifier.size(20.dp), tint = colors.textMuted)
-            }
-            IconButton(onClick = { controller.openTrash() }) {
-                Icon(Icons.Default.Delete, contentDescription = "Trash", tint = colors.textMuted)
-            }
-            IconButton(onClick = { controller.openSettings() }) {
-                Icon(Icons.Default.Settings, contentDescription = "Settings", tint = colors.textMuted)
+            Box {
+                IconButton(onClick = { topMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More", tint = colors.textMuted)
+                }
+                DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Shared with me") },
+                        onClick = {
+                            topMenu = false
+                            controller.openShared()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Starred") },
+                        onClick = {
+                            topMenu = false
+                            controller.openStarred()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Recent") },
+                        onClick = {
+                            topMenu = false
+                            controller.openRecent()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Trash") },
+                        onClick = {
+                            topMenu = false
+                            controller.openTrash()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Settings") },
+                        onClick = {
+                            topMenu = false
+                            controller.openSettings()
+                        },
+                    )
+                }
             }
         }
 
@@ -571,7 +602,11 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                     sheetNode = null
                     renameTarget = node
                 }
-                SheetAction(label = "Move to…", icon = Icons.Default.Share) {
+                SheetAction(label = "Share", icon = Icons.Default.Share) {
+                    sheetNode = null
+                    controller.openShare(node)
+                }
+                SheetAction(label = "Move to…", icon = Icons.Default.KeyboardArrowRight) {
                     sheetNode = null
                     controller.openMove(node)
                 }

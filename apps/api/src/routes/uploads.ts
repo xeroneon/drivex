@@ -16,6 +16,7 @@ import {
   getDriveUsage,
   getUpload,
   insertBlobIfAbsent,
+  isNodeShared,
   isNodeStarred,
   setUploadReceived,
   setUploadStatus,
@@ -131,7 +132,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
     }
     let replaceNode: NodeRecord | null = null
     if (parsed.data.replaceNodeId !== undefined) {
-      const fileAccess = nodeAccess(db, auth.user, parsed.data.replaceNodeId)
+      const fileAccess = nodeAccess(db, auth.user, parsed.data.replaceNodeId, deps.now())
       if (!fileAccess || fileAccess.node.inTrash || fileAccess.node.kind !== 'file') {
         return fail(reply, 404, ERROR_CODES.notFound, 'File not found.')
       }
@@ -141,7 +142,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       if (fileAccess.node.parentId === null) {
         return fail(reply, 400, ERROR_CODES.validation, 'This file has no parent folder.')
       }
-      const currentParent = nodeAccess(db, auth.user, fileAccess.node.parentId)
+      const currentParent = nodeAccess(db, auth.user, fileAccess.node.parentId, deps.now())
       if (!currentParent || currentParent.node.inTrash || currentParent.node.kind !== 'folder') {
         return fail(reply, 404, ERROR_CODES.notFound, 'Folder not found.')
       }
@@ -151,8 +152,8 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       replaceNode = fileAccess.node
     }
     const parent = replaceNode
-      ? nodeAccess(db, auth.user, replaceNode.parentId as string)
-      : nodeAccess(db, auth.user, parsed.data.parentId)
+      ? nodeAccess(db, auth.user, replaceNode.parentId as string, deps.now())
+      : nodeAccess(db, auth.user, parsed.data.parentId, deps.now())
     if (!parent || parent.node.inTrash) {
       return fail(reply, 404, ERROR_CODES.notFound, 'Folder not found.')
     }
@@ -344,7 +345,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       })
     }
     if (upload.replaceNodeId !== null) {
-      const fileAccess = nodeAccess(db, auth.user, upload.replaceNodeId)
+      const fileAccess = nodeAccess(db, auth.user, upload.replaceNodeId, deps.now())
       if (!fileAccess || fileAccess.node.inTrash || fileAccess.node.kind !== 'file') {
         return fail(reply, 404, ERROR_CODES.notFound, 'The target file no longer exists.')
       }
@@ -387,10 +388,16 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       const updated = finishVersion()
       return reply.send({
         ok: true,
-        data: { node: serializeNode(updated, isNodeStarred(db, auth.user.id, updated.id)) },
+        data: {
+          node: serializeNode(
+            updated,
+            isNodeStarred(db, auth.user.id, updated.id),
+            isNodeShared(db, updated.id),
+          ),
+        },
       })
     }
-    const parent = nodeAccess(db, auth.user, upload.parentId)
+    const parent = nodeAccess(db, auth.user, upload.parentId, deps.now())
     if (!parent || parent.node.inTrash || parent.node.kind !== 'folder') {
       return fail(reply, 404, ERROR_CODES.notFound, 'The destination folder no longer exists.')
     }
@@ -430,7 +437,16 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       return node
     })
     const node = finish()
-    return reply.send({ ok: true, data: { node: serializeNode(node, isNodeStarred(db, auth.user.id, node.id)) } })
+    return reply.send({
+      ok: true,
+      data: {
+        node: serializeNode(
+          node,
+          isNodeStarred(db, auth.user.id, node.id),
+          isNodeShared(db, node.id),
+        ),
+      },
+    })
   })
 
   // DELETE /uploads/:id — cancel an upload

@@ -182,6 +182,20 @@ fun SettingsScreen(controller: DriveXController) {
                 }
             }
 
+            if (session.me.user.role == "admin") {
+                SettingsCard {
+                    Text("Administration", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Create users, disable accounts and set quotas for this server.",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    PillButton(label = "Users & quotas", onClick = { controller.openAdmin() }, primary = true)
+                }
+            }
+
             SettingsCard {
                 Text("Appearance", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(10.dp))

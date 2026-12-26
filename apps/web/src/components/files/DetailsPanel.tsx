@@ -4,6 +4,7 @@ import { useActivity, useCopyNode, useRestoreVersion, useStarNode, useVersions }
 import { nodeContentUrl, versionContentUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDateTime } from '~/lib/format'
+import { ShareDialog } from '../ShareDialog'
 import { useToast } from '../Toast'
 import { useUploads } from '../UploadProvider'
 import {
@@ -14,6 +15,7 @@ import {
   RotateCcwIcon,
   StarFilledIcon,
   StarIcon,
+  UsersIcon,
 } from '../icons'
 import { FileGlyph } from './FileGlyph'
 
@@ -40,6 +42,7 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
   const activityQuery = useActivity(node.id)
   const versionInputRef = useRef<HTMLInputElement>(null)
   const [busyVersion, setBusyVersion] = useState<number | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
 
   async function toggleStar() {
     try {
@@ -102,7 +105,10 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
         <div className="dx-details-name" title={node.name}>
           {node.name}
         </div>
-        <div className="dx-details-type">{visual.label}</div>
+        <div className="dx-details-type">
+          {visual.label}
+          {node.shared ? <span className="dx-chip dx-chip-accent">Shared</span> : null}
+        </div>
       </div>
       <dl className="dx-details-list">
         {node.kind === 'file' ? (
@@ -142,6 +148,14 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
         >
           <CopyIcon size={14} />
           Make a copy
+        </button>
+        <button
+          type="button"
+          className="dx-btn dx-btn-secondary dx-btn-sm"
+          onClick={() => setShareOpen(true)}
+        >
+          <UsersIcon size={14} />
+          Share
         </button>
       </div>
 
@@ -244,6 +258,7 @@ export function DetailsPanel({ node, onClose }: { node: NodeSummary; onClose: ()
           </ul>
         )}
       </section>
+      {shareOpen ? <ShareDialog node={node} onClose={() => setShareOpen(false)} /> : null}
     </aside>
   )
 }

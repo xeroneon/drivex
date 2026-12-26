@@ -1,6 +1,7 @@
 import type { NodeSummary, SortField, SortOrder } from '@drivex/contract'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
+import { ShareDialog } from '../ShareDialog'
 import { useMe } from '~/hooks/useAuth'
 import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
 import { ApiClientError, nodeContentUrl } from '~/lib/api'
@@ -22,6 +23,7 @@ import {
   RefreshIcon,
   StarFilledIcon,
   UploadIcon,
+  UsersIcon,
 } from '../icons'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
 import { DetailsPanel } from './DetailsPanel'
@@ -73,6 +75,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const [moveTargets, setMoveTargets] = useState<NodeSummary[] | null>(null)
   const [moveError, setMoveError] = useState<string | null>(null)
   const [preview, setPreview] = useState<NodeSummary | null>(null)
+  const [shareNode, setShareNode] = useState<NodeSummary | null>(null)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -754,6 +757,11 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                           <StarFilledIcon size={13} />
                         </span>
                       ) : null}
+                      {node.shared ? (
+                        <span className="dx-shared-badge dx-card-shared" title="Shared" aria-label="Shared">
+                          <UsersIcon size={11} />
+                        </span>
+                      ) : null}
                       {selected ? (
                         <span className="dx-card-check" aria-hidden="true">
                           <CheckIcon size={12} />
@@ -837,6 +845,11 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                             <StarFilledIcon size={12} />
                           </span>
                         ) : null}
+                        {node.shared ? (
+                          <span className="dx-shared-badge dx-row-shared" title="Shared" aria-label="Shared">
+                            <UsersIcon size={10} />
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                     <span className="dx-cell-size">
@@ -909,6 +922,8 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
 
       {preview ? <PreviewModal node={preview} onClose={() => setPreview(null)} /> : null}
 
+      {shareNode ? <ShareDialog node={shareNode} onClose={() => setShareNode(null)} /> : null}
+
       {menu && menuNode ? (
         <ContextMenu
           state={menu}
@@ -926,6 +941,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
           onDetails={() => setDetailsId(menuNode.id)}
           onStar={() => void toggleStar(menuNode)}
           onCopy={() => void copyNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
+          onShare={() => setShareNode(menuNode)}
           onTrash={() => void trashNodes(selection.has(menuNode.id) ? selectedNodes : [menuNode])}
         />
       ) : null}

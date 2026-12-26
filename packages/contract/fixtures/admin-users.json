@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "data": {
+    "users": [
+      {
+        "id": "usr_a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "email": "jane@example.com",
+        "displayName": "Jane Doe",
+        "role": "admin",
+        "quotaBytes": 16106127360,
+        "createdAt": "2026-12-25T22:00:00.000Z",
+        "status": "active",
+        "usedBytes": 73400320,
+        "fileCount": 12
+      },
+      {
+        "id": "usr_b1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "email": "bob@example.com",
+        "displayName": "Bob",
+        "role": "user",
+        "quotaBytes": 16106127360,
+        "createdAt": "2026-12-25T22:10:00.000Z",
+        "status": "disabled",
+        "usedBytes": 0,
+        "fileCount": 0
+      }
+    ]
+  }
+}

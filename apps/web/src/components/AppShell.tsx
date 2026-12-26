@@ -16,17 +16,12 @@ import {
   MenuIcon,
   PlusIcon,
   SearchIcon,
+  ShieldIcon,
   StarIcon,
   TrashIcon,
   UploadIcon,
   UsersIcon,
 } from './icons'
-
-type IconComponent = (props: { size?: number }) => ReactNode
-
-const SOON_ITEMS: Array<{ label: string; hint: string; icon: IconComponent }> = [
-  { label: 'Shared with me', hint: 'Sharing arrives in M4', icon: UsersIcon },
-]
 
 export function AppShell({ me, children }: { me: MeData; children: ReactNode }) {
   const navigate = useNavigate()
@@ -49,6 +44,8 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const onStarred = pathname === '/starred'
   const onRecent = pathname === '/recent'
   const onSearch = pathname === '/search'
+  const onShared = pathname === '/shared'
+  const onAdmin = pathname === '/admin'
 
   useEffect(() => {
     if (!/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)) {
@@ -201,18 +198,24 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
               <TrashIcon size={18} />
               <span>Trash</span>
             </Link>
-            {SOON_ITEMS.map((item) => (
-              <span
-                key={item.label}
-                className="dx-nav-item is-soon"
-                aria-disabled="true"
-                title={item.hint}
+            <Link
+              to="/shared"
+              className={`dx-nav-item${onShared ? ' is-active' : ''}`}
+              onClick={closeNav}
+            >
+              <UsersIcon size={18} />
+              <span>Shared with me</span>
+            </Link>
+            {user.role === 'admin' ? (
+              <Link
+                to="/admin"
+                className={`dx-nav-item${onAdmin ? ' is-active' : ''}`}
+                onClick={closeNav}
               >
-                <item.icon size={18} />
-                <span>{item.label}</span>
-                <span className="dx-soon-chip">soon</span>
-              </span>
-            ))}
+                <ShieldIcon size={18} />
+                <span>Admin</span>
+              </Link>
+            ) : null}
           </nav>
 
           <div className="dx-sidebar-spacer" />

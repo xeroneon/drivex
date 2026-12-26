@@ -6,6 +6,7 @@ import { useCopyNode, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/f
 import { nodeContentUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
+import { ShareDialog } from '../ShareDialog'
 import { useShell } from '../ShellContext'
 import { useToast } from '../Toast'
 import {
@@ -67,6 +68,7 @@ export function NodeCollection({
 
   const [anchorId, setAnchorId] = useState<string | null>(null)
   const [preview, setPreview] = useState<NodeSummary | null>(null)
+  const [shareNode, setShareNode] = useState<NodeSummary | null>(null)
   const [detailsNode, setDetailsNode] = useState<NodeSummary | null>(null)
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const [renameNode, setRenameNode] = useState<NodeSummary | null>(null)
@@ -274,6 +276,7 @@ export function NodeCollection({
                     {node.kind === 'file' ? ` · ${formatBytes(node.sizeBytes ?? 0)}` : ''} ·{' '}
                     {formatDate(node.modifiedAt)}
                     {node.inTrash ? ' · In trash' : ''}
+                    {node.shared ? ' · Shared' : ''}
                   </span>
                 </button>
                 <button
@@ -361,6 +364,8 @@ export function NodeCollection({
 
       {preview ? <PreviewModal node={preview} onClose={() => setPreview(null)} /> : null}
 
+      {shareNode ? <ShareDialog node={shareNode} onClose={() => setShareNode(null)} /> : null}
+
       {menu ? (
         <ContextMenu
           state={menu}
@@ -369,6 +374,7 @@ export function NodeCollection({
           onDownload={() => download(menu.node)}
           onStar={() => void toggleStar(menu.node)}
           onCopy={() => void makeCopy(menu.node)}
+          onShare={() => setShareNode(menu.node)}
           onRename={() => {
             setDialogError(null)
             setRenameNode(menu.node)

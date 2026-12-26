@@ -22,6 +22,8 @@ export const ERROR_CODES = {
   conflict: 'conflict',
   quotaExceeded: 'quota_exceeded',
   payloadTooLarge: 'payload_too_large',
+  linkPasswordRequired: 'link_password_required',
+  invalidLinkPassword: 'invalid_link_password',
   internal: 'internal_error',
 } as const
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -147,6 +149,8 @@ export const nodeSummarySchema = z.object({
   inTrash: z.boolean(),
   /** Whether the signed-in caller has starred this node. */
   starred: z.boolean(),
+  /** True when the node (or an ancestor) carries any grant. */
+  shared: z.boolean().optional(),
 })
 export const breadcrumbItemSchema = z.object({ id: z.string(), name: z.string() })
 
@@ -297,6 +301,141 @@ export const uploadStatusResponseSchema = okEnvelope(z.object({ upload: uploadSt
 export const completeUploadResponseSchema = okEnvelope(z.object({ node: nodeSummarySchema }))
 export const deleteUploadResponseSchema = okEnvelope(z.object({ id: z.string() }))
 
+// ── Sharing & permissions (M4) ────────────────────────────────────────────────
+export const grantRoleSchema = z.enum(['viewer', 'commenter', 'editor'])
+export const granteeKindSchema = z.enum(['user', 'group', 'link'])
+
+export const grantSummarySchema = z.object({
+  id: z.string(),
+  nodeId: z.string(),
+  granteeType: granteeKindSchema,
+  role: grantRoleSchema,
+  granteeId: z.string().nullable(),
+  email: z.string().nullable(),
+  displayName: z.string().nullable(),
+  groupName: z.string().nullable(),
+  /** Group members / user count for display, when known. */
+  memberCount: z.number().int().nonnegative().nullable(),
+  createdAt: isoTimestampSchema,
+})
+export type GrantSummary = z.infer<typeof grantSummarySchema>
+
+export const linkGrantSummarySchema = z.object({
+  id: z.string(),
+  nodeId: z.string(),
+  role: grantRoleSchema,
+  token: z.string(),
+  url: z.string(),
+  expiresAt: isoTimestampSchema.nullable(),
+  requiresPassword: z.boolean(),
+  allowDownload: z.boolean(),
+  createdAt: isoTimestampSchema,
+})
+export const grantsDataSchema = z.object({
+  nodeId: z.string(),
+  grants: z.array(grantSummarySchema),
+  link: linkGrantSummarySchema.nullable(),
+})
+export const grantsResponseSchema = okEnvelope(grantsDataSchema)
+
+export const addGrantRequestSchema = z
+  .object({
+    email: z.string().min(3).max(254).optional(),
+    groupId: z.string().min(1).optional(),
+    role: grantRoleSchema,
+  })
+  .refine((value) => (value.email !== undefined) !== (value.groupId !== undefined), {
+    message: 'Provide exactly one of email or groupId',
+  })
+export const addGrantResponseSchema = okEnvelope(
+  z.object({ grant: grantSummarySchema, grants: grantsDataSchema }),
+)
+
+export const linkShareRequestSchema = z.object({
+  role: grantRoleSchema,
+  expiresAt: isoTimestampSchema.nullable().optional(),
+  password: z.string().min(1).max(200).nullable().optional(),
+  allowDownload: z.boolean().optional(),
+})
+export const linkShareResponseSchema = okEnvelope(
+  z.object({ link: linkGrantSummarySchema, grants: grantsDataSchema }),
+)
+
+export const revokeGrantResponseSchema = okEnvelope(z.object({ id: z.string() }))
+
+export const sharedWithMeItemSchema = nodeSummarySchema.extend({
+  owner: z.object({ id: z.string(), displayName: z.string(), email: z.string() }),
+  role: grantRoleSchema,
+})
+export const sharedWithMeDataSchema = z.object({
+  items: z.array(sharedWithMeItemSchema),
+})
+export const sharedWithMeResponseSchema = okEnvelope(sharedWithMeDataSchema)
+
+// Groups (groups-lite)
+export const groupMemberSchema = z.object({
+  userId: z.string(),
+  displayName: z.string(),
+  email: z.string(),
+})
+export const groupSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdBy: z.string(),
+  createdAt: isoTimestampSchema,
+  members: z.array(groupMemberSchema),
+})
+export const groupsDataSchema = z.object({ groups: z.array(groupSummarySchema) })
+export const groupsResponseSchema = okEnvelope(groupsDataSchema)
+export const groupResponseSchema = okEnvelope(z.object({ group: groupSummarySchema }))
+export const createGroupRequestSchema = z.object({ name: z.string().min(1).max(80) })
+export const addGroupMemberRequestSchema = z.object({ email: z.string().min(3).max(254) })
+
+// Public link endpoints
+export const publicLinkInfoSchema = z.object({
+  role: grantRoleSchema,
+  allowDownload: z.boolean(),
+  expiresAt: isoTimestampSchema.nullable(),
+  requiresPassword: z.boolean(),
+  unlocked: z.boolean(),
+  node: nodeSummarySchema,
+})
+export const publicLinkResponseSchema = okEnvelope(publicLinkInfoSchema)
+export const unlockLinkRequestSchema = z.object({ password: z.string().min(1).max(200) })
+export const unlockLinkResponseSchema = okEnvelope(z.object({ unlocked: z.literal(true) }))
+
+// Admin users & quotas
+export const adminUserSchema = publicUserSchema.extend({
+  status: z.enum(['active', 'disabled']),
+  usedBytes: z.number().int().nonnegative(),
+  fileCount: z.number().int().nonnegative(),
+})
+export const adminUsersDataSchema = z.object({ users: z.array(adminUserSchema) })
+export const adminUsersResponseSchema = okEnvelope(adminUsersDataSchema)
+export const adminUserResponseSchema = okEnvelope(z.object({ user: adminUserSchema }))
+export const adminCreateUserRequestSchema = z.object({
+  email: z.string().min(3).max(254),
+  password: z.string().min(1).max(200),
+  displayName: z.string().max(80).optional(),
+  role: userRoleSchema.optional(),
+  quotaBytes: z.number().int().nonnegative().optional(),
+})
+export const adminUpdateUserRequestSchema = z
+  .object({
+    role: userRoleSchema.optional(),
+    status: z.enum(['active', 'disabled']).optional(),
+    quotaBytes: z.number().int().nonnegative().optional(),
+    displayName: z.string().max(80).optional(),
+  })
+  .refine(
+    (value) =>
+      value.role !== undefined ||
+      value.status !== undefined ||
+      value.quotaBytes !== undefined ||
+      value.displayName !== undefined,
+    { message: 'Provide at least one field to update' },
+  )
+
 // ── Inferred types ───────────────────────────────────────────────────────────
 export type ApiError = z.infer<typeof apiErrorSchema>
 export type ApiErrorEnvelope = z.infer<typeof apiErrorEnvelopeSchema>
@@ -354,6 +493,28 @@ export type SearchData = z.infer<typeof searchDataSchema>
 export type SearchResponse = z.infer<typeof searchResponseSchema>
 export type StorageOverviewData = z.infer<typeof storageOverviewDataSchema>
 export type StorageOverviewResponse = z.infer<typeof storageOverviewResponseSchema>
+export type GrantRole = z.infer<typeof grantRoleSchema>
+export type GranteeKind = z.infer<typeof granteeKindSchema>
+export type LinkGrantSummary = z.infer<typeof linkGrantSummarySchema>
+export type GrantsData = z.infer<typeof grantsDataSchema>
+export type GrantsResponse = z.infer<typeof grantsResponseSchema>
+export type AddGrantRequest = z.infer<typeof addGrantRequestSchema>
+export type LinkShareRequest = z.infer<typeof linkShareRequestSchema>
+export type SharedWithMeItem = z.infer<typeof sharedWithMeItemSchema>
+export type SharedWithMeData = z.infer<typeof sharedWithMeDataSchema>
+export type SharedWithMeResponse = z.infer<typeof sharedWithMeResponseSchema>
+export type GroupSummary = z.infer<typeof groupSummarySchema>
+export type GroupsData = z.infer<typeof groupsDataSchema>
+export type GroupsResponse = z.infer<typeof groupsResponseSchema>
+export type GroupResponse = z.infer<typeof groupResponseSchema>
+export type PublicLinkInfo = z.infer<typeof publicLinkInfoSchema>
+export type PublicLinkResponse = z.infer<typeof publicLinkResponseSchema>
+export type AdminUser = z.infer<typeof adminUserSchema>
+export type AdminUsersData = z.infer<typeof adminUsersDataSchema>
+export type AdminUsersResponse = z.infer<typeof adminUsersResponseSchema>
+export type AdminUserResponse = z.infer<typeof adminUserResponseSchema>
+export type AdminCreateUserRequest = z.infer<typeof adminCreateUserRequestSchema>
+export type AdminUpdateUserRequest = z.infer<typeof adminUpdateUserRequestSchema>
 export type TrashData = z.infer<typeof trashDataSchema>
 export type TrashResponse = z.infer<typeof trashResponseSchema>
 export type CreateUploadRequest = z.infer<typeof createUploadRequestSchema>

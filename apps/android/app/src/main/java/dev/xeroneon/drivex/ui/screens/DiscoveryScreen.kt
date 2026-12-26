@@ -409,6 +409,7 @@ private fun DiscoveryRow(
                     if (node.kind == "file") append(" · ${Format.bytes(node.sizeBytes ?: 0)}")
                     append(" · ${Format.date(node.modifiedAt)}")
                     if (node.inTrash) append(" · In trash")
+                    if (node.shared) append(" · Shared")
                 },
                 color = colors.textSubtle,
                 fontSize = 11.5.sp,

@@ -304,3 +304,22 @@ export function EyeOffIcon(props: IconProps) {
     </Svg>
   )
 }
+
+export function ShieldIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.5 5 6v5.4c0 4.1 2.8 7.5 7 8.9 4.2-1.4 7-4.8 7-8.9V6z" />
+      <path d="m9.2 12 2 2 3.7-4" />
+    </Svg>
+  )
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="5" y="10.5" width="14" height="9.5" rx="2.4" />
+      <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7" />
+      <circle cx="12" cy="15.2" r="1.2" fill="currentColor" stroke="none" />
+    </Svg>
+  )
+}

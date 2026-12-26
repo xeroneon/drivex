@@ -21,6 +21,7 @@ import {
   getNode,
   getNodeBreadcrumb,
   getNodeVersion,
+  isNodeShared,
   isNodeStarred,
   isSelfOrDescendant,
   listActivityForNode,
@@ -37,7 +38,7 @@ import {
   type NodeRecord,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import { nodeAccess } from '../access.ts'
+import { accessibleBreadcrumb, nodeAccess } from '../access.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
@@ -76,14 +77,18 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access) return notFound(reply)
     if (!access.node.inTrash && access.node.kind === 'file') {
       touchRecent(db, auth.user.id, access.node.id, deps.now())
     }
     const data: NodeDetailData = {
-      node: serializeNode(access.node, isNodeStarred(db, auth.user.id, access.node.id)),
-      breadcrumb: getNodeBreadcrumb(db, id),
+      node: serializeNode(
+        access.node,
+        isNodeStarred(db, auth.user.id, access.node.id),
+        isNodeShared(db, access.node.id),
+      ),
+      breadcrumb: accessibleBreadcrumb(db, auth.user, id, deps.now()),
       role: access.role,
     }
     return reply.send({ ok: true, data })
@@ -94,7 +99,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash) return notFound(reply)
     if (access.node.kind !== 'folder') {
       return fail(reply, 400, ERROR_CODES.validation, 'This item is not a folder.')
@@ -108,9 +113,15 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       children.map((child) => child.id),
     )
     const data: ListNodesData = {
-      parent: serializeNode(access.node, isNodeStarred(db, auth.user.id, access.node.id)),
-      breadcrumb: getNodeBreadcrumb(db, id),
-      children: children.map((child) => serializeNode(child, starred.has(child.id))),
+      parent: serializeNode(
+        access.node,
+        isNodeStarred(db, auth.user.id, access.node.id),
+        isNodeShared(db, access.node.id),
+      ),
+      breadcrumb: accessibleBreadcrumb(db, auth.user, id, deps.now()),
+      children: children.map((child) =>
+        serializeNode(child, starred.has(child.id), isNodeShared(db, child.id)),
+      ),
     }
     return reply.send({ ok: true, data })
   })
@@ -125,7 +136,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     }
     const name = validateNodeName(parsed.data.name)
     if (!name.ok) return fieldError(reply, 'name', name.reason)
-    const parent = nodeAccess(db, auth.user, parsed.data.parentId)
+    const parent = nodeAccess(db, auth.user, parsed.data.parentId, deps.now())
     if (!parent || parent.node.inTrash) return notFound(reply)
     if (!roleAllows(parent.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to add items here.')
@@ -142,7 +153,10 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       now: deps.now(),
     })
     log(node.id, auth.user.id, 'created', { kind: 'folder', name: node.name })
-    return reply.code(201).send({ ok: true, data: { node: serializeNode(node) } })
+    return reply.code(201).send({
+      ok: true,
+      data: { node: serializeNode(node, false, isNodeShared(db, node.id)) },
+    })
   })
 
   // PATCH /nodes/:id — rename and/or move
@@ -154,7 +168,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     if (!parsed.ok) {
       return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
     }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash) return notFound(reply)
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to edit this item.')
@@ -172,7 +186,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       patch.name = name.value
     }
     if (parsed.data.parentId !== undefined) {
-      const target = nodeAccess(db, auth.user, parsed.data.parentId)
+      const target = nodeAccess(db, auth.user, parsed.data.parentId, deps.now())
       if (!target || target.node.inTrash) {
         return fieldError(reply, 'parentId', 'The destination folder was not found.')
       }
@@ -206,7 +220,13 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     }
     return reply.send({
       ok: true,
-      data: { node: serializeNode(node, isNodeStarred(db, auth.user.id, node.id)) },
+      data: {
+        node: serializeNode(
+          node,
+          isNodeStarred(db, auth.user.id, node.id),
+          isNodeShared(db, node.id),
+        ),
+      },
     })
   })
 
@@ -215,7 +235,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash) return notFound(reply)
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to remove this item.')
@@ -233,7 +253,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access) return notFound(reply)
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to restore this item.')
@@ -257,7 +277,13 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     log(restored.id, auth.user.id, 'restored')
     return reply.send({
       ok: true,
-      data: { node: serializeNode(restored, isNodeStarred(db, auth.user.id, restored.id)) },
+      data: {
+        node: serializeNode(
+          restored,
+          isNodeStarred(db, auth.user.id, restored.id),
+          isNodeShared(db, restored.id),
+        ),
+      },
     })
   })
 
@@ -291,7 +317,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access) return notFound(reply)
     if (access.node.trashedAt === null) {
       return fail(reply, 400, ERROR_CODES.validation, 'Move this item to trash before deleting it forever.')
@@ -320,7 +346,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash) return notFound(reply)
     setNodeStarred(db, auth.user.id, id, true, deps.now())
     return reply.send({ ok: true, data: { id, starred: true } })
@@ -330,7 +356,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access) return notFound(reply)
     setNodeStarred(db, auth.user.id, id, false, deps.now())
     return reply.send({ ok: true, data: { id, starred: false } })
@@ -341,7 +367,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const source = nodeAccess(db, auth.user, id)
+    const source = nodeAccess(db, auth.user, id, deps.now())
     if (!source || source.node.inTrash) return notFound(reply)
     if (!roleAllows(source.role, 'read')) return notFound(reply)
     if (source.node.parentId === null) {
@@ -353,7 +379,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     }
     let targetParentId = source.node.parentId
     if (parsed.data?.parentId !== undefined) {
-      const target = nodeAccess(db, auth.user, parsed.data.parentId)
+      const target = nodeAccess(db, auth.user, parsed.data.parentId, deps.now())
       if (!target || target.node.inTrash) {
         return fieldError(reply, 'parentId', 'The destination folder was not found.')
       }
@@ -365,7 +391,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
       }
       targetParentId = target.node.id
     }
-    const target = nodeAccess(db, auth.user, targetParentId as string)
+    const target = nodeAccess(db, auth.user, targetParentId as string, deps.now())
     if (!target) return notFound(reply)
     if (!roleAllows(target.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to copy items there.')
@@ -381,7 +407,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     })
     if (!copied) return notFound(reply)
     log(copied.id, auth.user.id, 'copied', { fromId: source.node.id, name: copied.name })
-    return reply.code(201).send({ ok: true, data: { node: serializeNode(copied, false) } })
+    return reply.code(201).send({ ok: true, data: { node: serializeNode(copied, false, isNodeShared(db, copied.id)) } })
   })
 
   // ── Versions ─────────────────────────────────────────────────────────────
@@ -389,7 +415,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash) return notFound(reply)
     if (access.node.kind !== 'file') {
       return fail(reply, 400, ERROR_CODES.validation, 'Folders do not have versions.')
@@ -404,7 +430,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id, version } = req.params as { id: string; version: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash || access.node.kind !== 'file') return notFound(reply)
     const versionNumber = Number.parseInt(version, 10)
     if (!Number.isFinite(versionNumber) || versionNumber < 1) return notFound(reply)
@@ -452,7 +478,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id, version } = req.params as { id: string; version: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access || access.node.inTrash || access.node.kind !== 'file') return notFound(reply)
     if (!roleAllows(access.role, 'write')) {
       return fail(reply, 403, ERROR_CODES.forbidden, 'You do not have permission to restore versions.')
@@ -478,7 +504,13 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     })
     return reply.send({
       ok: true,
-      data: { node: serializeNode(updated, isNodeStarred(db, auth.user.id, updated.id)) },
+      data: {
+        node: serializeNode(
+          updated,
+          isNodeStarred(db, auth.user.id, updated.id),
+          isNodeShared(db, updated.id),
+        ),
+      },
     })
   })
 
@@ -487,7 +519,7 @@ export function registerNodeRoutes(app: FastifyInstance, deps: RouteDeps): void 
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (!access) return notFound(reply)
     const items = listActivityForNode(db, id, 50).map(serializeActivity)
     return reply.send({ ok: true, data: { items } })

@@ -35,9 +35,12 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import type { ApiConfig } from './config.ts'
 import { clearCookieFor, cookieShouldBeSecure, fail, requireAuth, serializeSessionCookie } from './auth.ts'
 import { parseBody } from './body.ts'
+import { registerAdminRoutes } from './routes/admin.ts'
 import { registerContentRoutes } from './routes/content.ts'
 import { registerDiscoveryRoutes } from './routes/discovery.ts'
+import { registerPublicLinkRoutes } from './routes/links.ts'
 import { registerNodeRoutes } from './routes/nodes.ts'
+import { registerSharingRoutes } from './routes/sharing.ts'
 import { registerUploadRoutes } from './routes/uploads.ts'
 import { serializeSession, serializeStorage, serializeUser } from './serialize.ts'
 
@@ -267,6 +270,9 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   registerContentRoutes(app, deps)
   registerUploadRoutes(app, deps)
   registerDiscoveryRoutes(app, deps)
+  registerSharingRoutes(app, deps)
+  registerPublicLinkRoutes(app, deps)
+  registerAdminRoutes(app, deps)
 
   // ── Fallbacks ─────────────────────────────────────────────────────────────
   app.setNotFoundHandler((_req, reply) => fail(reply, 404, ERROR_CODES.notFound, 'Not found.'))

@@ -36,6 +36,9 @@ import dev.xeroneon.drivex.ui.screens.SplashBox
 import dev.xeroneon.drivex.ui.screens.DiscoveryMode
 import dev.xeroneon.drivex.ui.screens.DiscoveryScreen
 import dev.xeroneon.drivex.ui.screens.NodeDetailsScreen
+import dev.xeroneon.drivex.ui.screens.AdminScreen
+import dev.xeroneon.drivex.ui.screens.ShareScreen
+import dev.xeroneon.drivex.ui.screens.SharedScreen
 import dev.xeroneon.drivex.ui.screens.TrashScreen
 import dev.xeroneon.drivex.ui.theme.DriveXTheme
 import dev.xeroneon.drivex.ui.theme.LocalDx
@@ -82,6 +85,9 @@ fun DriveXApp(controller: DriveXController) {
                                 Screen.Recent -> DiscoveryScreen(controller, DiscoveryMode.RECENT)
                                 Screen.Search -> DiscoveryScreen(controller, DiscoveryMode.SEARCH)
                                 is Screen.Details -> NodeDetailsScreen(controller, screen.node)
+                                Screen.Shared -> SharedScreen(controller)
+                                is Screen.Share -> ShareScreen(controller, screen.node)
+                                Screen.Admin -> AdminScreen(controller)
                             }
                         }
                     }

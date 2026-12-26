@@ -21,7 +21,7 @@ export function registerContentRoutes(app: FastifyInstance, deps: RouteDeps): vo
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
     const { id } = req.params as { id: string }
-    const access = nodeAccess(db, auth.user, id)
+    const access = nodeAccess(db, auth.user, id, deps.now())
     if (
       !access ||
       access.node.inTrash ||

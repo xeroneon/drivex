@@ -828,7 +828,16 @@ export function setNodeStarred(
   return starred
 }
 
-export function listStarredNodes(db: Db, userId: string, limit = 200): NodeRecord[] {
+export function listStarredNodes(
+  db: Db,
+  userId: string,
+  limit = 200,
+  extraNodeIds: string[] = [],
+): NodeRecord[] {
+  const sharedClause =
+    extraNodeIds.length > 0
+      ? ` OR n.id IN (${extraNodeIds.map(() => '?').join(', ')})`
+      : ''
   const rows = db
     .prepare(
       `SELECT n.* FROM stars s
@@ -836,11 +845,11 @@ export function listStarredNodes(db: Db, userId: string, limit = 200): NodeRecor
          JOIN drives d ON d.id = n.drive_id
          LEFT JOIN drive_members m ON m.drive_id = d.id AND m.user_id = ?
         WHERE s.user_id = ? AND n.in_trash = 0 AND n.present = 1
-          AND (d.owner_id = ? OR m.user_id IS NOT NULL)
+          AND (d.owner_id = ? OR m.user_id IS NOT NULL${sharedClause})
         ORDER BY s.created_at DESC, n.name COLLATE NOCASE ASC
         LIMIT ?`,
     )
-    .all(userId, userId, userId, limit) as NodeRow[]
+    .all(userId, userId, userId, ...extraNodeIds, limit) as NodeRow[]
   return rows.map(toNode)
 }
 
@@ -859,7 +868,16 @@ export function touchRecent(db: Db, userId: string, nodeId: string, now: number)
   ).run(userId, userId)
 }
 
-export function listRecentNodes(db: Db, userId: string, limit = 50): NodeRecord[] {
+export function listRecentNodes(
+  db: Db,
+  userId: string,
+  limit = 50,
+  extraNodeIds: string[] = [],
+): NodeRecord[] {
+  const sharedClause =
+    extraNodeIds.length > 0
+      ? ` OR n.id IN (${extraNodeIds.map(() => '?').join(', ')})`
+      : ''
   const rows = db
     .prepare(
       `SELECT n.* FROM recent r
@@ -867,11 +885,11 @@ export function listRecentNodes(db: Db, userId: string, limit = 50): NodeRecord[
          JOIN drives d ON d.id = n.drive_id
          LEFT JOIN drive_members m ON m.drive_id = d.id AND m.user_id = ?
         WHERE r.user_id = ? AND n.in_trash = 0 AND n.present = 1
-          AND (d.owner_id = ? OR m.user_id IS NOT NULL)
+          AND (d.owner_id = ? OR m.user_id IS NOT NULL${sharedClause})
         ORDER BY r.accessed_at DESC
         LIMIT ?`,
     )
-    .all(userId, userId, userId, limit) as NodeRow[]
+    .all(userId, userId, userId, ...extraNodeIds, limit) as NodeRow[]
   return rows.map(toNode)
 }
 
@@ -1264,6 +1282,8 @@ export function deleteBlobRecord(db: Db, sha256: string): void {
 
 export type NodeSearchFilters = {
   driveIds: string[]
+  /** Node ids reachable through direct user/group grants (shared with me). */
+  extraNodeIds?: string[]
   userId: string
   ftsQuery?: string | null
   types?: SearchTypePredicate[]
@@ -1312,8 +1332,18 @@ export function searchNodes(db: Db, filters: NodeSearchFilters): NodeRecord[] {
   const params: Array<string | number> = []
   const where: string[] = []
 
-  where.push(`n.drive_id IN (${filters.driveIds.map(() => '?').join(', ')})`)
-  params.push(...filters.driveIds)
+  const extraNodeIds = filters.extraNodeIds ?? []
+  if (extraNodeIds.length > 0) {
+    where.push(
+      `(n.drive_id IN (${filters.driveIds.map(() => '?').join(', ')}) OR n.id IN (${extraNodeIds
+        .map(() => '?')
+        .join(', ')}))`,
+    )
+    params.push(...filters.driveIds, ...extraNodeIds)
+  } else {
+    where.push(`n.drive_id IN (${filters.driveIds.map(() => '?').join(', ')})`)
+    params.push(...filters.driveIds)
+  }
   where.push(`n.present = 1`)
   if (filters.trashed) {
     where.push(`n.trashed_at IS NOT NULL`)
@@ -1414,4 +1444,448 @@ export function getStorageStats(db: Db, userId: string): StorageStats {
     folderCount: Math.max(0, live.folders),
     trashedCount: trashedNodes.count,
   }
+}
+
+
+// ── M4 sharing: grants, groups, link sessions, shared-with-me ────────────────
+
+export type GrantRole = 'viewer' | 'commenter' | 'editor'
+export type GranteeType = 'user' | 'group' | 'link'
+export type GrantRecord = {
+  id: string
+  nodeId: string
+  granteeType: GranteeType
+  granteeId: string | null
+  role: GrantRole
+  linkToken: string | null
+  linkPasswordHash: string | null
+  linkAllowDownload: boolean
+  expiresAt: number | null
+  createdBy: string
+  createdAt: number
+}
+
+type GrantRow = {
+  id: string
+  node_id: string
+  grantee_type: string
+  grantee_id: string | null
+  role: string
+  link_token: string | null
+  link_password_hash: string | null
+  link_allow_download: number
+  expires_at: number | null
+  created_by: string
+  created_at: number
+}
+
+const toGrant = (r: GrantRow): GrantRecord => ({
+  id: r.id,
+  nodeId: r.node_id,
+  granteeType: r.grantee_type as GranteeType,
+  granteeId: r.grantee_id,
+  role: r.role as GrantRole,
+  linkToken: r.link_token,
+  linkPasswordHash: r.link_password_hash,
+  linkAllowDownload: r.link_allow_download === 1,
+  expiresAt: r.expires_at,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+})
+
+export function listGrantsForNode(db: Db, nodeId: string): GrantRecord[] {
+  const rows = db
+    .prepare(`SELECT * FROM grants WHERE node_id = ? ORDER BY created_at ASC, id ASC`)
+    .all(nodeId) as GrantRow[]
+  return rows.map(toGrant)
+}
+
+export function getGrant(db: Db, id: string): GrantRecord | null {
+  const row = db.prepare(`SELECT * FROM grants WHERE id = ?`).get(id) as GrantRow | undefined
+  return row ? toGrant(row) : null
+}
+
+export function deleteGrant(db: Db, id: string): boolean {
+  const res = db.prepare(`DELETE FROM grants WHERE id = ?`).run(id)
+  return res.changes > 0
+}
+
+export function findLinkGrantByNode(db: Db, nodeId: string): GrantRecord | null {
+  const row = db
+    .prepare(`SELECT * FROM grants WHERE node_id = ? AND grantee_type = 'link' ORDER BY created_at ASC LIMIT 1`)
+    .get(nodeId) as GrantRow | undefined
+  return row ? toGrant(row) : null
+}
+
+export function findGrantByLinkToken(db: Db, token: string): GrantRecord | null {
+  const row = db
+    .prepare(`SELECT * FROM grants WHERE grantee_type = 'link' AND link_token = ?`)
+    .get(token) as GrantRow | undefined
+  return row ? toGrant(row) : null
+}
+
+export type UpsertPeopleGrantInput = {
+  nodeId: string
+  granteeType: 'user' | 'group'
+  granteeId: string
+  role: GrantRole
+  createdBy: string
+  now: number
+}
+
+/** Add a user/group grant or update the role of an existing one. */
+export function upsertPeopleGrant(db: Db, input: UpsertPeopleGrantInput): GrantRecord {
+  const existing = db
+    .prepare(
+      `SELECT * FROM grants WHERE node_id = ? AND grantee_type = ? AND grantee_id = ? LIMIT 1`,
+    )
+    .get(input.nodeId, input.granteeType, input.granteeId) as GrantRow | undefined
+  if (existing) {
+    db.prepare(`UPDATE grants SET role = ? WHERE id = ?`).run(input.role, existing.id)
+    return getGrant(db, existing.id) as GrantRecord
+  }
+  const id = newId('grt')
+  db.prepare(
+    `INSERT INTO grants (id, node_id, grantee_type, grantee_id, role, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, input.nodeId, input.granteeType, input.granteeId, input.role, input.createdBy, input.now)
+  return getGrant(db, id) as GrantRecord
+}
+
+export type UpsertLinkGrantInput = {
+  nodeId: string
+  token: string
+  role: GrantRole
+  passwordHash: string | null
+  allowDownload: boolean
+  expiresAt: number | null
+  createdBy: string
+  now: number
+}
+
+/** Create the node's link grant or update its options (token is stable once created). */
+export function upsertLinkGrant(db: Db, input: UpsertLinkGrantInput): GrantRecord {
+  const existing = findLinkGrantByNode(db, input.nodeId)
+  const allow = input.allowDownload ? 1 : 0
+  if (existing) {
+    db.prepare(
+      `UPDATE grants SET role = ?, link_password_hash = ?, link_allow_download = ?,
+                         expires_at = ?, created_by = ?
+        WHERE id = ?`,
+    ).run(input.role, input.passwordHash, allow, input.expiresAt, input.createdBy, existing.id)
+    return getGrant(db, existing.id) as GrantRecord
+  }
+  const id = newId('grt')
+  db.prepare(
+    `INSERT INTO grants (id, node_id, grantee_type, grantee_id, role, link_token,
+                         link_password_hash, link_allow_download, expires_at, created_by, created_at)
+     VALUES (?, ?, 'link', NULL, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    input.nodeId,
+    input.role,
+    input.token,
+    input.passwordHash,
+    allow,
+    input.expiresAt,
+    input.createdBy,
+    input.now,
+  )
+  return getGrant(db, id) as GrantRecord
+}
+
+export function deleteLinkGrantForNode(db: Db, nodeId: string): boolean {
+  const res = db
+    .prepare(`DELETE FROM grants WHERE node_id = ? AND grantee_type = 'link'`)
+    .run(nodeId)
+  return res.changes > 0
+}
+
+export type LinkSessionRecord = {
+  id: string
+  grantId: string
+  tokenHash: string
+  createdAt: number
+  expiresAt: number
+}
+
+export function createLinkSession(
+  db: Db,
+  input: { grantId: string; tokenHash: string; now: number; expiresAt: number },
+): LinkSessionRecord {
+  const id = newId('lks')
+  db.prepare(
+    `INSERT INTO link_sessions (id, grant_id, token_hash, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(id, input.grantId, input.tokenHash, input.now, input.expiresAt)
+  return {
+    id,
+    grantId: input.grantId,
+    tokenHash: input.tokenHash,
+    createdAt: input.now,
+    expiresAt: input.expiresAt,
+  }
+}
+
+export function hasValidLinkSession(
+  db: Db,
+  grantId: string,
+  tokenHash: string,
+  now: number,
+): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 AS hit FROM link_sessions
+        WHERE grant_id = ? AND token_hash = ? AND expires_at > ?`,
+    )
+    .get(grantId, tokenHash, now) as { hit: number } | undefined
+  return row !== undefined
+}
+
+/** Grants that apply to a user on the given chain of nodes (users + groups, unexpired). */
+export function listUserGrantsForNodes(
+  db: Db,
+  userId: string,
+  nodeIds: string[],
+  now: number,
+): GrantRecord[] {
+  if (nodeIds.length === 0) return []
+  const placeholders = nodeIds.map(() => '?').join(', ')
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT g.* FROM grants g
+         LEFT JOIN group_members gm
+           ON g.grantee_type = 'group' AND gm.group_id = g.grantee_id AND gm.user_id = ?
+        WHERE g.node_id IN (${placeholders})
+          AND g.grantee_type IN ('user', 'group')
+          AND (g.expires_at IS NULL OR g.expires_at > ?)
+          AND ((g.grantee_type = 'user' AND g.grantee_id = ?)
+            OR (g.grantee_type = 'group' AND gm.user_id IS NOT NULL))`,
+    )
+    .all(userId, ...nodeIds, now, userId) as GrantRow[]
+  return rows.map(toGrant)
+}
+
+/**
+ * Every node id the user can reach through a direct user/group grant (the
+ * granted node plus its whole subtree). Drives the "Shared with me" scope in
+ * search, starred and recent listings.
+ */
+export function listGrantAccessibleNodeIds(db: Db, userId: string, now: number): string[] {
+  const rows = db
+    .prepare(
+      `WITH RECURSIVE granted(root_id) AS (
+         SELECT g.node_id FROM grants g
+           LEFT JOIN group_members gm
+             ON g.grantee_type = 'group' AND gm.group_id = g.grantee_id AND gm.user_id = ?
+          WHERE g.grantee_type IN ('user', 'group')
+            AND (g.expires_at IS NULL OR g.expires_at > ?)
+            AND ((g.grantee_type = 'user' AND g.grantee_id = ?)
+              OR (g.grantee_type = 'group' AND gm.user_id IS NOT NULL))
+       ), sub(id) AS (
+         SELECT root_id FROM granted
+         UNION
+         SELECT n.id FROM nodes n JOIN sub s ON n.parent_id = s.id
+       )
+       SELECT id FROM sub`,
+    )
+    .all(userId, now, userId) as Array<{ id: string }>
+  return rows.map((r) => r.id)
+}
+
+export type SharedWithMeRecord = {
+  node: NodeRecord
+  ownerId: string
+  ownerName: string
+  ownerEmail: string
+  role: GrantRole
+}
+
+type SharedRow = NodeRow & {
+  owner_id: string
+  owner_name: string
+  owner_email: string
+  grant_role: string
+}
+
+/**
+ * Direct user/group shares on nodes outside the caller's own drives. A node
+ * shared twice (user + group) appears once with the strongest role.
+ */
+export function listSharedWithMe(db: Db, userId: string, now: number): SharedWithMeRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT n.*, u.id AS owner_id, u.display_name AS owner_name, u.email AS owner_email,
+              g.role AS grant_role
+         FROM grants g
+         JOIN nodes n ON n.id = g.node_id
+         JOIN drives d ON d.id = n.drive_id
+         JOIN users u ON u.id = d.owner_id
+         LEFT JOIN group_members gm
+           ON g.grantee_type = 'group' AND gm.group_id = g.grantee_id AND gm.user_id = ?
+        WHERE g.grantee_type IN ('user', 'group')
+          AND (g.expires_at IS NULL OR g.expires_at > ?)
+          AND ((g.grantee_type = 'user' AND g.grantee_id = ?)
+            OR (g.grantee_type = 'group' AND gm.user_id IS NOT NULL))
+          AND n.in_trash = 0 AND n.present = 1
+          AND d.owner_id IS NOT NULL AND d.owner_id != ?
+        ORDER BY u.display_name COLLATE NOCASE ASC, n.name COLLATE NOCASE ASC`,
+    )
+    .all(userId, now, userId, userId) as SharedRow[]
+  const rank: Record<string, number> = { viewer: 1, commenter: 2, editor: 3 }
+  const byNode = new Map<string, SharedWithMeRecord>()
+  for (const row of rows) {
+    const existing = byNode.get(row.id)
+    if (existing && (rank[existing.role] ?? 0) >= (rank[row.grant_role] ?? 0)) continue
+    byNode.set(row.id, {
+      node: toNode(row),
+      ownerId: row.owner_id,
+      ownerName: row.owner_name,
+      ownerEmail: row.owner_email,
+      role: row.grant_role as GrantRole,
+    })
+  }
+  return [...byNode.values()]
+}
+
+/** True when the node or any ancestor carries at least one grant (any type). */
+export function isNodeShared(db: Db, nodeId: string): boolean {
+  const row = db
+    .prepare(
+      `WITH RECURSIVE chain(id, parent_id) AS (
+         SELECT id, parent_id FROM nodes WHERE id = ?
+         UNION ALL
+         SELECT n.id, n.parent_id FROM nodes n JOIN chain c ON n.id = c.parent_id
+       )
+       SELECT 1 AS hit FROM grants WHERE node_id IN (SELECT id FROM chain) LIMIT 1`,
+    )
+    .get(nodeId) as { hit: number } | undefined
+  return row !== undefined
+}
+
+// ── Groups (groups-lite) ─────────────────────────────────────────────────────
+
+export type GroupRecord = {
+  id: string
+  name: string
+  createdBy: string
+  createdAt: number
+}
+
+type GroupRow = { id: string; name: string; created_by: string; created_at: number }
+const toGroup = (r: GroupRow): GroupRecord => ({
+  id: r.id,
+  name: r.name,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+})
+
+export function createGroup(db: Db, name: string, createdBy: string, now: number): GroupRecord {
+  const id = newId('grp')
+  const tx = db.transaction(() => {
+    db.prepare(`INSERT INTO groups (id, name, created_by, created_at) VALUES (?, ?, ?, ?)`).run(
+      id,
+      name,
+      createdBy,
+      now,
+    )
+    db.prepare(`INSERT INTO group_members (group_id, user_id, added_at) VALUES (?, ?, ?)`).run(
+      id,
+      createdBy,
+      now,
+    )
+  })
+  tx()
+  return getGroup(db, id) as GroupRecord
+}
+
+export function getGroup(db: Db, id: string): GroupRecord | null {
+  const row = db.prepare(`SELECT * FROM groups WHERE id = ?`).get(id) as GroupRow | undefined
+  return row ? toGroup(row) : null
+}
+
+export function listGroupsForUser(db: Db, userId: string): GroupRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT g.* FROM groups g
+         JOIN group_members gm ON gm.group_id = g.id
+        WHERE gm.user_id = ?
+        ORDER BY g.name COLLATE NOCASE ASC, g.id ASC`,
+    )
+    .all(userId) as GroupRow[]
+  return rows.map(toGroup)
+}
+
+export function isGroupMember(db: Db, groupId: string, userId: string): boolean {
+  const row = db
+    .prepare(`SELECT 1 AS hit FROM group_members WHERE group_id = ? AND user_id = ?`)
+    .get(groupId, userId) as { hit: number } | undefined
+  return row !== undefined
+}
+
+export function addGroupMember(db: Db, groupId: string, userId: string, now: number): void {
+  db.prepare(
+    `INSERT INTO group_members (group_id, user_id, added_at) VALUES (?, ?, ?)
+     ON CONFLICT(group_id, user_id) DO NOTHING`,
+  ).run(groupId, userId, now)
+}
+
+export function removeGroupMember(db: Db, groupId: string, userId: string): boolean {
+  const res = db
+    .prepare(`DELETE FROM group_members WHERE group_id = ? AND user_id = ?`)
+    .run(groupId, userId)
+  return res.changes > 0
+}
+
+export function listGroupMembers(
+  db: Db,
+  groupId: string,
+): Array<{ userId: string; displayName: string; email: string }> {
+  return db
+    .prepare(
+      `SELECT u.id AS userId, u.display_name AS displayName, u.email AS email
+         FROM group_members gm JOIN users u ON u.id = gm.user_id
+        WHERE gm.group_id = ?
+        ORDER BY u.display_name COLLATE NOCASE ASC`,
+    )
+    .all(groupId) as Array<{ userId: string; displayName: string; email: string }>
+}
+
+// ── Admin users ──────────────────────────────────────────────────────────────
+
+export function listAllUsers(db: Db): User[] {
+  const rows = db.prepare(`SELECT * FROM users ORDER BY created_at ASC, id ASC`).all() as UserRow[]
+  return rows.map(toUser)
+}
+
+export type UpdateUserInput = {
+  role?: UserRole
+  status?: 'active' | 'disabled'
+  quotaBytes?: number
+  displayName?: string
+}
+
+export function updateUser(db: Db, id: string, input: UpdateUserInput): User | null {
+  const sets: string[] = []
+  const values: Array<string | number> = []
+  if (input.role !== undefined) {
+    sets.push('role = ?')
+    values.push(input.role)
+  }
+  if (input.status !== undefined) {
+    sets.push('status = ?')
+    values.push(input.status)
+  }
+  if (input.quotaBytes !== undefined) {
+    sets.push('quota_bytes = ?')
+    values.push(input.quotaBytes)
+  }
+  if (input.displayName !== undefined) {
+    sets.push('display_name = ?')
+    values.push(input.displayName)
+  }
+  if (sets.length === 0) return getUser(db, id)
+  values.push(id)
+  db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...values)
+  return getUser(db, id)
 }
