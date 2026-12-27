@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26** (live at https://drive.xeroneon.dev on Tower; Android v1.13.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** (live at https://drive.xeroneon.dev on Tower; Android v1.14.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -523,6 +523,30 @@ screenshots for the record plus computed-layout/DOM measurements and contrast ma
   selection / bottom action mode on Android; richer thumbnail/icon contrast testing with a
   real screenshot review session; server-driven avatar colours; onboarding empty states for
   brand-new accounts.
+
+- **M9 visual pass 2 (2026-12-26, vision verification enabled).** Captured 20+ live
+  screenshots (grid/list, menus, shared, trash, ask, search, mobile, drawer, preview) and
+  used `vision_analyze` plus DOM/layout probes. Changes: (1) **navigation IA** — sidebar now
+  carries My Drive, all drives, Recent, Starred, Shared with me, Trash, then tools
+  (Ask/Developers/Admin); removed `DriveFilterBar.tsx` and all four in-page filter strips,
+  fixing double-nav and mobile clipping; Android drawer mirrors the same items and
+  `DriveFilterRow.kt` is deleted. (2) **Grid/list polish** — card names 2-line clamp/610
+  weight; compact metadata (`Dec 26` folders, `Dec 26 · 74 B` files; full modified date in
+  tooltip); list Size header/data right-aligned (DOM rect x=1125–1217 both), stronger header
+  contrast, visible checkbox surface, row overflow menus dim until hover. (3) **Search** —
+  topbar search pill hidden on `/search`; chips toggle operators with `aria-pressed`; removed
+  “Back to My Drive”; global-view breadcrumbs top-level. (4) **Ask DriveX** — composer card,
+  suggestions above Ask, spinner, answer header + model badge, lighter snippets, inline model
+  note; live browser ask “What did we decide about the budget?” returned grounded Q2/Q3
+  citations. Android AskScreen suggestions moved above button. (5) **Shared drives** — create
+  form and empty explanation merged into one `.dx-shared-create` card (18–20px padding,
+  42px icon); spacing tightened. (6) **Preview** — opaque `--dx-surface` modal, framed image
+  with border/shadow/canvas padding; verified computed bg `rgb(255,255,255)` (earlier “ghost”
+  was a mis-captured list view). Tests: **192 TS** + Android JVM **37**. Android release
+  **v1.14.0** (release 187/asset 168): `drivex-native-v1.14.0.apk`, 9,915,494 B, SHA-256
+  `69e7efc54cf0a1d8ad255430a0c0d06db833831fc43f09c5b3cd5064fe7d8819`, vc 11400, same cert,
+  anonymous re-download verified. QA accounts `m9bui`, `jordan.m9b` and their rows removed.
+  Remaining nits: preview tiny images could upscale more; folder item counts; list virtualization.
 
 ---
 
