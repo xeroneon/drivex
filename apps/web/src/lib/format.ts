@@ -39,6 +39,13 @@ export function formatDate(iso: string): string {
   }).format(date)
 }
 
+/** ISO timestamp → compact local date, e.g. "Dec 25" (card metadata). */
+export function formatShortDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date)
+}
+
 /** ISO timestamp → local date + time, e.g. "Dec 25, 2026, 3:12 PM". */
 export function formatDateTime(iso: string): string {
   const date = new Date(iso)

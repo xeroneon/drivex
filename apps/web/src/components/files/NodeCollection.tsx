@@ -1,5 +1,5 @@
 import type { NodeSummary } from '@drivex/contract'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useMe } from '~/hooks/useAuth'
 import { useCopyNode, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
@@ -7,7 +7,6 @@ import { nodeContentUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
 import { ShareDialog } from '../ShareDialog'
-import { DriveFilterBar, type DriveFilter } from '../DriveFilterBar'
 import { useShell } from '../ShellContext'
 import { useToast } from '../Toast'
 import {
@@ -38,7 +37,6 @@ type CollectionProps = {
   emptyIcon?: ReactNode
   headerExtra?: ReactNode
   topContent?: ReactNode
-  filterActive?: DriveFilter
   live?: boolean
 }
 
@@ -60,7 +58,6 @@ export function NodeCollection({
   emptyIcon,
   headerExtra,
   topContent,
-  filterActive,
   live = false,
 }: CollectionProps) {
   const navigate = useNavigate()
@@ -89,15 +86,8 @@ export function NodeCollection({
   }, [setFolderActions])
 
   useEffect(() => {
-    setBreadcrumb(
-      rootDrive
-        ? [
-            { id: rootDrive.rootNodeId, name: rootDrive.name },
-            { id: breadcrumbKey, name: breadcrumbLabel },
-          ]
-        : [{ id: breadcrumbKey, name: breadcrumbLabel }],
-    )
-  }, [rootDrive, breadcrumbKey, breadcrumbLabel, setBreadcrumb])
+    setBreadcrumb([{ id: breadcrumbKey, name: breadcrumbLabel }])
+  }, [breadcrumbKey, breadcrumbLabel, setBreadcrumb])
 
   const openNode = useCallback(
     (node: NodeSummary) => {
@@ -214,8 +204,6 @@ export function NodeCollection({
           ) : null}
         </div>
       </header>
-      {filterActive ? <DriveFilterBar active={filterActive} /> : null}
-
 
       {topContent}
 
@@ -328,12 +316,6 @@ export function NodeCollection({
           })}
         </div>
       )}
-
-      <div className="dx-collection-hint">
-        <Link to="/f/$nodeId" params={{ nodeId: rootDrive?.rootNodeId ?? '' }} className="dx-link">
-          Back to My Drive
-        </Link>
-      </div>
 
       {detailsNode ? <DetailsPanel node={detailsNode} onClose={() => setDetailsNode(null)} /> : null}
 

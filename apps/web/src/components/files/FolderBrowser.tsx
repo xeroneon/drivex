@@ -8,7 +8,7 @@ import { createTemplate } from '~/lib/api'
 import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
 import { ApiClientError, importTakeoutZip, nodeContentUrl } from '~/lib/api'
 import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
-import { formatBytes, formatDate } from '~/lib/format'
+import { formatBytes, formatDate, formatShortDate } from '~/lib/format'
 import {
   entryFromDataTransferItem,
   readDroppedDirectory,
@@ -41,7 +41,6 @@ import {
   UploadIcon,
   UsersIcon,
 } from '../icons'
-import { DriveFilterBar } from '../DriveFilterBar'
 import { ContextMenu, type ContextMenuState } from './ContextMenu'
 import { DetailsPanel, isOnlyOfficeEditable } from './DetailsPanel'
 import { FileGlyph } from './FileGlyph'
@@ -130,7 +129,6 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
   const data = childrenQuery.data
   const children = useMemo(() => data?.children ?? [], [data])
   const readOnly = Boolean(data?.parent.readOnly) || children.some((child) => child.readOnly)
-  const inMyDrive = data?.parent.driveId === rootDrive?.id
   const folderName = data?.parent.name ?? '…'
 
   const createFolderM = useCreateFolder()
@@ -939,8 +937,6 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
         )}
       </header>
 
-      {inMyDrive ? <DriveFilterBar active="all" /> : null}
-
       <div className={`dx-browser-layout${detailsNode ? ' has-details' : ''}`}>
         <div className="dx-browser-main">
           {childrenQuery.isPending ? (
@@ -1079,13 +1075,16 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                       </button>
                     </div>
                     <div className="dx-card-body">
-                      <div className="dx-card-name" title={node.name}>
+                      <div
+                        className="dx-card-name"
+                        title={`${node.name} · Modified ${formatDate(node.modifiedAt)}`}
+                      >
                         {node.name}
                       </div>
                       <div className="dx-card-meta">
                         {node.kind === 'folder'
-                          ? `Folder · ${formatDate(node.modifiedAt)}`
-                          : `${formatBytes(node.sizeBytes ?? 0)} · ${formatDate(node.modifiedAt)}`}
+                          ? formatShortDate(node.modifiedAt)
+                          : `${formatShortDate(node.modifiedAt)} · ${formatBytes(node.sizeBytes ?? 0)}`}
                       </div>
                     </div>
                   </div>

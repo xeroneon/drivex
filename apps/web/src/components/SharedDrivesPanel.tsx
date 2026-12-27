@@ -14,6 +14,7 @@ import {
 } from '~/hooks/m7'
 import { useMe } from '~/hooks/useAuth'
 import { useToast } from './Toast'
+import { UsersIcon } from './icons'
 import { Modal } from './ui/Modal'
 
 const ROLES: DriveMemberRole[] = ['viewer', 'commenter', 'editor', 'organizer']
@@ -234,22 +235,42 @@ export function SharedDrivesPanel() {
         </div>
       </header>
 
-      <form className="dx-m7-form" onSubmit={(event) => void create(event)}>
-        <label className="dx-field dx-m7-form-wide">
-          <span>New shared drive</span>
-          <input
-            className="dx-input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Team name"
-            required
-          />
-        </label>
-        <button type="submit" className="dx-btn dx-btn-primary" disabled={createM.isPending}>
-          {createM.isPending ? 'Creating…' : 'Create shared drive'}
-        </button>
-      </form>
-      {error ? <p className="dx-share-error">{error}</p> : null}
+      <section className="dx-shared-create">
+        <form className="dx-shared-create-form" onSubmit={(event) => void create(event)}>
+          <label className="dx-shared-create-label" htmlFor="dx-shared-drive-name">
+            Create a shared drive
+          </label>
+          <div className="dx-shared-create-row">
+            <input
+              id="dx-shared-drive-name"
+              className="dx-input"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Team name, e.g. Marketing"
+              aria-label="New shared drive name"
+              required
+            />
+            <button type="submit" className="dx-btn dx-btn-primary" disabled={createM.isPending}>
+              {createM.isPending ? 'Creating…' : 'Create'}
+            </button>
+          </div>
+        </form>
+        {error ? <p className="dx-share-error">{error}</p> : null}
+        {!drivesQ.isPending && !drivesQ.isError && shared.length === 0 ? (
+          <div className="dx-shared-create-empty">
+            <div className="dx-empty-glow">
+              <UsersIcon size={22} />
+            </div>
+            <div>
+              <strong>No shared drives yet</strong>
+              <p>
+                Shared drives are team spaces. Create one above, then add members and folders everyone can work
+                in together.
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </section>
 
       {drivesQ.isPending ? (
         <p className="dx-m7-hint">Loading shared drives…</p>
@@ -257,10 +278,8 @@ export function SharedDrivesPanel() {
         <p className="dx-share-error">
           {drivesQ.error instanceof Error ? drivesQ.error.message : 'Could not load shared drives.'}
         </p>
-      ) : shared.length === 0 ? (
-        <p className="dx-m7-hint">No shared drives yet.</p>
-      ) : (
-        <div className="dx-admin-list">
+      ) : shared.length === 0 ? null : (
+        <div className="dx-admin-list dx-shared-drives-list">
           {shared.map((drive) => (
             <div className="dx-admin-row dx-m7-row" key={drive.id}>
               <div className="dx-admin-user">

@@ -1,6 +1,5 @@
 import type { NodeSummary } from '@drivex/contract'
 import { useEffect, useState } from 'react'
-import { useMe } from '~/hooks/useAuth'
 import { useDeleteForever, useEmptyTrash, useRestoreNode, useTrash } from '~/hooks/files'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
@@ -8,7 +7,6 @@ import { useShell } from '../ShellContext'
 import { useToast } from '../Toast'
 import { RotateCcwIcon, TrashIcon } from '../icons'
 import { Modal } from '../ui/Modal'
-import { DriveFilterBar } from '../DriveFilterBar'
 import { FileGlyph } from './FileGlyph'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -23,8 +21,6 @@ function daysLeft(trashedAt: string | null, retentionDays: number): number {
 export function TrashView() {
   const toast = useToast()
   const { setBreadcrumb, setFolderActions } = useShell()
-  const me = useMe()
-  const root = me.data?.drives[0]
   const query = useTrash()
   const restoreM = useRestoreNode()
   const deleteM = useDeleteForever()
@@ -37,15 +33,8 @@ export function TrashView() {
   }, [setFolderActions])
 
   useEffect(() => {
-    setBreadcrumb(
-      root
-        ? [
-            { id: root.rootNodeId, name: root.name },
-            { id: '__trash__', name: 'Trash' },
-          ]
-        : [{ id: '__trash__', name: 'Trash' }],
-    )
-  }, [root, setBreadcrumb])
+    setBreadcrumb([{ id: '__trash__', name: 'Trash' }])
+  }, [setBreadcrumb])
 
   const items = query.data?.items ?? []
   const retentionDays = query.data?.retentionDays ?? 30
@@ -109,7 +98,6 @@ export function TrashView() {
           </div>
         ) : null}
       </header>
-      <DriveFilterBar active="trash" />
 
 
       {query.isPending ? (

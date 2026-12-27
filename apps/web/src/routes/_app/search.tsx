@@ -55,10 +55,16 @@ function SearchPage() {
     void navigate({ to: '/search', search: trimmed ? { q: trimmed } : {}, replace: true })
   }
 
-  function applySuggestion(suggestion: string) {
-    const next = trimmed ? `${trimmed} ${suggestion}` : suggestion
+  const tokens = trimmed ? trimmed.split(/\s+/) : []
+  const isSuggestionActive = (value: string) => tokens.includes(value)
+
+  function applySuggestion(value: string) {
+    const nextTokens = isSuggestionActive(value)
+      ? tokens.filter((token) => token !== value)
+      : [...tokens, value]
+    const next = nextTokens.join(' ')
     setInput(next)
-    void navigate({ to: '/search', search: { q: next }, replace: true })
+    void navigate({ to: '/search', search: next ? { q: next } : {}, replace: true })
   }
 
   const data = query.data
@@ -92,16 +98,21 @@ function SearchPage() {
         </button>
       </form>
       <div className="dx-search-chips" aria-label="Search filters">
-        {SUGGESTIONS.map((suggestion) => (
-          <button
-            key={suggestion.value}
-            type="button"
-            className="dx-chip-btn"
-            onClick={() => applySuggestion(suggestion.value)}
-          >
-            {suggestion.label}
-          </button>
-        ))}
+        {SUGGESTIONS.map((suggestion) => {
+          const active = isSuggestionActive(suggestion.value)
+          return (
+            <button
+              key={suggestion.value}
+              type="button"
+              className={`dx-chip-btn${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              title={active ? `Remove ${suggestion.label} filter` : `Add ${suggestion.label} filter`}
+              onClick={() => applySuggestion(suggestion.value)}
+            >
+              {suggestion.label}
+            </button>
+          )
+        })}
       </div>
       {errors.length > 0 ? (
         <div className="dx-search-errors" role="status">

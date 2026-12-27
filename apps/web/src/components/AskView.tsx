@@ -5,6 +5,12 @@ import { useShell } from './ShellContext'
 import { SparkleIcon } from './icons'
 import { ApiClientError, askDriveX, fetchAiStatus, nodeContentUrl } from '~/lib/api'
 
+const EXAMPLES = [
+  'Summarize the latest project notes',
+  'What did we decide about the budget?',
+  'Find files about the team offsite',
+]
+
 export function AskView() {
   const { setBreadcrumb, setFolderActions } = useShell()
   const statusQuery = useQuery({
@@ -42,6 +48,7 @@ export function AskView() {
   }
 
   const configured = statusQuery.data?.configured === true
+  const model = statusQuery.data?.model
 
   return (
     <div className="dx-content dx-ask">
@@ -75,10 +82,9 @@ export function AskView() {
         </section>
       ) : (
         <>
-          <form className="dx-ask-form" onSubmit={(event) => void onSubmit(event)}>
+          <form className="dx-ask-form dx-ask-composer" onSubmit={(event) => void onSubmit(event)}>
             <label className="dx-ask-label" htmlFor="dx-ask-question">
               Ask a question about your files
-              <span className="dx-ask-model">{statusQuery.data?.model ? ` · ${statusQuery.data.model}` : ''}</span>
             </label>
             <textarea
               id="dx-ask-question"
@@ -90,36 +96,37 @@ export function AskView() {
               rows={3}
               disabled={pending}
             />
+            {!result && !pending ? (
+              <div className="dx-ask-suggestions" aria-label="Example questions">
+                {EXAMPLES.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    className="dx-chip-btn"
+                    onClick={() => {
+                      setQuestion(suggestion)
+                      void runAsk(suggestion)
+                    }}
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="dx-ask-actions">
-              <button type="submit" className="dx-btn dx-btn-primary dx-btn-sm" disabled={pending || !question.trim()}>
-                <SparkleIcon size={15} />
+              <button
+                type="submit"
+                className="dx-btn dx-btn-primary"
+                disabled={pending || !question.trim()}
+                aria-busy={pending}
+              >
+                {pending ? <span className="dx-spinner" aria-hidden="true" /> : <SparkleIcon size={15} />}
                 {pending ? 'Thinking…' : 'Ask'}
               </button>
               <span className="dx-ask-hint">Searches names and indexed text (text, PDF, Office).</span>
+              {model ? <span className="dx-ask-model-note">On {model}</span> : null}
             </div>
           </form>
-
-          {!result && !pending ? (
-            <div className="dx-ask-suggestions" aria-label="Example questions">
-              {[
-                'Summarize the latest project notes',
-                'What did we decide about the budget?',
-                'Find files about the team offsite',
-              ].map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  className="dx-chip-btn"
-                  onClick={() => {
-                    setQuestion(suggestion)
-                    void runAsk(suggestion)
-                  }}
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          ) : null}
 
           {error ? (
             <div className="dx-alert" role="alert">
@@ -129,6 +136,11 @@ export function AskView() {
 
           {result ? (
             <section className="dx-dev-card dx-ask-answer" aria-label="Answer">
+              <div className="dx-ask-answer-head">
+                <SparkleIcon size={15} />
+                <span>Answer</span>
+                {result.model ? <span className="dx-ask-answer-model">{result.model}</span> : null}
+              </div>
               <div className="dx-ask-answer-body">{result.answer}</div>
               {result.citations.length > 0 ? (
                 <div className="dx-ask-citations">
@@ -154,6 +166,7 @@ export function AskView() {
               )}
             </section>
           ) : null}
+
         </>
       )}
     </div>

@@ -11,6 +11,7 @@ import { StorageModal } from './StorageModal'
 import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
+  ClockIcon,
   FolderIcon,
   KeyIcon,
   LogOutIcon,
@@ -18,6 +19,8 @@ import {
   SearchIcon,
   ShieldIcon,
   SparkleIcon,
+  StarIcon,
+  TrashIcon,
   UsersIcon,
 } from './icons'
 
@@ -37,7 +40,11 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const onDrive = pathname.startsWith('/f/')
   const activeDriveId = breadcrumb[0]?.id
-  const onMyDriveFilter = ['/recent', '/starred', '/shared', '/trash'].includes(pathname)
+  const onRecent = pathname === '/recent'
+  const onStarred = pathname === '/starred'
+  const onShared = pathname === '/shared'
+  const onTrash = pathname === '/trash'
+  const onMine = onDrive && activeDriveId === rootDrive?.rootNodeId
   const onSearch = pathname === '/search'
   const onAsk = pathname === '/ask'
   const onAdmin = pathname === '/admin'
@@ -107,8 +114,8 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
           <nav className="dx-nav" aria-label="Drive">
             <Link
               to="/"
-              className={`dx-nav-item${onMyDriveFilter || (onDrive && activeDriveId === rootDrive?.rootNodeId) ? ' is-active' : ''}`}
-              aria-current={onMyDriveFilter || (onDrive && activeDriveId === rootDrive?.rootNodeId) ? 'page' : undefined}
+              className={`dx-nav-item${onMine ? ' is-active' : ''}`}
+              aria-current={onMine ? 'page' : undefined}
               onClick={closeNav}
             >
               <FolderIcon size={18} />
@@ -136,6 +143,42 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
                   </Link>
                 ))
               : null}
+            <Link
+              to="/recent"
+              className={`dx-nav-item${onRecent ? ' is-active' : ''}`}
+              aria-current={onRecent ? 'page' : undefined}
+              onClick={closeNav}
+            >
+              <ClockIcon size={18} />
+              <span>Recent</span>
+            </Link>
+            <Link
+              to="/starred"
+              className={`dx-nav-item${onStarred ? ' is-active' : ''}`}
+              aria-current={onStarred ? 'page' : undefined}
+              onClick={closeNav}
+            >
+              <StarIcon size={18} />
+              <span>Starred</span>
+            </Link>
+            <Link
+              to="/shared"
+              className={`dx-nav-item${onShared ? ' is-active' : ''}`}
+              aria-current={onShared ? 'page' : undefined}
+              onClick={closeNav}
+            >
+              <UsersIcon size={18} />
+              <span>Shared with me</span>
+            </Link>
+            <Link
+              to="/trash"
+              className={`dx-nav-item${onTrash ? ' is-active' : ''}`}
+              aria-current={onTrash ? 'page' : undefined}
+              onClick={closeNav}
+            >
+              <TrashIcon size={18} />
+              <span>Trash</span>
+            </Link>
             <div className="dx-nav-sep" aria-hidden="true" />
             <Link
               to="/ask"
@@ -246,17 +289,19 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
             </nav>
             <div className="dx-topbar-right">
               <NotificationsBell />
-              <Link
-                to="/search"
-                className={`dx-search-pill${onSearch ? ' is-active' : ''}`}
-                role="search"
-                aria-label="Search DriveX"
-                title="Search DriveX"
-              >
-                <SearchIcon size={15} />
-                <span className="dx-search-label">Search DriveX</span>
-                <kbd className="dx-kbd">{hotkeyLabel}</kbd>
-              </Link>
+              {!onSearch ? (
+                <Link
+                  to="/search"
+                  className="dx-search-pill"
+                  role="search"
+                  aria-label="Search DriveX"
+                  title="Search DriveX"
+                >
+                  <SearchIcon size={15} />
+                  <span className="dx-search-label">Search DriveX</span>
+                  <kbd className="dx-kbd">{hotkeyLabel}</kbd>
+                </Link>
+              ) : null}
             </div>
           </header>
           <main className="dx-main-body" id="dx-main" tabIndex={-1}>

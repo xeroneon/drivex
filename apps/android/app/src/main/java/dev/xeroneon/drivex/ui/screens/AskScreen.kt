@@ -106,21 +106,6 @@ fun AskScreen(controller: DriveXController) {
                     enabled = !busy,
                     onDone = { ask() },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PillButton(
-                        label = if (busy) "Thinking…" else "Ask",
-                        enabled = !busy && question.isNotBlank(),
-                        primary = true,
-                        onClick = { ask() },
-                    )
-                    Text(
-                        "Searches names and indexed text (text, PDF, Office).",
-                        color = colors.textSubtle,
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
                 if (answer == null && !busy) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Try asking", color = colors.textSubtle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -139,6 +124,21 @@ fun AskScreen(controller: DriveXController) {
                             )
                         }
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillButton(
+                        label = if (busy) "Thinking…" else "Ask",
+                        enabled = !busy && question.isNotBlank(),
+                        primary = true,
+                        onClick = { ask() },
+                    )
+                    Text(
+                        "Searches names and indexed text (text, PDF, Office).",
+                        color = colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
                 }
                 if (error != null) {
                     Text(error!!, color = colors.danger, fontSize = 13.sp, lineHeight = 18.sp)

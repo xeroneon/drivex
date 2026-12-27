@@ -47,8 +47,6 @@ import dev.xeroneon.drivex.domain.FileCategory
 import dev.xeroneon.drivex.domain.FileVisuals
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.ui.DriveXController
-import dev.xeroneon.drivex.ui.components.DriveFilter
-import dev.xeroneon.drivex.ui.components.DriveFilterRow
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.LoadingBox
@@ -109,7 +107,6 @@ fun SharedScreen(controller: DriveXController) {
                 }
             },
         )
-        DriveFilterRow(controller, DriveFilter.SHARED)
         if (fromCache) {
             Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                 StatusPill("Offline — showing saved shared items", colors.warning)

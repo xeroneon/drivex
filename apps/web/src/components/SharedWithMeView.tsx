@@ -1,12 +1,10 @@
 import type { NodeSummary } from '@drivex/contract'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
-import { useMe } from '~/hooks/useAuth'
 import { useSharedWithMe } from '~/hooks/sharing'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
 import { useShell } from './ShellContext'
-import { DriveFilterBar } from './DriveFilterBar'
 import { RefreshIcon, UsersIcon } from './icons'
 import { DetailsPanel } from './files/DetailsPanel'
 import { FileGlyph } from './files/FileGlyph'
@@ -20,24 +18,15 @@ const ROLE_LABEL: Record<string, string> = {
 
 export function SharedWithMeView() {
   const query = useSharedWithMe()
-  const me = useMe()
   const navigate = useNavigate()
   const { setBreadcrumb, setFolderActions } = useShell()
   const [preview, setPreview] = useState<NodeSummary | null>(null)
   const [detailsNode, setDetailsNode] = useState<NodeSummary | null>(null)
 
-  const root = me.data?.drives[0]
   useEffect(() => {
     setFolderActions(null)
-    setBreadcrumb(
-      root
-        ? [
-            { id: root.rootNodeId, name: root.name },
-            { id: '__shared__', name: 'Shared with me' },
-          ]
-        : [{ id: '__shared__', name: 'Shared with me' }],
-    )
-  }, [root, setBreadcrumb, setFolderActions])
+    setBreadcrumb([{ id: '__shared__', name: 'Shared with me' }])
+  }, [setBreadcrumb, setFolderActions])
 
   const items = query.data?.items ?? []
   const groups = useMemo(() => {
@@ -89,8 +78,6 @@ export function SharedWithMeView() {
           </button>
         </div>
       </header>
-      <DriveFilterBar active="shared" />
-
 
       {query.isPending ? (
         <div className="dx-collection-list" aria-hidden="true">

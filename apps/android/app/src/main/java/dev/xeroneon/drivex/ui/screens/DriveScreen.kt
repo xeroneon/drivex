@@ -95,8 +95,6 @@ import dev.xeroneon.drivex.upload.TaskStatus
 import dev.xeroneon.drivex.upload.UploadTask
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.ClockGlyph
-import dev.xeroneon.drivex.ui.components.DriveFilter
-import dev.xeroneon.drivex.ui.components.DriveFilterRow
 import dev.xeroneon.drivex.ui.components.ConfirmDialog
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.GridGlyph
@@ -259,7 +257,6 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
         }
 
         if (inMyDrive) {
-            DriveFilterRow(controller, DriveFilter.ALL)
         }
 
         if (controller.offline || controller.pendingOfflineCount > 0) {
@@ -860,14 +857,13 @@ private fun NodeCard(
         Text(
             node.name,
             color = colors.text,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            (if (node.starred) "★ " else "") + (if (node.kind == "folder") "Folder · ${Format.date(node.modifiedAt)}"
-            else "${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}"),
+            (if (node.starred) "★ " else "") + (if (node.kind == "folder") " " else Format.bytes(node.sizeBytes ?: 0)),
             color = colors.textSubtle,
             fontSize = 10.5.sp,
             maxLines = 1,
@@ -921,8 +917,8 @@ private fun NodeRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                (if (node.starred) "★ " else "") + (if (node.kind == "folder") "Folder · ${Format.date(node.modifiedAt)}"
-                else "${visual.label} · ${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}"),
+                (if (node.starred) "★ " else "") + (if (node.kind == "folder") Format.date(node.modifiedAt)
+                else "${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}"),
                 color = colors.textSubtle,
                 fontSize = 11.5.sp,
                 maxLines = 1,
