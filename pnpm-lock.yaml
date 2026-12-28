@@ -56,6 +56,9 @@ importers:
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
+      nodemailer:
+        specifier: ^11.4.1
+        version: 11.4.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -63,6 +66,9 @@ importers:
       '@types/node':
         specifier: ^22.5.4
         version: 22.20.8
+      '@types/nodemailer':
+        specifier: ^8.0.2
+        version: 8.0.2
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -681,6 +687,9 @@ packages:
 
   '@types/node@22.20.8':
     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+
+  '@types/nodemailer@8.0.2':
+    resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
 
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
@@ -1478,6 +1487,10 @@ packages:
   node-releases@2.0.71:
     resolution: {integrity: sha512-cStaBkGexA4a3nKGgUOEwSMTmRkRtj6KQGFAPpa/erYWTA72Hkc63mAP1pAC+TA96cdXdGbX5mKDojzdqRR1Kg==}
     engines: {node: '>=18'}
+
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
+    engines: {node: '>=20.0.0'}
 
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
@@ -2531,6 +2544,10 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
+  '@types/nodemailer@8.0.2':
+    dependencies:
+      '@types/node': 22.20.8
+
   '@types/react-dom@19.3.0(@types/react@19.3.4)':
     dependencies:
       '@types/react': 19.3.4
@@ -3230,6 +3247,8 @@ snapshots:
       semver: 7.8.6
 
   node-releases@2.0.71: {}
+
+  nodemailer@11.4.1: {}
 
   obug@3.0.0: {}
 

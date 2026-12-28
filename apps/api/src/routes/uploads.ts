@@ -402,15 +402,20 @@ export function registerUploadRoutes(app: FastifyInstance, deps: RouteDeps): voi
       const updated = finishVersion()
       indexNodeContent(deps, updated)
       if (existing.ownerId !== auth.user.id) {
-        notifyUsers(db, config, {
-          userIds: [existing.ownerId],
-          actorId: auth.user.id,
-          kind: 'version',
-          title: `New version of “${updated.name}”`,
-          body: `${auth.user.displayName} uploaded a new version.`,
-          nodeId: updated.id,
-          now: deps.now(),
-        })
+        notifyUsers(
+          db,
+          config,
+          {
+            userIds: [existing.ownerId],
+            actorId: auth.user.id,
+            kind: 'version',
+            title: `New version of “${updated.name}”`,
+            body: `${auth.user.displayName} uploaded a new version.`,
+            nodeId: updated.id,
+            now: deps.now(),
+          },
+          deps.mailer,
+        )
       }
       return reply.send({
         ok: true,

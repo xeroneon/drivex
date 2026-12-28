@@ -533,6 +533,22 @@ export function listTrash(db: Db, driveId: string): NodeRecord[] {
   return rows.map(toNode)
 }
 
+/** All non-trashed nodes in a subtree (root included), for ZIP export. */
+export function listSubtreeNodes(db: Db, rootId: string): NodeRecord[] {
+  const rows = db
+    .prepare(
+      `WITH RECURSIVE tree(id) AS (
+         SELECT ?
+         UNION ALL
+         SELECT n.id FROM nodes n JOIN tree t ON n.parent_id = t.id WHERE n.in_trash = 0
+       )
+       SELECT * FROM nodes
+        WHERE id IN (SELECT id FROM tree) AND in_trash = 0 AND present = 1`,
+    )
+    .all(rootId) as NodeRow[]
+  return rows.map(toNode)
+}
+
 export type CreateFolderNodeInput = {
   driveId: string
   parentId: string
@@ -1910,6 +1926,103 @@ export function updateUser(db: Db, id: string, input: UpdateUserInput): User | n
   values.push(id)
   db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...values)
   return getUser(db, id)
+}
+
+/** Replace a user's password hash (self-service change, reset link or admin reset). */
+export function updateUserPassword(db: Db, id: string, passwordHash: string): User | null {
+  db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(passwordHash, id)
+  return getUser(db, id)
+}
+
+/** Revoke every active session for a user, optionally keeping the current one. */
+export function revokeAllSessionsForUser(
+  db: Db,
+  userId: string,
+  revokedAt: number,
+  exceptSessionId?: string,
+): number {
+  if (exceptSessionId) {
+    const res = db
+      .prepare(
+        `UPDATE sessions SET revoked_at = ?
+          WHERE user_id = ? AND revoked_at IS NULL AND id != ?`,
+      )
+      .run(revokedAt, userId, exceptSessionId)
+    return res.changes
+  }
+  const res = db
+    .prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`)
+    .run(revokedAt, userId)
+  return res.changes
+}
+
+// ── Password reset / invite tokens (M10) ────────────────────────────────────
+
+export type PasswordResetTokenRecord = {
+  tokenHash: string
+  userId: string
+  createdAt: number
+  expiresAt: number
+  usedAt: number | null
+}
+
+export function createPasswordResetToken(
+  db: Db,
+  input: { tokenHash: string; userId: string; createdAt: number; expiresAt: number },
+): void {
+  db.prepare(
+    `INSERT INTO password_reset_tokens (token_hash, user_id, created_at, expires_at, used_at)
+     VALUES (?, ?, ?, ?, NULL)`,
+  ).run(input.tokenHash, input.userId, input.createdAt, input.expiresAt)
+}
+
+export function findPasswordResetToken(
+  db: Db,
+  tokenHash: string,
+  now: number,
+): PasswordResetTokenRecord | null {
+  const row = db
+    .prepare(
+      `SELECT token_hash, user_id, created_at, expires_at, used_at
+         FROM password_reset_tokens
+        WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`,
+    )
+    .get(tokenHash, now) as
+    | {
+        token_hash: string
+        user_id: string
+        created_at: number
+        expires_at: number
+        used_at: number | null
+      }
+    | undefined
+  if (!row) return null
+  return {
+    tokenHash: row.token_hash,
+    userId: row.user_id,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    usedAt: row.used_at,
+  }
+}
+
+export function consumePasswordResetToken(db: Db, tokenHash: string, now: number): void {
+  db.prepare(
+    `UPDATE password_reset_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL`,
+  ).run(now, tokenHash)
+}
+
+export function deletePasswordResetTokensForUser(db: Db, userId: string): void {
+  db.prepare(`DELETE FROM password_reset_tokens WHERE user_id = ?`).run(userId)
+}
+
+export function prunePasswordResetTokens(db: Db, now: number): number {
+  const result = db
+    .prepare(
+      `DELETE FROM password_reset_tokens WHERE expires_at <= ? OR used_at IS NOT NULL`,
+    )
+    .run(now)
+  return result.changes
 }
 
 

@@ -77,16 +77,21 @@ export function registerCommentRoutes(app: FastifyInstance, deps: RouteDeps): vo
         .filter((member) => roleAllows(member.role as Role, 'comment'))
         .map((member) => member.userId),
     ]
-    notifyUsers(db, config, {
-      userIds: recipients,
-      actorId: auth.user.id,
-      kind: 'comment',
-      title: `New comment on “${access.node.name}”`,
-      body: `${auth.user.displayName}: ${excerpt(body, 120)}`,
-      nodeId: id,
-      threadId: thread.id,
-      now,
-    })
+    notifyUsers(
+      db,
+      config,
+      {
+        userIds: recipients,
+        actorId: auth.user.id,
+        kind: 'comment',
+        title: `New comment on “${access.node.name}”`,
+        body: `${auth.user.displayName}: ${excerpt(body, 120)}`,
+        nodeId: id,
+        threadId: thread.id,
+        now,
+      },
+      deps.mailer,
+    )
     return reply.code(201).send({ ok: true, data: { thread: serializeCommentThread(thread) } })
   })
 
@@ -126,16 +131,21 @@ export function registerCommentRoutes(app: FastifyInstance, deps: RouteDeps): vo
         .filter((member) => roleAllows(member.role as Role, 'comment'))
         .map((member) => member.userId),
     ]
-    notifyUsers(db, config, {
-      userIds: recipients,
-      actorId: auth.user.id,
-      kind: 'reply',
-      title: `New reply on “${node.name}”`,
-      body: `${auth.user.displayName}: ${excerpt(body, 120)}`,
-      nodeId: node.id,
-      threadId: id,
-      now,
-    })
+    notifyUsers(
+      db,
+      config,
+      {
+        userIds: recipients,
+        actorId: auth.user.id,
+        kind: 'reply',
+        title: `New reply on “${node.name}”`,
+        body: `${auth.user.displayName}: ${excerpt(body, 120)}`,
+        nodeId: node.id,
+        threadId: id,
+        now,
+      },
+      deps.mailer,
+    )
     return reply.code(201).send({ ok: true, data: { comment: serializeComment(comment) } })
   })
 

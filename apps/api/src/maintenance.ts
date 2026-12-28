@@ -6,6 +6,7 @@ import {
   listExpiredUploads,
   listUnreferencedBlobs,
   listVolumes,
+  prunePasswordResetTokens,
   purgeExpiredTrash,
   purgeMissingMountNodes,
   pruneRateLimits,
@@ -46,6 +47,7 @@ export function runMaintenance(
   const purgeCutoff = now - config.trashRetentionDays * DAY_MS
   pruneRateLimits(db, now, 24 * 60 * 60 * 1000)
   deleteExpiredTwoFactorChallenges(db, now)
+  prunePasswordResetTokens(db, now)
   const purgedTrash = purgeExpiredTrash(db, purgeCutoff)
 
   let expiredUploads = 0

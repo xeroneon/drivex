@@ -10,7 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.data.ActivityItem
+import dev.xeroneon.drivex.data.AdminCreateUserData
+import dev.xeroneon.drivex.data.AdminCreateUserRequest
 import dev.xeroneon.drivex.data.AdminUser
+import dev.xeroneon.drivex.data.AuthConfig
 import dev.xeroneon.drivex.data.AuditLogData
 import dev.xeroneon.drivex.data.ServerSettings
 import dev.xeroneon.drivex.data.ApiTokenSummary
@@ -292,7 +295,7 @@ class DriveXController(private val app: DriveXApplication) {
     suspend fun probeAndSaveOrigin(raw: String): ApiResult<String> {
         val origin = OriginRules.normalize(raw)
         if (origin.isEmpty()) {
-            return ApiResult.Err("Enter your DriveX server URL (for example https://drive.xeroneon.dev).")
+            return ApiResult.Err("Enter your DriveX server URL (for example ${OriginRules.PLACEHOLDER_ORIGIN}).")
         }
         return when (val health = api.probeHealth(origin)) {
             is ApiResult.Ok -> {
@@ -413,6 +416,49 @@ class DriveXController(private val app: DriveXApplication) {
     suspend fun disableTwoFactor(password: String, code: String): ApiResult<TwoFactorEnabled> {
         val s = session ?: return ApiResult.Err("Not signed in.")
         return api.disableTwoFactor(s.origin, s.token, password, code)
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.changePassword(s.origin, s.token, currentPassword, newPassword)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun loadAuthConfig(): ApiResult<AuthConfig> {
+        val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
+        return api.authConfig(origin)
+    }
+
+    suspend fun forgotPassword(email: String): ApiResult<Unit> {
+        val origin = prefs.origin() ?: return ApiResult.Err("Server not configured.")
+        return when (val res = api.forgotPassword(origin, email)) {
+            is ApiResult.Ok -> ApiResult.Ok(Unit)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun saveAdminBackupToUri(uri: Uri): ApiResult<Long> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return try {
+            val stream = app.contentResolver.openOutputStream(uri)
+                ?: return ApiResult.Err("Could not open the destination.")
+            stream.use { out -> api.saveBackupTo(s.origin, s.token, out) }
+        } catch (e: Exception) {
+            ApiResult.Err(e.message ?: "Could not save the backup.")
+        }
+    }
+
+    suspend fun saveNodeExportToUri(node: NodeSummary, uri: Uri): ApiResult<Long> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return try {
+            val stream = app.contentResolver.openOutputStream(uri)
+                ?: return ApiResult.Err("Could not open the destination.")
+            stream.use { out -> api.saveExportTo(s.origin, s.token, node.id, out) }
+        } catch (e: Exception) {
+            ApiResult.Err(e.message ?: "Could not save the ZIP archive.")
+        }
     }
 
     fun signOut() {
@@ -693,7 +739,7 @@ class DriveXController(private val app: DriveXApplication) {
 
     fun savedEmail(): String? = prefs.email()
 
-    fun currentOrigin(): String = prefs.origin() ?: OriginRules.DEFAULT_ORIGIN
+    fun currentOrigin(): String = prefs.origin() ?: ""
 
     fun refreshStorage() {
         scope.launch { refreshMeQuiet() }
@@ -1132,6 +1178,37 @@ class DriveXController(private val app: DriveXApplication) {
             is ApiResult.Ok -> ApiResult.Ok(res.value.user)
             is ApiResult.Err -> res
         }
+    }
+
+    suspend fun adminResetPassword(userId: String, password: String): ApiResult<AdminUser> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return when (val res = api.adminResetPassword(s.origin, s.token, userId, password)) {
+            is ApiResult.Ok -> ApiResult.Ok(res.value.user)
+            is ApiResult.Err -> res
+        }
+    }
+
+    suspend fun createAdminUser(
+        email: String,
+        displayName: String? = null,
+        password: String? = null,
+        role: String = "user",
+        quotaBytes: Long? = null,
+        sendInvite: Boolean = true,
+    ): ApiResult<AdminCreateUserData> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        return api.adminCreateUser(
+            s.origin,
+            s.token,
+            AdminCreateUserRequest(
+                email = email.trim(),
+                password = if (sendInvite) null else password,
+                displayName = displayName?.trim()?.takeIf { it.isNotEmpty() },
+                role = role,
+                quotaBytes = quotaBytes,
+                sendInvite = if (sendInvite) true else null,
+            ),
+        )
     }
 
     suspend fun loadAdminSettings(): ApiResult<ServerSettings> {

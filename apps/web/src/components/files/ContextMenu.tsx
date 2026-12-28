@@ -20,6 +20,7 @@ export function ContextMenu({
   onClose,
   onOpen,
   onDownload,
+  onDownloadZip,
   onRename,
   onMove,
   onDetails,
@@ -34,6 +35,7 @@ export function ContextMenu({
   onClose: () => void
   onOpen: () => void
   onDownload: () => void
+  onDownloadZip?: () => void
   onRename: () => void
   onMove: () => void
   onDetails: () => void
@@ -101,6 +103,17 @@ export function ContextMenu({
         >
           <DownloadIcon size={15} />
           Download
+        </button>
+      ) : null}
+      {node.kind === 'folder' && onDownloadZip ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dx-menu-item"
+          onClick={() => run(onDownloadZip)}
+        >
+          <DownloadIcon size={15} />
+          Download as ZIP
         </button>
       ) : null}
       {onOnlyOffice ? (

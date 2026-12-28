@@ -12,7 +12,9 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
+    "backup": "node apps/api/dist/backup-cli.js",
+    "restore": "node apps/api/dist/restore-cli.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

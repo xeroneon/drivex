@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -140,6 +141,8 @@ fun TextInputDialog(
     confirmLabel: String,
     onDismiss: () -> Unit,
     onConfirm: suspend (String) -> ApiResult<Unit>,
+    fieldLabel: String = "Name",
+    isPassword: Boolean = false,
 ) {
     val colors = LocalDx.current
     val scope = rememberCoroutineScope()
@@ -180,8 +183,10 @@ fun TextInputDialog(
         DxTextField(
             value = value,
             onValueChange = { value = it },
-            label = "Name",
+            label = fieldLabel,
             enabled = !busy,
+            keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text,
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
             onDone = { submit() },
         )
         if (error != null) {

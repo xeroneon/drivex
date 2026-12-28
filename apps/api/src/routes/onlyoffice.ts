@@ -348,15 +348,20 @@ export function registerOnlyOfficeRoutes(app: FastifyInstance, deps: RouteDeps):
     })()
     if (!updated) return reply.send({ error: 0 })
     indexNodeContent(deps, updated)
-    notifyUsers(db, config, {
-      userIds: [updated.ownerId],
-      actorId: actor.id,
-      kind: 'version',
-      title: `New version of “${updated.name}”`,
-      body: `${actor.displayName} saved changes from the OnlyOffice editor.`,
-      nodeId: updated.id,
-      now,
-    })
+    notifyUsers(
+      db,
+      config,
+      {
+        userIds: [updated.ownerId],
+        actorId: actor.id,
+        kind: 'version',
+        title: `New version of “${updated.name}”`,
+        body: `${actor.displayName} saved changes from the OnlyOffice editor.`,
+        nodeId: updated.id,
+        now,
+      },
+      deps.mailer,
+    )
     return reply.send({ error: 0 })
   })
 }

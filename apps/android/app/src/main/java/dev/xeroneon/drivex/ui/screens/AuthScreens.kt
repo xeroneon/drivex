@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.data.ApiResult
 import dev.xeroneon.drivex.ui.LoginOutcome
-import dev.xeroneon.drivex.domain.OriginRules
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.ui.components.AutofillTextField
 import dev.xeroneon.drivex.ui.components.DxTextField
@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 fun SetupScreen(controller: DriveXController) {
     val colors = LocalDx.current
     val scope = rememberCoroutineScope()
-    var url by rememberSaveable { mutableStateOf(OriginRules.DEFAULT_ORIGIN) }
+    var url by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -154,6 +154,28 @@ fun AuthScreen(controller: DriveXController) {
     var error by remember { mutableStateOf<String?>(null) }
     var challengeToken by rememberSaveable { mutableStateOf<String?>(null) }
     var code by rememberSaveable { mutableStateOf("") }
+    var passwordReset by remember { mutableStateOf(false) }
+    var signupAllowed by remember { mutableStateOf(true) }
+    var forgotMode by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        when (val res = controller.loadAuthConfig()) {
+            is ApiResult.Ok -> {
+                passwordReset = res.value.passwordReset
+                signupAllowed = res.value.signup
+            }
+            is ApiResult.Err -> Unit
+        }
+    }
+
+    if (forgotMode) {
+        ForgotPasswordScreen(
+            controller = controller,
+            initialEmail = email,
+            onBack = { forgotMode = false },
+        )
+        return
+    }
 
     fun commitAutofill() {
         // Let the system autofill service show its "save password" prompt.
@@ -355,31 +377,152 @@ fun AuthScreen(controller: DriveXController) {
                 )
             }
         } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
+            if (signupAllowed || signup) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        if (signup) "Already have an account?" else "Don't have an account?",
+                        color = colors.textMuted,
+                        fontSize = 13.sp,
+                    )
+                    TextButton(
+                        onClick = {
+                            signup = !signup
+                            error = null
+                            passwordVisible = false
+                        },
+                        enabled = !busy,
+                    ) {
+                        Text(
+                            if (signup) "Sign in" else "Create one",
+                            color = colors.accentStrong,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            } else {
                 Text(
-                    if (signup) "Already have an account?" else "Don't have an account?",
-                    color = colors.textMuted,
-                    fontSize = 13.sp,
+                    "Need an account? Ask the server administrator for an invite.",
+                    color = colors.textSubtle,
+                    fontSize = 12.5.sp,
+                    textAlign = TextAlign.Center,
                 )
+            }
+            if (!signup && passwordReset) {
                 TextButton(
                     onClick = {
-                        signup = !signup
+                        forgotMode = true
                         error = null
-                        passwordVisible = false
                     },
                     enabled = !busy,
                 ) {
                     Text(
-                        if (signup) "Sign in" else "Create one",
+                        "Forgot password?",
                         color = colors.accentStrong,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                     )
                 }
             }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ForgotPasswordScreen(
+    controller: DriveXController,
+    initialEmail: String,
+    onBack: () -> Unit,
+) {
+    val colors = LocalDx.current
+    val scope = rememberCoroutineScope()
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var sent by remember { mutableStateOf(false) }
+
+    fun submit() {
+        if (busy) return
+        val clean = email.trim()
+        if (clean.isEmpty()) {
+            error = "Enter your email address."
+            return
+        }
+        scope.launch {
+            busy = true
+            error = null
+            when (val res = controller.forgotPassword(clean)) {
+                is ApiResult.Ok -> sent = true
+                is ApiResult.Err -> error = res.message
+            }
+            busy = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(48.dp))
+        LogoMark(size = 60.dp)
+        Spacer(Modifier.height(14.dp))
+        Text("DriveX", style = MaterialTheme.typography.headlineMedium, color = colors.text)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Reset your password",
+            color = colors.textMuted,
+            fontSize = 13.5.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            controller.currentOrigin(),
+            color = colors.accentStrong,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        if (sent) {
+            Text(
+                "If an account exists for that email, a reset link is on its way. The link expires in 30 minutes — open it in your browser to choose a new password.",
+                color = colors.textMuted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            DxTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = "Email",
+                enabled = !busy,
+                keyboardType = KeyboardType.Email,
+                onDone = { submit() },
+            )
+            Spacer(Modifier.height(14.dp))
+            PillButton(
+                label = if (busy) "Sending…" else "Send reset link",
+                onClick = { submit() },
+                primary = true,
+                enabled = !busy && email.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (error != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(error!!, color = colors.danger, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onBack, enabled = !busy) {
+            Text("Back to sign in", color = colors.accentStrong, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }
         Spacer(Modifier.height(24.dp))
     }

@@ -1191,8 +1191,8 @@ Android first-class client.
 - **Ladder order:** M0 foundations → M1 files core (API+web) → **M2 native Android v1** → M3
   discovery → M4 sharing → M5 collaboration → M6 WebDAV/tokens/PWA → M7 mounts/agent/shared
   drives → M8 long tail. Every milestone from M2 ships both web and Android surfaces.
-- Native app is **instance-agnostic**: first-run server URL (prefilled
-  `https://drive.xeroneon.dev`) + login, so self-hosters can point it at their own DriveX.
+- Native app is **instance-agnostic**: first-run server URL (blank, example
+  `https://drive.example.com`) + login, so self-hosters can point it at their own DriveX.
 - **Notifications = UnifiedPush** via the self-hosted ntfy gateway (no Google/FCM), landing M5.
   **No Capacitor wrapper** for DriveX.
 
@@ -1213,3 +1213,31 @@ M0/M1 dev/test uses a local data dir and the live deploy holds metadata only.
    auth, `/api/v1` contract, web shell, compose on Tower + Caddy route `drive.xeroneon.dev`.
 3. M1 build: tree + uploads + preview + trash (API + web), live on Tower.
 4. M2 build: `apps/android` scaffold with the Orb-pinned toolchain, then the client per §7.1.
+
+---
+
+## 13. M10 — self-hosting & account lifecycle (shipped 2026-12-27)
+
+Goal: anyone can host DriveX without hand-editing SQLite or relying on xeroneon infrastructure.
+
+- **Accounts:** `POST /auth/password` self-service change (revokes other sessions),
+  `POST /auth/password/forgot` + `POST /auth/password/reset` (optional SMTP, 30-min single-use
+  tokens, rate-limited, no user enumeration), `POST /admin/users/:id/password` admin reset,
+  invite-link user creation (`POST /admin/users` without password / `sendInvite`), public
+  `GET /auth/config` (`{passwordReset, signup}`). DB `password_reset_tokens`.
+- **Defaults:** sign-up closed after the first admin (`DRIVEX_ALLOW_SIGNUP` default false);
+  default max upload 2 GiB; generic compose/web/Android defaults (no hardcoded
+  `drive.xeroneon.dev`).
+- **Email:** optional nodemailer SMTP (`DRIVEX_SMTP_*`), reset/invite emails, optional
+  notifications (`DRIVEX_EMAIL_NOTIFICATIONS`).
+- **Portability:** streaming tar.gz backup + restore CLI (`apps/api/dist/backup-cli.js` /
+  `restore-cli.js`, `pnpm backup` / `pnpm restore`) and `GET /admin/backup`; streaming stored-ZIP
+  folder export `GET /nodes/:id/export` + web **Download as ZIP**; SQLite online snapshot,
+  integrity check before swap, `--force` keeps `.bak-<timestamp>` copies.
+- **Deploy:** compose optional `office` (OnlyOffice DS 8.2) and `push` (ntfy) profiles, GHCR
+  image reference + build fallback, full env pass-through; GitHub Actions CI + GHCR publish;
+  `docs/SELF-HOSTING.md` complete self-host guide; README/DEPLOY/.env.example updated.
+- **Clients:** web forgot/reset page (`/reset`), Developers change-password card, Admin
+  reset-password dialog + invite link copy + backup card, context-menu ZIP export; Android
+  generic first-run server URL, forgot-password screen, Settings change-password, Admin
+  new-user/invite + reset-password + backup download, folder ZIP export.

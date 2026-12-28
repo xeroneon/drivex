@@ -1,31 +1,65 @@
-# One-origin DriveX stack: Caddy (:3200) splits /api/* and /dav/* to the API,
-# everything else to the TanStack Start web server.
+# DriveX — single-origin self-hosted stack (API + web + Caddy).
 #
-#   docker compose --env-file .env up -d --build
+# Quick start:
+#   cp .env.example .env    # set DRIVEX_PUBLIC_URL to your https origin (or http://localhost:3200)
+#   docker compose up -d --build
 #
-# Self-hosters: set DRIVEX_PUBLIC_URL to your public https origin and point your
-# tunnel/reverse proxy at port 3200.
+# Put your reverse proxy / tunnel in front of port 3200 (DRIVEX_HTTP_PORT).
+# Optional profiles:
+#   docker compose --profile office up -d --build   # OnlyOffice DocumentServer (docx/xlsx/pptx editing)
+#   docker compose --profile push up -d             # self-hosted ntfy for Android UnifiedPush notifications
+#
+# Prebuilt image: defaults to ghcr.io/xeroneon/drivex:latest; `build: .` lets
+# compose build locally when the image is missing or when you pass --build.
+
 services:
   api:
+    image: ${DRIVEX_IMAGE:-ghcr.io/xeroneon/drivex:${DRIVEX_TAG:-latest}}
     build: .
-    image: drivex:local
     restart: unless-stopped
     command: ["node", "apps/api/dist/index.js"]
     environment:
       DRIVEX_DATA_DIR: /data
       DRIVEX_HOST: 0.0.0.0
       DRIVEX_PORT: "3201"
-      DRIVEX_PUBLIC_URL: ${DRIVEX_PUBLIC_URL:-https://drive.xeroneon.dev}
-      DRIVEX_ALLOW_SIGNUP: ${DRIVEX_ALLOW_SIGNUP:-true}
+      DRIVEX_PUBLIC_URL: ${DRIVEX_PUBLIC_URL:-http://localhost:3200}
+      DRIVEX_ALLOWED_ORIGINS: ${DRIVEX_ALLOWED_ORIGINS:-}
+      DRIVEX_ALLOW_SIGNUP: ${DRIVEX_ALLOW_SIGNUP:-false}
       DRIVEX_SESSION_TTL_DAYS: ${DRIVEX_SESSION_TTL_DAYS:-30}
       DRIVEX_LOG_LEVEL: ${DRIVEX_LOG_LEVEL:-info}
+      DRIVEX_DEFAULT_QUOTA_BYTES: ${DRIVEX_DEFAULT_QUOTA_BYTES:-16106127360}
+      DRIVEX_MAX_UPLOAD_BYTES: ${DRIVEX_MAX_UPLOAD_BYTES:-2147483648}
+      DRIVEX_UPLOAD_CHUNK_BYTES: ${DRIVEX_UPLOAD_CHUNK_BYTES:-4194304}
+      DRIVEX_UPLOAD_TTL_HOURS: ${DRIVEX_UPLOAD_TTL_HOURS:-24}
+      DRIVEX_TRASH_RETENTION_DAYS: ${DRIVEX_TRASH_RETENTION_DAYS:-30}
+      DRIVEX_MOUNT_PURGE_DAYS: ${DRIVEX_MOUNT_PURGE_DAYS:-30}
+      DRIVEX_PUSH_TIMEOUT_MS: ${DRIVEX_PUSH_TIMEOUT_MS:-4000}
+      # Optional OnlyOffice DocumentServer (see the `onlyoffice` service below)
       DRIVEX_ONLYOFFICE_PUBLIC_URL: ${DRIVEX_ONLYOFFICE_PUBLIC_URL:-}
       DRIVEX_ONLYOFFICE_URL: ${DRIVEX_ONLYOFFICE_URL:-}
       DRIVEX_ONLYOFFICE_JWT_SECRET: ${DRIVEX_ONLYOFFICE_JWT_SECRET:-}
       DRIVEX_INTERNAL_URL: ${DRIVEX_INTERNAL_URL:-}
+      # Optional drivex-agent shared bearer token for remote mounted volumes
       DRIVEX_AGENT_TOKEN: ${DRIVEX_AGENT_TOKEN:-}
+      # Optional SMTP (password-reset links, invites, notification emails)
+      DRIVEX_SMTP_HOST: ${DRIVEX_SMTP_HOST:-}
+      DRIVEX_SMTP_PORT: ${DRIVEX_SMTP_PORT:-587}
+      DRIVEX_SMTP_SECURE: ${DRIVEX_SMTP_SECURE:-false}
+      DRIVEX_SMTP_USER: ${DRIVEX_SMTP_USER:-}
+      DRIVEX_SMTP_PASSWORD: ${DRIVEX_SMTP_PASSWORD:-}
+      DRIVEX_SMTP_FROM: ${DRIVEX_SMTP_FROM:-}
+      DRIVEX_EMAIL_NOTIFICATIONS: ${DRIVEX_EMAIL_NOTIFICATIONS:-false}
+      # Optional Ask DriveX (OpenAI-compatible inference endpoint)
+      DRIVEX_AI_BASE_URL: ${DRIVEX_AI_BASE_URL:-}
+      DRIVEX_AI_MODEL: ${DRIVEX_AI_MODEL:-}
+      DRIVEX_AI_API_KEY: ${DRIVEX_AI_API_KEY:-}
+      DRIVEX_AI_TIMEOUT_MS: ${DRIVEX_AI_TIMEOUT_MS:-30000}
+      DRIVEX_AI_SESSION_ID: ${DRIVEX_AI_SESSION_ID:-}
     volumes:
       - ./data:/data
+      # Optional: expose a host directory read-only as a "local" mounted volume.
+      # Then add a local volume in Admin -> Mounted volumes with root /mnt/files.
+      # - /mnt/user/media:/mnt/files:ro
     healthcheck:
       test:
         [
@@ -40,13 +74,14 @@ services:
       start_period: 10s
 
   web:
-    image: drivex:local
+    image: ${DRIVEX_IMAGE:-ghcr.io/xeroneon/drivex:${DRIVEX_TAG:-latest}}
     restart: unless-stopped
     command: ["pnpm", "--dir", "apps/web", "start"]
     environment:
       NODE_ENV: production
       PORT: "3200"
       HOST: "0.0.0.0"
+      DRIVEX_PUBLIC_URL: ${DRIVEX_PUBLIC_URL:-http://localhost:3200}
       DRIVEX_ONLYOFFICE_PUBLIC_URL: ${DRIVEX_ONLYOFFICE_PUBLIC_URL:-}
     depends_on:
       api:
@@ -62,3 +97,51 @@ services:
     depends_on:
       - api
       - web
+
+  # Optional: OnlyOffice DocumentServer. Enable with `--profile office`.
+  # Set DRIVEX_ONLYOFFICE_PUBLIC_URL (e.g. https://office.example.com, routed to
+  # port DRIVEX_ONLYOFFICE_PORT), DRIVEX_ONLYOFFICE_URL=http://onlyoffice:80,
+  # DRIVEX_ONLYOFFICE_JWT_SECRET=<same secret as JWT_SECRET below>, and
+  # DRIVEX_INTERNAL_URL=<your public DriveX origin>.
+  onlyoffice:
+    image: onlyoffice/documentserver:8.2
+    profiles: ["office"]
+    restart: unless-stopped
+    environment:
+      JWT_ENABLED: "true"
+      # Must match DRIVEX_ONLYOFFICE_JWT_SECRET on the api service.
+      JWT_SECRET: ${DRIVEX_ONLYOFFICE_JWT_SECRET:-drivex-office-change-me}
+    volumes:
+      - onlyoffice_data:/var/www/onlyoffice/Data
+      - onlyoffice_logs:/var/log/onlyoffice
+      - onlyoffice_lib:/var/lib/onlyoffice
+      - onlyoffice_db:/var/lib/postgresql
+    ports:
+      - "${DRIVEX_ONLYOFFICE_PORT:-8435}:80"
+    mem_limit: 4g
+
+  # Optional: self-hosted ntfy server for Android push (UnifiedPush distributor
+  # app "ntfy" points its server URL at this host). Enable with `--profile push`.
+  ntfy:
+    image: binwiederhier/ntfy
+    profiles: ["push"]
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-http://localhost:8080}
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: ${NTFY_AUTH_DEFAULT_ACCESS:-read-write}
+    volumes:
+      - ntfy_cache:/var/cache/ntfy
+      - ntfy_data:/var/lib/ntfy
+    ports:
+      - "${DRIVEX_NTFY_PORT:-8080}:80"
+
+volumes:
+  onlyoffice_data:
+  onlyoffice_logs:
+  onlyoffice_lib:
+  onlyoffice_db:
+  ntfy_cache:
+  ntfy_data:

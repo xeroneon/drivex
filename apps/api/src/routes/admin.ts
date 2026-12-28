@@ -2,6 +2,7 @@ import {
   API_PREFIX,
   ERROR_CODES,
   adminCreateUserRequestSchema,
+  adminResetPasswordRequestSchema,
   adminUpdateUserRequestSchema,
   updateServerSettingsRequestSchema,
 } from '@drivex/contract'
@@ -9,6 +10,7 @@ import {
   displayNameFromEmail,
   hashPassword,
   isValidEmail,
+  newSessionToken,
   normalizeEmail,
   validateDisplayName,
   validatePassword,
@@ -21,15 +23,19 @@ import {
   getUser,
   listAllUsers,
   listAuditLog,
+  revokeAllSessionsForUser,
   updateUser,
+  updateUserPassword,
   type Db,
   type User,
 } from '@drivex/db'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { issuePasswordResetToken } from '../account.ts'
 import { writeAudit } from '../audit.ts'
 import { fail, requireAuth } from '../auth.ts'
 import { parseBody } from '../body.ts'
 import type { RouteDeps } from '../deps.ts'
+import { inviteEmail, passwordResetUrl } from '../mail.ts'
 import { serializeUser } from '../serialize.ts'
 import { readServerSettings, updateServerSettings } from '../settings.ts'
 
@@ -64,7 +70,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps): void
     return reply.send({ ok: true, data: { users } })
   })
 
-  // POST /admin/users — create an account (optional role/quota override)
+  // POST /admin/users — create an account (password or invite link, role/quota override)
   app.post(`${API_PREFIX}/admin/users`, async (req, reply) => {
     const admin = requireAdmin(req, reply)
     if (!admin) return
@@ -79,11 +85,25 @@ export function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps): void
         issues: [{ path: 'email', message: 'Enter a valid email address.' }],
       })
     }
-    const password = validatePassword(body.password)
-    if (!password.ok) {
-      return fail(reply, 400, ERROR_CODES.validation, password.reason, {
-        issues: [{ path: 'password', message: password.reason }],
-      })
+    const invite = body.sendInvite === true || body.password === undefined
+    let passwordValue: string | null = null
+    if (!invite) {
+      const password = validatePassword(body.password ?? '')
+      if (!password.ok) {
+        return fail(reply, 400, ERROR_CODES.validation, password.reason, {
+          issues: [{ path: 'password', message: password.reason }],
+        })
+      }
+      passwordValue = password.value
+    } else if (body.password !== undefined) {
+      // An explicit password was supplied alongside sendInvite — validate it too.
+      const password = validatePassword(body.password)
+      if (!password.ok) {
+        return fail(reply, 400, ERROR_CODES.validation, password.reason, {
+          issues: [{ path: 'password', message: password.reason }],
+        })
+      }
+      passwordValue = password.value
     }
     let displayName = displayNameFromEmail(email)
     if (body.displayName !== undefined && body.displayName.trim().length > 0) {
@@ -98,23 +118,74 @@ export function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps): void
     if (findUserByEmail(db, email)) {
       return fail(reply, 409, ERROR_CODES.emailTaken, 'An account with that email already exists.')
     }
+    const ts = deps.now()
     const created = createUserWithDrive(db, {
       email,
       displayName,
-      passwordHash: hashPassword(password.value),
-      now: deps.now(),
+      // Invited users get an unguessable random password until they redeem their link.
+      passwordHash: hashPassword(passwordValue ?? newSessionToken()),
+      now: ts,
       role: body.role ?? 'user',
       quotaBytes: body.quotaBytes ?? deps.config.defaultQuotaBytes,
     })
-    writeAudit(deps, req, admin, 'admin.user.create', { type: 'user', id: created.user.id }, {
-      email,
-      role: body.role ?? 'user',
-      quotaBytes: created.user.quotaBytes,
-    })
+    let inviteUrl: string | undefined
+    let emailed = false
+    if (invite) {
+      const token = issuePasswordResetToken(db, created.user.id, ts)
+      inviteUrl = passwordResetUrl(deps.config.publicUrl, token)
+      if (deps.mailer) {
+        emailed = await deps.mailer.send({
+          ...inviteEmail(deps.config.publicUrl, token, admin.displayName),
+          to: email,
+        })
+      }
+      writeAudit(deps, req, admin, 'admin.user.invite', { type: 'user', id: created.user.id }, {
+        email,
+        role: body.role ?? 'user',
+        emailed,
+      })
+    } else {
+      writeAudit(deps, req, admin, 'admin.user.create', { type: 'user', id: created.user.id }, {
+        email,
+        role: body.role ?? 'user',
+        quotaBytes: created.user.quotaBytes,
+      })
+    }
     return reply.code(201).send({
       ok: true,
-      data: { user: serializeAdminUser(db, created.user) },
+      data: {
+        user: serializeAdminUser(db, created.user),
+        ...(inviteUrl ? { inviteUrl, emailed } : {}),
+      },
     })
+  })
+
+  // POST /admin/users/:id/password — set a new password and sign the user out everywhere
+  app.post(`${API_PREFIX}/admin/users/:id/password`, async (req, reply) => {
+    const admin = requireAdmin(req, reply)
+    if (!admin) return
+    const { id } = req.params as { id: string }
+    const target = getUser(db, id)
+    if (!target) return fail(reply, 404, ERROR_CODES.notFound, 'User not found.')
+    const parsed = parseBody(adminResetPasswordRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
+    }
+    const password = validatePassword(parsed.data.password)
+    if (!password.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, password.reason, {
+        issues: [{ path: 'password', message: password.reason }],
+      })
+    }
+    const ts = deps.now()
+    updateUserPassword(db, id, hashPassword(password.value))
+    const revokeSessions = parsed.data.revokeSessions !== false
+    const revoked = revokeSessions ? revokeAllSessionsForUser(db, id, ts) : 0
+    writeAudit(deps, req, admin, 'admin.user.password_reset', { type: 'user', id }, {
+      email: target.email,
+      revokedSessions: revoked,
+    })
+    return reply.send({ ok: true, data: { user: serializeAdminUser(db, target) } })
   })
 
   // PATCH /admin/users/:id — change role, status, quota or display name

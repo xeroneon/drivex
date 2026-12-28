@@ -207,15 +207,20 @@ export function registerSharingRoutes(app: FastifyInstance, deps: RouteDeps): vo
     if (!existing) {
       const recipients =
         granteeType === 'user' ? [granteeId] : listGroupMembers(db, granteeId).map((m) => m.userId)
-      notifyUsers(db, config, {
-        userIds: recipients,
-        actorId: auth.user.id,
-        kind: 'share',
-        title: `${auth.user.displayName} shared “${access.node.name}” with you`,
-        body: `You now have ${parsed.data.role} access.`,
-        nodeId: id,
-        now: deps.now(),
-      })
+      notifyUsers(
+        db,
+        config,
+        {
+          userIds: recipients,
+          actorId: auth.user.id,
+          kind: 'share',
+          title: `${auth.user.displayName} shared “${access.node.name}” with you`,
+          body: `You now have ${parsed.data.role} access.`,
+          nodeId: id,
+          now: deps.now(),
+        },
+        deps.mailer,
+      )
     }
     return reply.code(201).send({
       ok: true,

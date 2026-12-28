@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useCreateApiToken, useApiTokens, useRevokeApiToken } from '~/hooks/developers'
 import { useMe } from '~/hooks/useAuth'
 import {
+  apiChangePassword,
   apiRevokeSession,
   apiTwoFactorDisable,
   apiTwoFactorEnable,
@@ -123,6 +124,38 @@ export function DevelopersView() {
   const [disableCode, setDisableCode] = useState('')
   const [twoFactorError, setTwoFactorError] = useState<string | null>(null)
   const [twoFactorBusy, setTwoFactorBusy] = useState(false)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [passwordBusy, setPasswordBusy] = useState(false)
+
+  async function changePassword(event: React.FormEvent) {
+    event.preventDefault()
+    if (passwordBusy) return
+    setPasswordError(null)
+    if (newPassword.length < 8) {
+      setPasswordError('Password must be at least 8 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The two new passwords do not match.')
+      return
+    }
+    setPasswordBusy(true)
+    try {
+      await apiChangePassword({ currentPassword, newPassword })
+      toast('Password updated. Other devices were signed out.', 'success')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      void queryClient.invalidateQueries({ queryKey: ['auth-sessions'] })
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Could not change your password.')
+    } finally {
+      setPasswordBusy(false)
+    }
+  }
 
   async function startTwoFactorSetup() {
     setTwoFactorError(null)
@@ -306,6 +339,67 @@ export function DevelopersView() {
             </code>
           </div>
         </div>
+      </section>
+
+      <section className="dx-dev-card">
+        <div className="dx-dev-card-head">
+          <div>
+            <h2 className="dx-dev-card-title">Change password</h2>
+            <p className="dx-dev-card-sub">
+              Update the password you use to sign in. Your current session stays signed in; all other devices
+              are signed out.
+            </p>
+          </div>
+        </div>
+        {passwordError ? (
+          <div className="dx-alert" role="alert">
+            {passwordError}
+          </div>
+        ) : null}
+        <form className="dx-2fa-form" onSubmit={changePassword}>
+          <div className="dx-2fa-fields">
+            <div className="dx-field">
+              <label htmlFor="dx-current-password">Current password</label>
+              <input
+                id="dx-current-password"
+                className="dx-input"
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </div>
+            <div className="dx-field">
+              <label htmlFor="dx-new-password">New password</label>
+              <input
+                id="dx-new-password"
+                className="dx-input"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                required
+              />
+            </div>
+            <div className="dx-field">
+              <label htmlFor="dx-confirm-password">Confirm new password</label>
+              <input
+                id="dx-confirm-password"
+                className="dx-input"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <button type="submit" className="dx-btn dx-btn-primary dx-btn-sm" disabled={passwordBusy}>
+            {passwordBusy ? 'Updating…' : 'Update password'}
+          </button>
+        </form>
       </section>
 
       <section className="dx-dev-card">

@@ -8,6 +8,7 @@ import type {
 import {
   addGrant,
   adminCreateUser,
+  adminResetPassword,
   adminUpdateUser,
   fetchAdminUsers,
   fetchGrants,
@@ -104,6 +105,18 @@ export function useAdminUpdateUser() {
   return useMutation({
     mutationFn: (vars: { id: string; patch: AdminUpdateUserRequest }) =>
       adminUpdateUser(vars.id, vars.patch),
+    onSuccess: () => invalidate(),
+  })
+}
+
+export function useAdminResetPassword() {
+  const invalidate = useInvalidateSharing()
+  return useMutation({
+    mutationFn: (vars: { id: string; password: string; revokeSessions?: boolean }) =>
+      adminResetPassword(vars.id, {
+        password: vars.password,
+        ...(vars.revokeSessions !== undefined ? { revokeSessions: vars.revokeSessions } : {}),
+      }),
     onSuccess: () => invalidate(),
   })
 }

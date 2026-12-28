@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useMe } from '~/hooks/useAuth'
 import { useCopyNode, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
-import { nodeContentUrl } from '~/lib/api'
+import { nodeContentUrl, nodeExportUrl } from '~/lib/api'
 import { fileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate } from '~/lib/format'
 import { ShareDialog } from '../ShareDialog'
@@ -105,6 +105,16 @@ export function NodeCollection({
     const anchor = document.createElement('a')
     anchor.href = nodeContentUrl(node.id, 'attachment')
     anchor.download = node.name
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  }, [])
+
+  const downloadZip = useCallback((node: NodeSummary) => {
+    if (node.kind !== 'folder') return
+    const anchor = document.createElement('a')
+    anchor.href = nodeExportUrl(node.id)
+    anchor.download = `${node.name}.zip`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
@@ -359,6 +369,7 @@ export function NodeCollection({
           onClose={() => setMenu(null)}
           onOpen={() => openNode(menu.node)}
           onDownload={() => download(menu.node)}
+          onDownloadZip={menu.node.kind === 'folder' ? () => downloadZip(menu.node) : undefined}
           onStar={() => void toggleStar(menu.node)}
           onCopy={() => void makeCopy(menu.node)}
           onShare={() => setShareNode(menu.node)}

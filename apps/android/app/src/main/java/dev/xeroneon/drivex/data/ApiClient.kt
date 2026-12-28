@@ -55,6 +55,19 @@ class ApiClient(
             executeData(postJson(origin, "/api/v1/auth/login", null, body), LoginResult.serializer())
         }
 
+    suspend fun authConfig(origin: String): ApiResult<AuthConfig> = withContext(Dispatchers.IO) {
+        executeData(get(origin, "/api/v1/auth/config", null), AuthConfig.serializer())
+    }
+
+    suspend fun forgotPassword(origin: String, email: String): ApiResult<ForgotPasswordData> =
+        withContext(Dispatchers.IO) {
+            val body = json.encodeToString(ForgotPasswordRequest.serializer(), ForgotPasswordRequest(email.trim()))
+            executeData(
+                postJson(origin, "/api/v1/auth/password/forgot", null, body),
+                ForgotPasswordData.serializer(),
+            )
+        }
+
     suspend fun loginTwoFactor(
         origin: String,
         challengeToken: String,
@@ -109,6 +122,19 @@ class ApiClient(
             SignupRequest(email.trim(), password, displayName?.trim()?.takeIf { it.isNotEmpty() }, "device", deviceName),
         )
         executeData(postJson(origin, "/api/v1/auth/signup", null, body), AuthData.serializer())
+    }
+
+    suspend fun changePassword(
+        origin: String,
+        token: String,
+        currentPassword: String,
+        newPassword: String,
+    ): ApiResult<PasswordChangedData> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(
+            ChangePasswordRequest.serializer(),
+            ChangePasswordRequest(currentPassword, newPassword),
+        )
+        executeData(postJson(origin, "/api/v1/auth/password", token, body), PasswordChangedData.serializer())
     }
 
     suspend fun logout(origin: String, token: String): ApiResult<LogoutData> = withContext(Dispatchers.IO) {
@@ -440,6 +466,93 @@ class ApiClient(
             AdminUpdateUserRequest(role = role, status = status, quotaBytes = quotaBytes),
         )
         executeData(patchJson(origin, "/api/v1/admin/users/${enc(userId)}", token, body), AdminUserEnvelope.serializer())
+    }
+
+    suspend fun adminResetPassword(
+        origin: String,
+        token: String,
+        userId: String,
+        password: String,
+    ): ApiResult<AdminUserEnvelope> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(
+            AdminResetPasswordRequest.serializer(),
+            AdminResetPasswordRequest(password),
+        )
+        executeData(
+            postJson(origin, "/api/v1/admin/users/${enc(userId)}/password", token, body),
+            AdminUserEnvelope.serializer(),
+        )
+    }
+
+    suspend fun adminCreateUser(
+        origin: String,
+        token: String,
+        request: AdminCreateUserRequest,
+    ): ApiResult<AdminCreateUserData> = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(AdminCreateUserRequest.serializer(), request)
+        executeData(
+            postJson(origin, "/api/v1/admin/users", token, body),
+            AdminCreateUserData.serializer(),
+        )
+    }
+
+    /** Stream the full server backup archive (.tar.gz) into a caller-supplied sink. */
+    suspend fun saveBackupTo(
+        origin: String,
+        token: String,
+        out: OutputStream,
+        onProgress: ((Long) -> Unit)? = null,
+    ): ApiResult<Long> = streamGetTo(origin, token, "/api/v1/admin/backup", out, onProgress, "Backup failed")
+
+    /** Stream a node/folder ZIP export into a caller-supplied sink. */
+    suspend fun saveExportTo(
+        origin: String,
+        token: String,
+        nodeId: String,
+        out: OutputStream,
+        onProgress: ((Long) -> Unit)? = null,
+    ): ApiResult<Long> = streamGetTo(
+        origin,
+        token,
+        "/api/v1/nodes/${enc(nodeId)}/export",
+        out,
+        onProgress,
+        "Export failed",
+    )
+
+    private suspend fun streamGetTo(
+        origin: String,
+        token: String,
+        path: String,
+        out: OutputStream,
+        onProgress: ((Long) -> Unit)?,
+        fallbackMessage: String,
+    ): ApiResult<Long> = withContext(Dispatchers.IO) {
+        try {
+            val request = req(origin, path, token).get().build()
+            http.newCall(request).execute().use { res ->
+                if (!res.isSuccessful) {
+                    val err = parseError(res.body?.string().orEmpty())
+                    return@use ApiResult.Err(err?.message ?: "$fallbackMessage (${res.code}).", err?.code)
+                }
+                val body = res.body ?: return@use ApiResult.Err("The server sent an empty response.")
+                var total = 0L
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        total += n
+                        onProgress?.invoke(total)
+                    }
+                }
+                out.flush()
+                ApiResult.Ok(total)
+            }
+        } catch (e: IOException) {
+            ApiResult.Err("Could not reach the server. Check your connection.", "network_error")
+        }
     }
 
     suspend fun adminSettings(origin: String, token: String): ApiResult<AdminSettingsData> =

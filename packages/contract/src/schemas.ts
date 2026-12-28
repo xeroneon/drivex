@@ -31,6 +31,8 @@ export const ERROR_CODES = {
   readOnly: 'read_only',
   aiUnavailable: 'ai_unavailable',
   aiUpstreamError: 'ai_upstream_error',
+  mailUnavailable: 'mail_unavailable',
+  resetTokenInvalid: 'reset_token_invalid',
   internal: 'internal_error',
 } as const
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -120,6 +122,21 @@ export const twoFactorDisableRequestSchema = z.object({
   password: z.string().min(1).max(200),
   code: z.string().min(1).max(64),
 })
+export const changePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(1).max(200),
+})
+export const forgotPasswordRequestSchema = z.object({
+  email: z.string().min(3).max(254),
+})
+export const resetPasswordRequestSchema = z.object({
+  token: z.string().min(10).max(400),
+  newPassword: z.string().min(1).max(200),
+})
+export const authConfigSchema = z.object({
+  passwordReset: z.boolean(),
+  signup: z.boolean(),
+})
 
 // ── Auth responses ───────────────────────────────────────────────────────────
 export const authDataSchema = z.object({
@@ -184,9 +201,15 @@ export const sessionsResponseSchema = okEnvelope(sessionsDataSchema)
 
 export const logoutDataSchema = z.object({ revoked: z.boolean() })
 export const logoutResponseSchema = okEnvelope(logoutDataSchema)
-
 export const revokeDataSchema = z.object({ id: z.string() })
 export const revokeResponseSchema = okEnvelope(revokeDataSchema)
+export const authConfigResponseSchema = okEnvelope(authConfigSchema)
+export const passwordChangedDataSchema = z.object({ changed: z.literal(true) })
+export const passwordChangedResponseSchema = okEnvelope(passwordChangedDataSchema)
+export const forgotPasswordDataSchema = z.object({ sent: z.literal(true) })
+export const forgotPasswordResponseSchema = okEnvelope(forgotPasswordDataSchema)
+export const passwordResetDataSchema = z.object({ reset: z.literal(true) })
+export const passwordResetResponseSchema = okEnvelope(passwordResetDataSchema)
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
 export const nodeKindSchema = z.enum(['folder', 'file'])
@@ -492,10 +515,22 @@ export const adminUsersResponseSchema = okEnvelope(adminUsersDataSchema)
 export const adminUserResponseSchema = okEnvelope(z.object({ user: adminUserSchema }))
 export const adminCreateUserRequestSchema = z.object({
   email: z.string().min(3).max(254),
-  password: z.string().min(1).max(200),
+  /** Omit (or set sendInvite) to create the account with an invite/reset link. */
+  password: z.string().min(1).max(200).optional(),
   displayName: z.string().max(80).optional(),
   role: userRoleSchema.optional(),
   quotaBytes: z.number().int().nonnegative().optional(),
+  sendInvite: z.boolean().optional(),
+})
+export const adminCreateUserDataSchema = z.object({
+  user: adminUserSchema,
+  inviteUrl: z.string().optional(),
+  emailed: z.boolean().optional(),
+})
+export const adminCreateUserResponseSchema = okEnvelope(adminCreateUserDataSchema)
+export const adminResetPasswordRequestSchema = z.object({
+  password: z.string().min(1).max(200),
+  revokeSessions: z.boolean().optional(),
 })
 export const adminUpdateUserRequestSchema = z
   .object({
@@ -684,6 +719,14 @@ export type LoginRequest = z.infer<typeof loginRequestSchema>
 export type LoginTwoFactorRequest = z.infer<typeof loginTwoFactorRequestSchema>
 export type TwoFactorCodeRequest = z.infer<typeof twoFactorCodeRequestSchema>
 export type TwoFactorDisableRequest = z.infer<typeof twoFactorDisableRequestSchema>
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>
+export type AuthConfig = z.infer<typeof authConfigSchema>
+export type AuthConfigResponse = z.infer<typeof authConfigResponseSchema>
+export type PasswordChangedData = z.infer<typeof passwordChangedDataSchema>
+export type ForgotPasswordData = z.infer<typeof forgotPasswordDataSchema>
+export type PasswordResetData = z.infer<typeof passwordResetDataSchema>
 export type TwoFactorChallengeData = z.infer<typeof twoFactorChallengeDataSchema>
 export type LoginResult = z.infer<typeof loginResultSchema>
 export type TwoFactorStatus = z.infer<typeof twoFactorStatusSchema>
@@ -758,6 +801,9 @@ export type AdminUsersData = z.infer<typeof adminUsersDataSchema>
 export type AdminUsersResponse = z.infer<typeof adminUsersResponseSchema>
 export type AdminUserResponse = z.infer<typeof adminUserResponseSchema>
 export type AdminCreateUserRequest = z.infer<typeof adminCreateUserRequestSchema>
+export type AdminCreateUserData = z.infer<typeof adminCreateUserDataSchema>
+export type AdminCreateUserResponse = z.infer<typeof adminCreateUserResponseSchema>
+export type AdminResetPasswordRequest = z.infer<typeof adminResetPasswordRequestSchema>
 export type AdminUpdateUserRequest = z.infer<typeof adminUpdateUserRequestSchema>
 export type ServerSettings = z.infer<typeof serverSettingsSchema>
 export type AdminSettingsData = z.infer<typeof adminSettingsDataSchema>

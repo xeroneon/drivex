@@ -32,7 +32,13 @@ import type {
   ServerSettings,
   UpdateServerSettingsRequest,
   ApiError,
+  AuthConfig,
   AuthData,
+  AdminCreateUserData,
+  AdminResetPasswordRequest,
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
   CopyNodeRequest,
   CreateNodeRequest,
   GrantSummary,
@@ -184,6 +190,22 @@ export function apiLogout(): Promise<LogoutResponse> {
     ok: true as const,
     data,
   }))
+}
+
+export function fetchAuthConfig(signal?: AbortSignal): Promise<AuthConfig> {
+  return apiRequest<AuthConfig>('/api/v1/auth/config', { signal })
+}
+
+export function apiChangePassword(body: ChangePasswordRequest): Promise<{ changed: true }> {
+  return apiRequest<{ changed: true }>('/api/v1/auth/password', { method: 'POST', body })
+}
+
+export function apiForgotPassword(body: ForgotPasswordRequest): Promise<{ sent: true }> {
+  return apiRequest<{ sent: true }>('/api/v1/auth/password/forgot', { method: 'POST', body })
+}
+
+export function apiResetPassword(body: ResetPasswordRequest): Promise<{ reset: true }> {
+  return apiRequest<{ reset: true }>('/api/v1/auth/password/reset', { method: 'POST', body })
 }
 
 export function fetchSessions(signal?: AbortSignal): Promise<SessionsData> {
@@ -472,8 +494,18 @@ export function fetchAdminUsers(signal?: AbortSignal): Promise<AdminUsersData> {
   return apiRequest<AdminUsersData>('/api/v1/admin/users', { signal })
 }
 
-export function adminCreateUser(body: AdminCreateUserRequest): Promise<{ user: AdminUser }> {
-  return apiRequest<{ user: AdminUser }>('/api/v1/admin/users', { method: 'POST', body })
+export function adminCreateUser(body: AdminCreateUserRequest): Promise<AdminCreateUserData> {
+  return apiRequest<AdminCreateUserData>('/api/v1/admin/users', { method: 'POST', body })
+}
+
+export function adminResetPassword(
+  id: string,
+  body: AdminResetPasswordRequest,
+): Promise<{ user: AdminUser }> {
+  return apiRequest<{ user: AdminUser }>(`/api/v1/admin/users/${encodeURIComponent(id)}/password`, {
+    method: 'POST',
+    body,
+  })
 }
 
 export function adminUpdateUser(
@@ -515,6 +547,16 @@ export function fetchAdminAudit(
 /** Same-origin URL that streams a file's content (safe to use in img/video/src). */
 export function nodeContentUrl(id: string, disposition: 'inline' | 'attachment' = 'inline'): string {
   return `/api/v1/nodes/${encodeURIComponent(id)}/content?disposition=${disposition}`
+}
+
+/** Same-origin URL that downloads a file or folder subtree as a ZIP archive. */
+export function nodeExportUrl(id: string): string {
+  return `/api/v1/nodes/${encodeURIComponent(id)}/export`
+}
+
+/** Same-origin URL that streams a full server backup (admin only). */
+export function adminBackupUrl(): string {
+  return '/api/v1/admin/backup'
 }
 
 export function createUploadSession(body: CreateUploadRequest): Promise<{ upload: UploadStatus }> {

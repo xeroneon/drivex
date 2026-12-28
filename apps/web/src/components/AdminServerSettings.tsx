@@ -23,8 +23,8 @@ export function AdminServerSettings() {
   const [trashDays, setTrashDays] = useState('30')
   const [mountDays, setMountDays] = useState('30')
   const [quotaGb, setQuotaGb] = useState('15')
-  const [maxUploadMib, setMaxUploadMib] = useState('5120')
-  const [allowSignup, setAllowSignup] = useState(true)
+  const [maxUploadMib, setMaxUploadMib] = useState('2048')
+  const [allowSignup, setAllowSignup] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -156,7 +156,7 @@ export function AdminServerSettings() {
             />
             <span>
               Allow new sign-ups
-              <small>When off, only administrators can create accounts.</small>
+              <small>When off (default), only administrators can create accounts or send invites.</small>
             </span>
           </label>
           <button type="submit" className="dx-btn dx-btn-primary" disabled={updateM.isPending}>

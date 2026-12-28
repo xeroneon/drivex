@@ -1,13 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import type { AuthData, LoginResult, TwoFactorChallengeData } from '@drivex/contract'
+import type { AuthConfig, AuthData, LoginResult, TwoFactorChallengeData } from '@drivex/contract'
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClientError, apiLogin, apiLoginTwoFactor, apiSignup } from '~/lib/api'
+import {
+  ApiClientError,
+  apiForgotPassword,
+  apiLogin,
+  apiLoginTwoFactor,
+  apiSignup,
+  fetchAuthConfig,
+} from '~/lib/api'
 import { AUTH_QUERY_KEY, useMe } from '~/hooks/useAuth'
 import { Logo } from './Logo'
 import { EyeIcon, EyeOffIcon } from './icons'
 
-type Mode = 'login' | 'signup'
+type Mode = 'login' | 'signup' | 'forgot'
 
 function isTwoFactorChallenge(data: LoginResult): data is TwoFactorChallengeData {
   return 'twoFactorRequired' in data && data.twoFactorRequired === true
@@ -15,6 +22,7 @@ function isTwoFactorChallenge(data: LoginResult): data is TwoFactorChallengeData
 
 export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('login')
+  const [config, setConfig] = useState<AuthConfig | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -23,6 +31,7 @@ export function AuthScreen() {
   const [pending, setPending] = useState(false)
   const [challenge, setChallenge] = useState<{ token: string; expiresAt: string } | null>(null)
   const [code, setCode] = useState('')
+  const [forgotSent, setForgotSent] = useState(false)
 
   const me = useMe()
   const navigate = useNavigate()
@@ -32,9 +41,28 @@ export function AuthScreen() {
     if (me.data) void navigate({ to: '/', replace: true })
   }, [me.data, navigate])
 
+  useEffect(() => {
+    let active = true
+    fetchAuthConfig()
+      .then((next) => {
+        if (active) setConfig(next)
+      })
+      .catch(() => {
+        // Keep the default sign-in/sign-up screen when config cannot be loaded.
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (config && !config.signup && mode === 'signup') setMode('login')
+  }, [config, mode])
+
   function switchMode(next: Mode) {
     setMode(next)
     setError(null)
+    setForgotSent(false)
     setShowPassword(false)
     setChallenge(null)
     setCode('')
@@ -55,6 +83,23 @@ export function AuthScreen() {
     event.preventDefault()
     if (pending) return
     setError(null)
+    if (mode === 'forgot' && !challenge) {
+      const cleanEmail = email.trim()
+      if (!cleanEmail) {
+        setError('Enter your email address.')
+        return
+      }
+      setPending(true)
+      try {
+        await apiForgotPassword({ email: cleanEmail })
+        setForgotSent(true)
+      } catch (err) {
+        setError(err instanceof ApiClientError ? err.message : 'Something went wrong. Try again.')
+      } finally {
+        setPending(false)
+      }
+      return
+    }
     if (challenge) {
       if (!code.trim()) {
         setError('Enter the code from your authenticator app or a recovery code.')
@@ -115,6 +160,10 @@ export function AuthScreen() {
     }
   }
 
+  const signupAllowed = config?.signup !== false
+  const passwordResetAvailable = config?.passwordReset === true
+  const forgot = mode === 'forgot' && !challenge
+
   return (
     <div className="dx-auth">
       <div className="dx-auth-shell">
@@ -125,19 +174,34 @@ export function AuthScreen() {
 
         <form className="dx-auth-card" onSubmit={onSubmit} noValidate>
           <div className="dx-auth-head">
-            <h1 className="dx-auth-title">{challenge ? 'Two-factor verification' : mode === 'login' ? 'Welcome back' : 'Create your drive'}</h1>
+            <h1 className="dx-auth-title">
+              {challenge
+                ? 'Two-factor verification'
+                : forgot
+                  ? 'Reset your password'
+                  : mode === 'login'
+                    ? 'Welcome back'
+                    : 'Create your drive'}
+            </h1>
             <p className="dx-auth-sub">
               {challenge
                 ? 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'
-                : mode === 'login'
-                  ? 'Sign in to your files on your own server.'
-                  : 'The first account on this server becomes its administrator.'}
+                : forgot
+                  ? 'Enter your account email and we will send you a link to choose a new password.'
+                  : mode === 'login'
+                    ? 'Sign in to your files on your own server.'
+                    : 'The first account on this server becomes its administrator.'}
             </p>
           </div>
 
           {error ? (
             <div className="dx-alert" role="alert">
               {error}
+            </div>
+          ) : null}
+          {forgotSent ? (
+            <div className="dx-alert" role="status">
+              If an account exists for that email, a reset link is on its way. The link expires in 30 minutes.
             </div>
           ) : null}
 
@@ -161,65 +225,66 @@ export function AuthScreen() {
             </div>
           ) : (
             <>
-          {mode === 'signup' ? (
-            <div className="dx-field">
-              <label htmlFor="dx-display-name">
-                Name <span className="dx-optional">optional</span>
-              </label>
-              <input
-                id="dx-display-name"
-                className="dx-input"
-                type="text"
-                autoComplete="name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Ada Lovelace"
-                maxLength={80}
-              />
-            </div>
-          ) : null}
+              {mode === 'signup' ? (
+                <div className="dx-field">
+                  <label htmlFor="dx-display-name">
+                    Name <span className="dx-optional">optional</span>
+                  </label>
+                  <input
+                    id="dx-display-name"
+                    className="dx-input"
+                    type="text"
+                    autoComplete="name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Ada Lovelace"
+                    maxLength={80}
+                  />
+                </div>
+              ) : null}
 
-          <div className="dx-field">
-            <label htmlFor="dx-email">Email</label>
-            <input
-              id="dx-email"
-              className="dx-input"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-            />
-          </div>
+              <div className="dx-field">
+                <label htmlFor="dx-email">Email</label>
+                <input
+                  id="dx-email"
+                  className="dx-input"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                />
+              </div>
 
-          <div className="dx-field">
-            <label htmlFor="dx-password">Password</label>
-            <div className="dx-password-wrap">
-              <input
-                id="dx-password"
-                className="dx-input"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
-                required
-              />
-              <button
-                type="button"
-                className="dx-password-toggle"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                title={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-              >
-                {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
-              </button>
-            </div>
-          </div>
-
+              {!forgot ? (
+                <div className="dx-field">
+                  <label htmlFor="dx-password">Password</label>
+                  <div className="dx-password-wrap">
+                    <input
+                      id="dx-password"
+                      className="dx-input"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="dx-password-toggle"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </>
           )}
 
@@ -227,14 +292,18 @@ export function AuthScreen() {
             {pending
               ? challenge
                 ? 'Verifying…'
-                : mode === 'login'
-                  ? 'Signing in…'
-                  : 'Creating account…'
+                : forgot
+                  ? 'Sending…'
+                  : mode === 'login'
+                    ? 'Signing in…'
+                    : 'Creating account…'
               : challenge
                 ? 'Verify'
-                : mode === 'login'
-                  ? 'Sign in'
-                  : 'Create account'}
+                : forgot
+                  ? 'Send reset link'
+                  : mode === 'login'
+                    ? 'Sign in'
+                    : 'Create account'}
           </button>
 
           <p className="dx-auth-switch">
@@ -245,19 +314,37 @@ export function AuthScreen() {
                   Start over
                 </button>
               </>
+            ) : forgot ? (
+              <>
+                Remembered it?{' '}
+                <button type="button" className="dx-link" onClick={() => switchMode('login')}>
+                  Back to sign in
+                </button>
+              </>
             ) : (
               <>
-                {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
-                <button
-                  type="button"
-                  className="dx-link"
-                  onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
-                >
-                  {mode === 'login' ? 'Create one' : 'Sign in'}
-                </button>
+                {mode === 'signup' ? 'Already have an account? ' : "Don't have an account? "}
+                {signupAllowed ? (
+                  <button
+                    type="button"
+                    className="dx-link"
+                    onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
+                  >
+                    {mode === 'login' ? 'Create one' : 'Sign in'}
+                  </button>
+                ) : (
+                  <span className="dx-auth-hint">Ask the server administrator for an invite.</span>
+                )}
               </>
             )}
           </p>
+          {mode === 'login' && !challenge && passwordResetAvailable ? (
+            <p className="dx-auth-switch">
+              <button type="button" className="dx-link" onClick={() => switchMode('forgot')}>
+                Forgot password?
+              </button>
+            </p>
+          ) : null}
         </form>
 
         <p className="dx-auth-foot">Self-hosted on your own hardware · DriveX</p>

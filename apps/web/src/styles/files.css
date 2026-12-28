@@ -4086,3 +4086,14 @@
     display: none;
   }
 }
+
+/* ── M10: invite link + backup card ──────────────────────────────────────── */
+.dx-invite-link {
+  display: block;
+  word-break: break-all;
+  padding: 10px 12px;
+  border: 1px solid var(--dx-border);
+  border-radius: 8px;
+  background: var(--dx-surface-2, transparent);
+  font-size: 12px;
+}

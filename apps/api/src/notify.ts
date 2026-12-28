@@ -1,5 +1,6 @@
-import { createNotification, listPushSubscriptionsForUser, type Db } from '@drivex/db'
+import { createNotification, getUser, listPushSubscriptionsForUser, type Db } from '@drivex/db'
 import type { ApiConfig } from './config.ts'
+import { notificationEmail, type Mailer } from './mail.ts'
 
 export type NotifyInput = {
   userIds: Iterable<string>
@@ -27,7 +28,12 @@ export type PushPayload = {
  * out to any registered UnifiedPush endpoints. Push delivery is best-effort
  * and never blocks or fails the API call.
  */
-export function notifyUsers(db: Db, config: ApiConfig, input: NotifyInput): void {
+export function notifyUsers(
+  db: Db,
+  config: ApiConfig,
+  input: NotifyInput,
+  mailer: Mailer | null = null,
+): void {
   const recipients = [...new Set([...input.userIds].filter((id) => id && id !== input.actorId))]
   const timeoutMs = config.pushTimeoutMs
   for (const userId of recipients) {
@@ -53,6 +59,17 @@ export function notifyUsers(db: Db, config: ApiConfig, input: NotifyInput): void
         createdAt: record.createdAt,
       }
       void sendPush(sub.endpoint, payload, timeoutMs)
+    }
+    if (mailer && config.emailNotifications) {
+      const user = getUser(db, userId)
+      if (user) {
+        const message = notificationEmail({
+          title: input.title,
+          body: input.body,
+          publicUrl: config.publicUrl,
+        })
+        void mailer.send({ ...message, to: user.email })
+      }
     }
   }
 }

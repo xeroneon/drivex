@@ -1,8 +1,11 @@
 import {
   API_PREFIX,
   ERROR_CODES,
+  changePasswordRequestSchema,
+  forgotPasswordRequestSchema,
   loginRequestSchema,
   loginTwoFactorRequestSchema,
+  resetPasswordRequestSchema,
   signupRequestSchema,
   twoFactorCodeRequestSchema,
   twoFactorDisableRequestSchema,
@@ -22,21 +25,26 @@ import {
   verifyPassword,
 } from '@drivex/core'
 import {
+  consumePasswordResetToken,
   consumeTotpRecovery,
   consumeTwoFactorChallenge,
   countUsers,
   createSession,
   createTwoFactorChallenge,
   createUserWithDrive,
+  deletePasswordResetTokensForUser,
   deleteTotp,
   deleteTwoFactorChallengesForUser,
   enableTotp,
+  findPasswordResetToken,
   findTwoFactorChallenge,
   findUserByEmail,
   getDriveUsage,
   getTotp,
   getUser,
+  revokeAllSessionsForUser,
   updateTotpLastStep,
+  updateUserPassword,
   upsertTotpSetup,
   listDrivesForUser,
   listSessionsForUser,
@@ -63,6 +71,7 @@ import { registerNotificationRoutes } from './routes/notifications.ts'
 import { registerOnlyOfficeRoutes } from './routes/onlyoffice.ts'
 import { registerTemplateRoutes } from './routes/templates.ts'
 import { registerContentRoutes } from './routes/content.ts'
+import { registerExportRoutes } from './routes/export.ts'
 import { registerDiscoveryRoutes } from './routes/discovery.ts'
 import { registerPublicLinkRoutes } from './routes/links.ts'
 import { registerAiRoutes } from './routes/ai.ts'
@@ -74,6 +83,8 @@ import { registerUploadRoutes } from './routes/uploads.ts'
 import { registerWebDavRoutes } from './routes/webdav.ts'
 import { serializeSession, serializeStorage, serializeUser } from './serialize.ts'
 import { applyServerSettings } from './settings.ts'
+import { issuePasswordResetToken, PASSWORD_RESET_EMAIL_RULE, PASSWORD_RESET_IP_RULE } from './account.ts'
+import { createMailer, passwordResetEmail, type Mailer } from './mail.ts'
 import {
   generateRecoveryCodes,
   generateTotpSecret,
@@ -87,6 +98,8 @@ export type AppOptions = {
   db: Db
   now?: () => number
   logger?: boolean
+  /** Override the SMTP mailer (tests inject a fake; `null` disables mail). */
+  mailer?: Mailer | null
 }
 
 const DUMMY_PASSWORD_HASH = hashPassword('drivex-timing-equalizer-not-a-real-password')
@@ -108,6 +121,7 @@ const TWO_FACTOR_USER_RULE = { limit: 10, windowMs: 15 * 60_000, lockMs: 15 * 60
 const TWO_FACTOR_IP_RULE = { limit: 30, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
 const TWO_FACTOR_CHALLENGE_TTL_MS = 5 * 60_000
 const TWO_FACTOR_PENDING_TTL_MS = 10 * 60_000
+const PASSWORD_CHANGE_RULE = { limit: 10, windowMs: 15 * 60_000, lockMs: 15 * 60_000 }
 
 function retryMessage(prefix: string, retryAfterMs: number): string {
   const seconds = Math.max(1, Math.ceil(retryAfterMs / 1000))
@@ -129,7 +143,8 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     bodyLimit: 1024 * 1024,
   })
 
-  const deps = { db, config, now }
+  const mailer = opts.mailer === undefined ? createMailer(config) : opts.mailer
+  const deps = { db, config, now, mailer }
   applyServerSettings(db, config)
 
   // Raw stream parser for binary upload chunks; application/json keeps the default parser.
@@ -252,6 +267,17 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   }))
 
   // ── Auth ──────────────────────────────────────────────────────────────────
+  // GET /auth/config — public feature flags the sign-in screen can rely on
+  app.get(`${API_PREFIX}/auth/config`, async (_req, reply) => {
+    return reply.send({
+      ok: true,
+      data: {
+        passwordReset: mailer !== null,
+        signup: config.allowSignup || countUsers(db) === 0,
+      },
+    })
+  })
+
   app.post(`${API_PREFIX}/auth/signup`, async (req, reply) => {
     const parsed = parseBody(signupRequestSchema, req.body)
     if (!parsed.ok) {
@@ -559,6 +585,146 @@ export function buildApp(opts: AppOptions): FastifyInstance {
     return reply.send({ ok: true, data: { revoked: true } })
   })
 
+  // POST /auth/password — self-service password change for a signed-in session
+  app.post(`${API_PREFIX}/auth/password`, async (req, reply) => {
+    const auth = requireAuth(req, reply, deps)
+    if (!auth) return
+    if (!auth.session || !isInteractiveAuth(auth)) {
+      return fail(reply, 403, ERROR_CODES.forbidden, 'Use a signed-in session to change your password.')
+    }
+    const parsed = parseBody(changePasswordRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
+    }
+    const user = getUser(db, auth.user.id)
+    if (!user) return fail(reply, 401, ERROR_CODES.authRequired, 'Authentication required.')
+    const ts = now()
+    const changeKey = `password:change:${user.id}`
+    const changeCheck = rateLimitCheck(db, changeKey, PASSWORD_CHANGE_RULE, ts)
+    if (changeCheck.blocked) {
+      const seconds = Math.max(1, Math.ceil(changeCheck.retryAfterMs / 1000))
+      reply.header('retry-after', String(seconds))
+      return fail(reply, 429, ERROR_CODES.rateLimited, retryMessage('Too many password attempts.', changeCheck.retryAfterMs), {
+        retryAfterSeconds: seconds,
+      })
+    }
+    if (!verifyPassword(parsed.data.currentPassword, user.passwordHash)) {
+      rateLimitFailure(db, changeKey, PASSWORD_CHANGE_RULE, ts)
+      return fail(reply, 401, ERROR_CODES.invalidCredentials, 'Current password is incorrect.')
+    }
+    const checked = validatePassword(parsed.data.newPassword)
+    if (!checked.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, checked.reason, {
+        issues: [{ path: 'newPassword', message: checked.reason }],
+      })
+    }
+    if (verifyPassword(checked.value, user.passwordHash)) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Choose a password different from your current one.', {
+        issues: [{ path: 'newPassword', message: 'Choose a password different from your current one.' }],
+      })
+    }
+    updateUserPassword(db, user.id, hashPassword(checked.value))
+    deletePasswordResetTokensForUser(db, user.id)
+    const revoked = revokeAllSessionsForUser(db, user.id, ts, auth.session.id)
+    rateLimitClear(db, changeKey)
+    writeAudit(deps, req, user, 'auth.password_changed', { type: 'user', id: user.id }, {
+      revokedSessions: revoked,
+    })
+    return reply.send({ ok: true, data: { changed: true } })
+  })
+
+  // POST /auth/password/forgot — email a reset link (always generic; no user enumeration)
+  app.post(`${API_PREFIX}/auth/password/forgot`, async (req, reply) => {
+    if (!mailer) {
+      return fail(
+        reply,
+        503,
+        ERROR_CODES.mailUnavailable,
+        'Password reset email is not configured on this server. Ask an administrator to reset your password.',
+      )
+    }
+    const parsed = parseBody(forgotPasswordRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
+    }
+    const email = normalizeEmail(parsed.data.email)
+    if (!isValidEmail(email)) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Enter a valid email address.', {
+        issues: [{ path: 'email', message: 'Enter a valid email address.' }],
+      })
+    }
+    const ts = now()
+    const keys = [`reset:email:${email}`, `reset:ip:${req.ip ?? 'unknown'}`]
+    const emailCheck = rateLimitCheck(db, keys[0]!, PASSWORD_RESET_EMAIL_RULE, ts)
+    const ipCheck = rateLimitCheck(db, keys[1]!, PASSWORD_RESET_IP_RULE, ts)
+    const blocked = emailCheck.blocked ? emailCheck : ipCheck.blocked ? ipCheck : null
+    if (blocked) {
+      const seconds = Math.max(1, Math.ceil(blocked.retryAfterMs / 1000))
+      reply.header('retry-after', String(seconds))
+      return fail(reply, 429, ERROR_CODES.rateLimited, retryMessage('Too many reset requests.', blocked.retryAfterMs), {
+        retryAfterSeconds: seconds,
+      })
+    }
+    rateLimitFailure(db, keys[0]!, PASSWORD_RESET_EMAIL_RULE, ts)
+    rateLimitFailure(db, keys[1]!, PASSWORD_RESET_IP_RULE, ts)
+    const user = findUserByEmail(db, email)
+    if (user && user.status === 'active') {
+      const token = issuePasswordResetToken(db, user.id, ts)
+      const message = passwordResetEmail(config.publicUrl, token)
+      void mailer.send({ ...message, to: user.email })
+      writeAudit(deps, req, { email }, 'auth.password_reset_requested', { type: 'user', id: user.id })
+    }
+    return reply.send({ ok: true, data: { sent: true } })
+  })
+
+  // POST /auth/password/reset — redeem a reset/invite token for a new password
+  app.post(`${API_PREFIX}/auth/password/reset`, async (req, reply) => {
+    const parsed = parseBody(resetPasswordRequestSchema, req.body)
+    if (!parsed.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, 'Invalid request body.', parsed.details)
+    }
+    const ts = now()
+    const ipKey = `reset:ip:${req.ip ?? 'unknown'}`
+    const ipCheck = rateLimitCheck(db, ipKey, PASSWORD_RESET_IP_RULE, ts)
+    if (ipCheck.blocked) {
+      const seconds = Math.max(1, Math.ceil(ipCheck.retryAfterMs / 1000))
+      reply.header('retry-after', String(seconds))
+      return fail(reply, 429, ERROR_CODES.rateLimited, retryMessage('Too many reset attempts.', ipCheck.retryAfterMs), {
+        retryAfterSeconds: seconds,
+      })
+    }
+    const record = findPasswordResetToken(db, hashToken(parsed.data.token), ts)
+    if (!record) {
+      rateLimitFailure(db, ipKey, PASSWORD_RESET_IP_RULE, ts)
+      return fail(
+        reply,
+        400,
+        ERROR_CODES.resetTokenInvalid,
+        'This reset link is invalid or has expired. Request a new one.',
+      )
+    }
+    const checked = validatePassword(parsed.data.newPassword)
+    if (!checked.ok) {
+      return fail(reply, 400, ERROR_CODES.validation, checked.reason, {
+        issues: [{ path: 'newPassword', message: checked.reason }],
+      })
+    }
+    const user = getUser(db, record.userId)
+    if (!user || user.status !== 'active') {
+      consumePasswordResetToken(db, record.tokenHash, ts)
+      return fail(reply, 400, ERROR_CODES.resetTokenInvalid, 'This account is not available for password reset.')
+    }
+    updateUserPassword(db, user.id, hashPassword(checked.value))
+    consumePasswordResetToken(db, record.tokenHash, ts)
+    deletePasswordResetTokensForUser(db, user.id)
+    const revoked = revokeAllSessionsForUser(db, user.id, ts)
+    rateLimitClear(db, ipKey)
+    writeAudit(deps, req, user, 'auth.password_reset', { type: 'user', id: user.id }, {
+      revokedSessions: revoked,
+    })
+    return reply.send({ ok: true, data: { reset: true } })
+  })
+
   app.get(`${API_PREFIX}/auth/me`, async (req, reply) => {
     const auth = requireAuth(req, reply, deps)
     if (!auth) return
@@ -624,6 +790,7 @@ export function buildApp(opts: AppOptions): FastifyInstance {
   registerImportRoutes(app, deps)
   registerAiRoutes(app, deps)
   registerContentRoutes(app, deps)
+  registerExportRoutes(app, deps)
   registerUploadRoutes(app, deps)
   registerDiscoveryRoutes(app, deps)
   registerSharingRoutes(app, deps)

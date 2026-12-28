@@ -6,7 +6,7 @@ import { ShareDialog } from '../ShareDialog'
 import { useMe } from '~/hooks/useAuth'
 import { createTemplate } from '~/lib/api'
 import { useChildren, useCopyNode, useCreateFolder, useStarNode, useTrashNode, useUpdateNode } from '~/hooks/files'
-import { ApiClientError, importTakeoutZip, nodeContentUrl } from '~/lib/api'
+import { ApiClientError, importTakeoutZip, nodeContentUrl, nodeExportUrl } from '~/lib/api'
 import { dedupeName, fileVisual, type FileVisual } from '~/lib/file-visual'
 import { formatBytes, formatDate, formatShortDate } from '~/lib/format'
 import {
@@ -223,6 +223,16 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
     const anchor = document.createElement('a')
     anchor.href = nodeContentUrl(node.id, 'attachment')
     anchor.download = node.name
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  }, [])
+
+  const downloadZipNode = useCallback((node: NodeSummary) => {
+    if (node.kind !== 'folder') return
+    const anchor = document.createElement('a')
+    anchor.href = nodeExportUrl(node.id)
+    anchor.download = `${node.name}.zip`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
@@ -698,6 +708,15 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
                   onClick={() => downloadNode(selectedNodes[0]!)}
                 >
                   Download
+                </button>
+              ) : null}
+              {selectedNodes.length === 1 && selectedNodes[0]?.kind === 'folder' ? (
+                <button
+                  type="button"
+                  className="dx-btn dx-btn-secondary dx-btn-sm"
+                  onClick={() => downloadZipNode(selectedNodes[0]!)}
+                >
+                  Download as ZIP
                 </button>
               ) : null}
               <button
@@ -1226,6 +1245,7 @@ export function FolderBrowser({ nodeId }: { nodeId: string }) {
           onClose={() => setMenu(null)}
           onOpen={() => openNode(menuNode)}
           onDownload={() => downloadNode(menuNode)}
+          onDownloadZip={menuNode.kind === 'folder' ? () => downloadZipNode(menuNode) : undefined}
           onRename={() => {
             setDialogError(null)
             setDialog({ mode: 'rename', node: menuNode })

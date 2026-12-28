@@ -4,8 +4,17 @@ export const DRIVEX_VERSION = '0.1.0'
 export const DEFAULT_SESSION_TTL_DAYS = 30
 export const DEFAULT_QUOTA_BYTES = 15 * 1024 * 1024 * 1024
 
+export type SmtpSettings = {
+  host: string
+  port: number
+  secure: boolean
+  user: string
+  password: string
+  from: string
+}
+
 export type OnlyOfficeSettings = {
-  /** Public URL the browser loads the editor from (e.g. https://office.xeroneon.dev). */
+  /** Public URL the browser loads the editor from. */
   publicUrl: string
   /** Internal URL the API uses to reach DocumentServer (e.g. http://onlyoffice-documentserver). */
   internalUrl: string
@@ -41,6 +50,10 @@ export type ApiConfig = {
   logLevel: string
   version: string
   onlyOffice: OnlyOfficeSettings | null
+  /** Optional SMTP settings for password-reset / invite / notification email. */
+  smtp: SmtpSettings | null
+  /** Send best-effort notification emails in addition to in-app + UnifiedPush. */
+  emailNotifications: boolean
   /** Max time to wait on a UnifiedPush endpoint POST before dropping it. */
   pushTimeoutMs: number
   /** OpenAI-compatible inference endpoint for Ask DriveX; null when not configured. */
@@ -75,6 +88,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const defaultQuotaBytes = Number(env.DRIVEX_DEFAULT_QUOTA_BYTES)
   const port = intFromEnv(env.DRIVEX_PORT, 3201)
   const stripSlash = (value: string) => value.replace(/\/+$/, '')
+  const smtpHost = env.DRIVEX_SMTP_HOST?.trim() || ''
+  const smtpFrom = env.DRIVEX_SMTP_FROM?.trim() || ''
+  const smtpPort = intFromEnv(env.DRIVEX_SMTP_PORT, 587)
+  const smtpSecureRaw = env.DRIVEX_SMTP_SECURE?.trim().toLowerCase()
+  const smtp: SmtpSettings | null =
+    smtpHost && smtpFrom
+      ? {
+          host: smtpHost,
+          port: smtpPort,
+          secure: smtpSecureRaw === undefined || smtpSecureRaw === ''
+            ? smtpPort === 465
+            : smtpSecureRaw === 'true' || smtpSecureRaw === '1',
+          user: env.DRIVEX_SMTP_USER?.trim() || '',
+          password: env.DRIVEX_SMTP_PASSWORD ?? '',
+          from: smtpFrom,
+        }
+      : null
   const onlyOfficePublic = env.DRIVEX_ONLYOFFICE_PUBLIC_URL?.trim()
   const onlyOfficeInternal = env.DRIVEX_ONLYOFFICE_URL?.trim()
   const onlyOfficeSecret = env.DRIVEX_ONLYOFFICE_JWT_SECRET?.trim()
@@ -106,14 +136,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     dataDir: resolve(env.DRIVEX_DATA_DIR?.trim() || '.data'),
     publicUrl,
     allowedOrigins: extraOrigins.length > 0 ? extraOrigins : publicOrigin ? [publicOrigin] : [],
-    allowSignup: (env.DRIVEX_ALLOW_SIGNUP ?? 'true').trim().toLowerCase() !== 'false',
+    allowSignup: (env.DRIVEX_ALLOW_SIGNUP ?? 'false').trim().toLowerCase() === 'true',
     sessionTtlMs:
       (Number.isFinite(ttlDays) && ttlDays > 0 ? ttlDays : DEFAULT_SESSION_TTL_DAYS) *
       24 *
       60 *
       60 *
       1000,
-    maxUploadBytes: intFromEnv(env.DRIVEX_MAX_UPLOAD_BYTES, 5 * 1024 * MIB),
+    maxUploadBytes: intFromEnv(env.DRIVEX_MAX_UPLOAD_BYTES, 2 * 1024 * MIB),
     defaultQuotaBytes:
       Number.isFinite(defaultQuotaBytes) && defaultQuotaBytes >= 0
         ? Math.floor(defaultQuotaBytes)
@@ -127,6 +157,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     logLevel: env.DRIVEX_LOG_LEVEL?.trim() || 'info',
     version: env.DRIVEX_VERSION?.trim() || DRIVEX_VERSION,
     onlyOffice,
+    smtp,
+    emailNotifications:
+      (env.DRIVEX_EMAIL_NOTIFICATIONS ?? 'false').trim().toLowerCase() === 'true',
     pushTimeoutMs: intFromEnv(env.DRIVEX_PUSH_TIMEOUT_MS, 4000),
     ai,
   }

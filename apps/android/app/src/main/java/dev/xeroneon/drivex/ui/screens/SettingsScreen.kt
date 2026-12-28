@@ -49,6 +49,7 @@ import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.ui.DriveXController
 import dev.xeroneon.drivex.upload.CameraUploader
 import dev.xeroneon.drivex.ui.components.DangerButton
+import dev.xeroneon.drivex.ui.components.DxDialog
 import dev.xeroneon.drivex.ui.components.DxTextField
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.MonogramAvatar
@@ -81,6 +82,7 @@ fun SettingsScreen(controller: DriveXController) {
     var cameraBusy by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var offlineSyncing by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
 
     fun enableCameraNow() {
         if (cameraBusy) return
@@ -195,6 +197,27 @@ fun SettingsScreen(controller: DriveXController) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Password",
+                        color = colors.textMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Change the password you use to sign in (at least 8 characters). Other signed-in devices are signed out.",
+                    color = colors.textSubtle,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                PillButton(label = "Change password", onClick = { showPasswordDialog = true }, primary = true)
             }
 
             SettingsCard {
@@ -709,6 +732,83 @@ fun SettingsScreen(controller: DriveXController) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(20.dp))
+        }
+        if (showPasswordDialog) {
+            ChangePasswordDialog(controller) { showPasswordDialog = false }
+        }
+    }
+}
+
+@Composable
+private fun ChangePasswordDialog(controller: DriveXController, onDismiss: () -> Unit) {
+    val colors = LocalDx.current
+    val scope = rememberCoroutineScope()
+    var current by remember { mutableStateOf("") }
+    var next by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        if (busy) return
+        error = null
+        if (next.length < 8) {
+            error = "Password must be at least 8 characters."
+            return
+        }
+        if (next != confirm) {
+            error = "The two new passwords do not match."
+            return
+        }
+        scope.launch {
+            busy = true
+            when (val res = controller.changePassword(current, next)) {
+                is ApiResult.Ok -> {
+                    busy = false
+                    controller.showNotice("Password updated. Other devices were signed out.")
+                    onDismiss()
+                }
+                is ApiResult.Err -> {
+                    busy = false
+                    error = res.message
+                }
+            }
+        }
+    }
+
+    DxDialog(
+        title = "Change password",
+        onDismiss = { if (!busy) onDismiss() },
+        confirmLabel = if (busy) "Updating…" else "Update password",
+        onConfirm = { submit() },
+        confirmEnabled = current.isNotBlank() && next.length >= 8 && confirm.isNotBlank() && !busy,
+    ) {
+        DxTextField(
+            value = current,
+            onValueChange = { current = it },
+            label = "Current password",
+            enabled = !busy,
+            keyboardType = KeyboardType.Password,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        DxTextField(
+            value = next,
+            onValueChange = { next = it },
+            label = "New password",
+            enabled = !busy,
+            keyboardType = KeyboardType.Password,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        DxTextField(
+            value = confirm,
+            onValueChange = { confirm = it },
+            label = "Confirm new password",
+            enabled = !busy,
+            keyboardType = KeyboardType.Password,
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        if (error != null) {
+            Text(error!!, color = colors.danger, fontSize = 12.5.sp)
         }
     }
 }

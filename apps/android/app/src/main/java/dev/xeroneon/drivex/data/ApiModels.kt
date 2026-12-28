@@ -447,6 +447,41 @@ data class AskAnswer(
 data class TwoFactorDisableRequest(val password: String, val code: String)
 
 @Serializable
+data class AuthConfig(val passwordReset: Boolean = false, val signup: Boolean = true)
+
+@Serializable
+data class ForgotPasswordRequest(val email: String)
+
+@Serializable
+data class ForgotPasswordData(val sent: Boolean = true)
+
+@Serializable
+data class AdminCreateUserRequest(
+    val email: String,
+    val password: String? = null,
+    val displayName: String? = null,
+    val role: String? = null,
+    val quotaBytes: Long? = null,
+    val sendInvite: Boolean? = null,
+)
+
+@Serializable
+data class AdminCreateUserData(
+    val user: AdminUser,
+    val inviteUrl: String? = null,
+    val emailed: Boolean? = null,
+)
+
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
+@Serializable
+data class PasswordChangedData(val changed: Boolean = true)
+
+@Serializable
+data class AdminResetPasswordRequest(val password: String, val revokeSessions: Boolean? = null)
+
+@Serializable
 data class SignupRequest(
     val email: String,
     val password: String,

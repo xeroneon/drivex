@@ -137,6 +137,19 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
     var renameTarget by remember { mutableStateOf<NodeSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<NodeSummary?>(null) }
     var sheetNode by remember { mutableStateOf<NodeSummary?>(null) }
+    var zipTarget by remember { mutableStateOf<NodeSummary?>(null) }
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val target = zipTarget
+        zipTarget = null
+        if (uri != null && target != null) {
+            scope.launch {
+                when (val res = controller.saveNodeExportToUri(target, uri)) {
+                    is ApiResult.Ok -> controller.showNotice("Saved ${target.name}.zip (${Format.bytes(res.value)})")
+                    is ApiResult.Err -> controller.showNotice(res.message)
+                }
+            }
+        }
+    }
     var uploadsSheet by remember { mutableStateOf(false) }
     var uploadMenu by remember { mutableStateOf(false) }
 
@@ -634,6 +647,16 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                 ) {
                     sheetNode = null
                     if (node.kind == "folder") controller.openFolder(node.id) else controller.openPreview(node)
+                }
+                if (node.kind == "folder") {
+                    SheetAction(label = "Download as ZIP", icon = Icons.Default.KeyboardArrowDown) {
+                        sheetNode = null
+                        zipTarget = node
+                        runCatching { zipLauncher.launch("${node.name}.zip") }.onFailure {
+                            zipTarget = null
+                            controller.showNotice("No file manager available to save the ZIP.")
+                        }
+                    }
                 }
                 if (!readOnly && node.kind == "file" && OfficeRules.isOfficeEditable(node.name)) {
                     SheetAction(label = "Edit in browser", icon = Icons.Default.Edit) {

@@ -2,7 +2,8 @@ package dev.xeroneon.drivex.domain
 
 /** Server origin rules for the first-run probe (instance-agnostic). */
 object OriginRules {
-    const val DEFAULT_ORIGIN = "https://drive.xeroneon.dev"
+    /** Example shown in hints; the server URL is entered on first run (instance-agnostic). */
+    const val PLACEHOLDER_ORIGIN = "https://drive.example.com"
 
     private val valid = Regex("^https?://[A-Za-z0-9.\\-]+(:\\d{1,5})?(/.*)?$")
 

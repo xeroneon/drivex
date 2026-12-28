@@ -45,6 +45,21 @@ function securityHeadersMap(): Record<string, string> {
 }
 
 /**
+ * True when this request's Host matches the configured public origin and that
+ * origin uses https, so plain-http requests through a proxy get redirected.
+ */
+function isPublicHttpsHost(host: string): boolean {
+  const raw = process.env.DRIVEX_PUBLIC_URL?.trim()
+  if (!raw) return false
+  try {
+    const publicUrl = new URL(raw)
+    return publicUrl.protocol === 'https:' && publicUrl.hostname.toLowerCase() === host.toLowerCase()
+  } catch {
+    return false
+  }
+}
+
+/**
  * Security headers on every response, and an explicit http → https redirect
  * only when a proxy told us the public request came in over http.
  */
@@ -52,7 +67,7 @@ const securityHeaders = createMiddleware({ type: 'request' }).server(async ({ ne
   const url = new URL(request.url)
   const forwarded = (request.headers.get('x-forwarded-proto') ?? '').split(',')[0]?.trim().toLowerCase()
   const host = (request.headers.get('host') ?? url.host).split(':')[0] ?? ''
-  const isPublicHost = /\.xeroneon\.dev$/i.test(host)
+  const isPublicHost = isPublicHttpsHost(host)
 
   if (isPublicHost && forwarded === 'http') {
     return new Response(null, {

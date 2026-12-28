@@ -94,15 +94,20 @@ public URL works from any other network. Check with `dig @192.168.1.254 <host>`;
 the SOA TTL or add/use an alias hostname the resolver hasn't negatively cached (e.g.
 `files.xeroneon.dev`). From the VM, `curl --resolve <host>:443:<edge-ip>` bypasses it.
 
-## Self-hosting with Docker Compose
+## Self-hosting
+
+**See [docs/SELF-HOSTING.md](SELF-HOSTING.md) for the complete self-hosting guide** (quickstart,
+reverse proxy/TLS, accounts/invites/password recovery, optional OnlyOffice/ntfy/AI/agent, backup,
+restore, ZIP export, upgrades and moving hosts).
 
 ```bash
-cp .env.example .env      # set DRIVEX_PUBLIC_URL to your public https origin
+cp .env.example .env      # set DRIVEX_PUBLIC_URL to your public origin
 docker compose up -d --build
 ```
 
 Compose runs the same image as `api`, `web` and `caddy` services; put your tunnel/reverse proxy
-in front of port `3200`. `DRIVEX_DATA_DIR` maps to `./data` on the host.
+in front of port `3200`. `DRIVEX_DATA_DIR` maps to `./data` on the host. The first account
+becomes admin; additional users are invited or created from **Admin → Users & quotas**.
 
 ## Environment
 
@@ -110,13 +115,13 @@ All variables are documented in [.env.example](../.env.example). Highlights:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DRIVEX_DATA_DIR` | `.data` (container `/data`) | SQLite DB + future `blobs/`, `tmp/`, `thumbs/` |
-| `DRIVEX_PUBLIC_URL` | `http://localhost:3200` | Public origin for cookie security + CSRF origin check |
-| `DRIVEX_ALLOW_SIGNUP` | `true` | Set `false` to lock registration once your account exists |
+| `DRIVEX_DATA_DIR` | `.data` (container `/data`) | SQLite DB + `blobs/`, `tmp/`, `thumbs/` |
+| `DRIVEX_PUBLIC_URL` | `http://localhost:3200` | Public origin for cookie security + CSRF origin check + reset/invite links |
+| `DRIVEX_ALLOW_SIGNUP` | `false` | First account always bootstraps; toggle or invite users after |
 | `DRIVEX_SESSION_TTL_DAYS` | `30` | Sliding lifetime for web cookies and device bearers |
 | `DRIVEX_HOST` / `DRIVEX_PORT` | `127.0.0.1` / `3201` | API bind address (set host `0.0.0.0` in Docker) |
 | `PORT` / `HOST` | `3200` / — | Web SSR server bind address (srvx) |
-| `DRIVEX_MAX_UPLOAD_BYTES` | `5242880` (5 MiB) | Per-file upload cap enforced before an upload session starts |
+| `DRIVEX_MAX_UPLOAD_BYTES` | `2147483648` (2 GiB) | Per-file upload cap enforced before an upload session starts |
 | `DRIVEX_UPLOAD_CHUNK_BYTES` | `4194304` (4 MiB) | Chunk size advertised to clients (clamped 16 KiB–64 MiB) |
 | `DRIVEX_UPLOAD_TTL_HOURS` | `24` | Unfinished upload sessions (and their temp parts) expire after this |
 | `DRIVEX_TRASH_RETENTION_DAYS` | `30` | Trashed items older than this are purged by the hourly maintenance sweep (blob GC follows after 24 h grace) |
