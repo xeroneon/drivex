@@ -1,192 +1,189 @@
-<img src="assets/icon.svg" width="64" height="64" alt="DriveX">
+<p align="center">
+  <img src="assets/icon.svg" width="88" height="88" alt="DriveX icon">
+</p>
 
-# DriveX
+<h1 align="center">DriveX</h1>
 
-A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
-server, managed through a native Android app and a fast modern web app.
+<p align="center">
+  A self-hosted, open-source file drive with the simplicity of Google Drive —
+  your files, your server, your rules.
+</p>
 
-**Status: M10 self-hosting & account lifecycle shipped · Android v1.16.0 · M8 complete · M9 UI polish** — M10 makes DriveX easy for anyone to host: self-service password change (web + Android), admin password reset, admin user creation with invite links (web + Android), optional SMTP mailer for forgot-password links, emailed invites and notification emails, closed-by-default sign-up after the first admin, 2 GiB default upload cap, a streaming `.tar.gz` backup/restore CLI + admin download (web + Android), ZIP folder export (web + Android), compose optional `office`/`ntfy` profiles, GitHub CI + GHCR publish workflow, generic defaults (no hardcoded domain) and a full [Self-hosting guide](docs/SELF-HOSTING.md). M8 added admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload, Ask DriveX, Android offline write queue, and share-link comment visibility. M9 focuses on flow and finish: self-hosted Inter variable type, calmer surfaces/elevation, single page-level New menu, header-before-tabs hierarchy, refined mobile touch targets/wrapping/breadcrumbs, human-readable search chips, Ask example prompts, and matching Android navigation/empty-state polish. Android v1.16.0 includes the full M10 surface: change password, forgot password, admin reset/create user (invite or password), backup download and folder ZIP export. Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
-people/group grants with viewer/commenter/editor roles and inheritance, public links with
-password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
-me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
-the in-app notification centre and UnifiedPush delivery. **M6 adds a WebDAV gateway at
-`/dav/`** (HTTP Basic with app passwords; PROPFIND, GET/HEAD Range, PUT → new version,
-MKCOL, MOVE, COPY, DELETE → trash, LOCK/UNLOCK; mount in Finder/Explorer/rclone), **app
-passwords / REST API tokens** (`/api/v1/tokens`, `dx_` prefix hashed at rest, scoped to
-WebDAV and/or REST API, revocable) managed on the web **Developers** page and Android
-Settings, a generated **OpenAPI JSON + HTML API reference** (`/api/v1/openapi.json`,
-`/api/v1/docs`), and an **installable PWA** (manifest, icons, service worker with offline
-fallback shell + install button when offered). Plus Starred, Recent, FTS search with
-operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
-restore + new-version upload, activity feed, trash retention countdown with delete-forever
-/ empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.16.0) ships the same surface: first-class login (autofill + eye-toggle
-password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
-with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
-app passwords/WebDAV info, admin users & quotas, Trash purge, details with
-versions/activity, storage overview, offline folder cache.
-**M8 adds Google Takeout import:** web **New → Import Google Takeout** streams a Takeout ZIP to `POST /api/v1/import/takeout?parentId=…`, strips `Takeout/Drive/` (or the archive’s top structure), recreates folders/files with name dedupe, checks quota up front, skips `archive_browser.html`, `__MACOSX`, `.DS_Store`, and indexes imported file contents for search. Raw ZIP body; classic ZIP (non-ZIP64) up to the upload cap.
+<p align="center">
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg"></a>
+  <img alt="Node 24" src="https://img.shields.io/badge/node-%3E%3D24-brightgreen.svg">
+  <img alt="Docker" src="https://img.shields.io/badge/docker-ready-2496ED.svg">
+</p>
 
-**M8 adds Android camera auto-upload:** turn it on in Settings to upload new photos/videos (added after enabling) into My Drive / Camera Uploads, with a foreground app check loop, a persisted ~15-minute JobScheduler background check, a “Check now” action, and Android 13+ photo/video permissions.
+DriveX is a complete personal/family file cloud: a web app and installable PWA, a native
+Kotlin/Compose Android app, WebDAV and a documented REST API — backed by a single SQLite
+database and a content-addressed blob store on your own disk.
 
-**M8 adds Android folder uploads:** DriveX → Upload → Folder opens Android's system folder picker, recreates the folder tree on the server via the API, copies files while the SAF grant is live, and queues them through the resumable uploader (empty folders included).
+**Current release:** v1.16.0 (Android client v1.16.0)
 
-**M8 adds Ask DriveX (configured live on Tower with OpenCode Go `deepseek-v4.1-flash` via `DRIVEX_AI_SESSION_ID`):** sidebar **Ask DriveX** and Android drawer screen ask questions grounded in excerpts from files you can access (name/content FTS over text, PDF and Office imports), then call your own OpenAI-compatible inference endpoint configured with `DRIVEX_AI_BASE_URL`, `DRIVEX_AI_MODEL`, optional `DRIVEX_AI_API_KEY` / `DRIVEX_AI_TIMEOUT_MS` (plus `DRIVEX_AI_SESSION_ID` for OpenCode Go’s `x-opencode-session` header); answers cite source files. Without config the page explains setup and `/api/v1/ai/ask` returns 503 `ai_unavailable`.
+## Features
 
-**Android v1.15.0 adds Local files:** drawer → **Local files** browses the phone's own storage (internal storage and SD cards) in the same grid/list layout as My Drive, with breadcrumbs, sort, refresh, image thumbnails, local previews (image, text, audio, video), **Open with**, **Share**, **Copy path**, and **Upload to My Drive** through the resumable upload queue. Android 11+ asks for All files access the first time; Android 10 and below asks for storage read permission. No server changes.
+### Files and storage
+- Folder browsing (grid + list), breadcrumbs, multi-select, drag-and-drop and folder uploads,
+  resumable chunked uploads, copy, move, rename and delete.
+- In-browser previews for images, PDFs, text/code, audio and video; thumbnails; full-text search
+  across file names and contents (plain text, PDF, Office OOXML), with filters.
+- Version history with restore and upload-new-version, per-file activity, Starred and Recent views.
+- Trash with configurable retention, restore, delete-forever and empty-trash.
+- Storage usage overview and per-file/folder **Download as ZIP** export.
+- SHA-256 deduplicated, content-addressed blob store (`blobs/aa/bb/<sha256>`).
 
-**Android v1.16.0 adds the M10 self-hosting surface:** forgot-password request from the sign-in screen (when SMTP is configured), invite-aware sign-up gating from `/auth/config`, Settings → **Change password**, Admin → **New user** (invite link with copy or password, role, quota), per-user **Reset password**, **Backup & restore** card that saves the server `.tar.gz` backup via Android's document picker, and **Download as ZIP** for folders in the item action sheet. First-run server URL is blank with a generic hint (no hardcoded domain).
+### Sharing and collaboration
+- People and group grants with viewer / commenter / editor roles and folder inheritance.
+- Public share links with optional password, expiry, download toggle and instant revoke.
+- File comments and replies; in-app notification centre plus Android UnifiedPush notifications.
+- Shared drives with members, roles and drive-level trash.
+- Optional OnlyOffice DocumentServer integration to edit and create `.docx`, `.xlsx` and `.pptx`
+  in the browser, with document templates.
+- Read-only **mounted volumes**: expose existing folders on the API host, or other machines through
+  the lightweight `drivex-agent`, and index them into DriveX without copying.
+- Google Takeout import to bring a Google Drive archive into DriveX.
 
-**M9 visual pass 2 (2026-12-26, web + Android v1.14.0):** with screenshot vision enabled, file-manager navigation moved out of in-page pill rows and into the sidebar/drawer (My Drive, drives, Recent, Starred, Shared with me, Trash; tools below), eliminating double navigation and mobile filter clipping. Grid cards use two-line names and compact metadata (short date for folders; date + size for files); list Size is right-aligned, headers are stronger, checkboxes visible, row menus dim until hover. Search hides the topbar search pill on the search page and filter chips toggle active filters (aria-pressed). Ask DriveX is a composer card with suggestions above Ask, spinner, inline model note, and richer answer card/citations. Shared drives merges create form and empty state into one card; breadcrumbs for global views are top-level; preview modal is opaque with a framed image. Android mirrors the drawer nav, simplifies card/list metadata, and moves Ask suggestions above the button.
+### Accounts and administration
+- First account becomes administrator; sign-up is closed afterwards by default.
+- Admin user management (roles, quota, disable/reset password), invite links, runtime server
+  settings and an audit log.
+- Self-service password change and optional email-based password reset and invites via SMTP.
+- TOTP two-factor authentication with recovery codes; device/session management.
+- Scoped app passwords for WebDAV and API access.
 
-**M9 UI polish (2026-12-26, web + Android v1.14.0):** web loads self-hosted `InterVariable` with preload/`font-display: swap` (cached by SW v3); light/dark tokens and button/sidebar/topbar geometry refined; every special view now runs page heading → segmented My Drive filters → content; folder actions collapse into one **New** menu (folder, uploads, Takeout, office docs) with a quiet sort/view/refresh group (sidebar duplicate removed); mobile gets 40 px header/toolbar controls, scroll-fading 40 px filter tabs, stacked header, wrapping Trash actions, contained API table, and larger overflow buttons. Search chips are human labels (Images, Documents, Starred…); Ask adds example questions. Android drops the persistent storage meter from the folder screen, adds a pending-sync pill, icon sort arrows, screen-reader labels, an Ask sparkle glyph/drawer divider, and Ask example prompts.
+### Clients
+- **Web/PWA** (TanStack Start + React 19): installable progressive web app with offline shell.
+- **Android** (Kotlin + Jetpack Compose): native client with an instance-agnostic server setup,
+  offline folder cache and queued writes, camera auto-upload, local device file browser/folder
+  uploads, share target, uploads with progress notifications, previews, sharing, comments,
+  admin tools, backup download and folder ZIP export. [Releases](https://git.xeroneon.dev/xeroneon/drivex-releases)
+  are published for Obtainium/sideloading; see [docs/build-apk.md](docs/build-apk.md) to build your own.
+- **WebDAV / rclone** at `/dav/` (mount in Finder, Explorer or rclone).
+- **REST API** with OpenAPI docs at `/api/v1/docs` and `/api/v1/openapi.json`; create tokens on the
+  web **Developers** page or Android Settings.
 
-**M8 adds offline saved views (v1.14.0):** Android caches the last successful Trash, Starred, Recent and Shared with me responses per account (`collection-cache.json`), shows them offline with an **Offline — showing saved …** pill, and queues offline Trash restores alongside folder/rename/move/trash/star changes. Views never opened online show an explicit no-saved-items message; Delete forever and Empty trash remain online-only.
+## Self-hosting quick start
 
-**M8 adds Android offline writes:** offline folder creation, rename, move, trash and star are applied optimistically to the local Room cache, persisted to `offline-mutations.json`, shown in Settings → **Offline changes**, and replayed in order when the server returns (temp folder IDs remapped for dependent operations). Ten-second foreground retry loop; permanent rejections are skipped with a count.
+Requirements: Docker Engine 24+ with the Compose plugin. The published image supports
+`linux/amd64` and `linux/arm64`.
 
-**M8 adds link comment toggle:** share links have **Allow visitors to read comments** (default off). `GET /api/v1/links/:token/nodes/:nodeId/comments` returns read-only threads with author display names only (no emails) when enabled and 403 otherwise; web public link pages show the comments section.
+```bash
+cp .env.example .env
+# Set DRIVEX_PUBLIC_URL to the origin users will visit, e.g. https://drive.example.com
+# (http://localhost:3200 is fine for a local trial.)
 
-**M8 adds two-factor authentication:** TOTP (6-digit, SHA-1, 30s) with 8 one-time recovery codes, a 5-minute password-login challenge, replay protection, enrollment/disable in web Developers and Android Settings, and second-factor rate limiting; APIs are `GET/POST /api/v1/auth/2fa*`, `POST /api/v1/auth/login/2fa`. Login responses may now be `{twoFactorRequired, challengeToken, expiresAt}` instead of `AuthData`.
-
-**M8 adds sharing/security & upload polish:** persisted rate limits now lock sign-in after 5 failed passwords per email (15 min) and link password unlock after 10 failed attempts per link (15 min), returning `429 rate_limited` with `Retry-After`; Web Developers adds **Devices & sessions** (list sessions, current badge, sign out other devices); Web supports **Upload folder** / dragging folders with recursive folder-tree creation and uploads. Android already has device sessions and shows the new rate-limit errors.
-
-**M8 adds content-text search:** uploaded/restored/copied files are text-indexed for full-text search — plain text/code/markdown/CSV/JSON/HTML, PDF (literal/Flate content streams), and Office OOXML (docx/xlsx/pptx); renames preserve indexed text and new versions replace it; `/api/v1/search` matches both names and inside-file text on web and Android. Mounted volumes and pre-existing files are not backfilled yet.
-
-**M8 adds admin platform controls:** an **Audit log** (sign-ins, failed logins, account changes, settings updates, shares, tokens, drives and mounted volumes; filterable by action/actor with cursor pagination) and **Server settings** (trash retention, missing-mount purge, default quota for new users, max upload size, sign-ups toggle) applied immediately without restart; web Admin and Android Admin screen both surface these, and the API adds `/api/v1/admin/settings` (GET/PATCH) and `/api/v1/admin/audit`.
-
-**M7 adds server-wide storage:** admins mount existing directories read-only as
-drives (local API-host paths or a remote `drivex-agent` over authenticated HTTP,
-with periodic/rescan indexing, FTS search, preview/content Range and grants on
-mounted folders), and create **shared drives** with members/roles and a
-drive-level trash. Web Admin gains **Mounted volumes**; Shared gains **Shared
-drives** + member/trash management; the sidebar lists mount/shared drives and
-read-only mounts disable write actions in Web and Android. New `apps/agent`
-package (`@drivex/agent`) serves a host directory read-only. Signed APK:
-[`drivex-native-v1.14.0.apk`](https://git.xeroneon.dev/xeroneon/drivex-releases) (Obtainium
-source: `https://git.xeroneon.dev/xeroneon/drivex-releases`). See the milestone ladder in
-[docs/PLAN.md](docs/PLAN.md).
-
-## What's here
-
-- **Web** — TanStack Start + React 19, Linear-ish dark/light tokens (`@drivex/ui`): folder
-  browser (grid/list, sort, breadcrumbs, multi-select, context menu, details panel), rename/move
-  dialogs, trash + restore, preview modal (images, PDFs, text/code, audio, video), drag-drop /
-  paste / button uploads with a resumable progress tray, live storage meter (click for the
-  storage overview), My Drive filter tabs (All files / Recent / Starred / Shared with me / Trash)
-  in the main list area, Search page, version history + activity in Details,
-  copy, Trash countdown + delete-forever / empty-trash, Share dialog (people + link
-  sharing with expiry/password/download toggle), Shared with me, admin users & quotas,
-  public `/s/:token` viewer, comments tab in Details (threads/replies/resolve), New →
-  Document/Spreadsheet/Presentation templates, full-page OnlyOffice editor at
-  `/edit/$nodeId`, notification bell with unread count and mark-all-read, Developers page
-  (app passwords, WebDAV mount info, API reference), PWA manifest + service worker +
-  offline shell (`/offline.html`), install prompt button.
-- **API** — Fastify 5 + SQLite (WAL + FTS5, better-sqlite3): `/api/v1/health`, `/api/v1/auth/*`,
-  `/api/v1/nodes/*` (tree, children, rename/move, trash/restore, copy, star, content with
-  Range/ETag, versions + restore, activity), `/api/v1/uploads/*` (chunked resumable uploads +
-  completion, `replaceNodeId` for new versions), `/api/v1/trash` (+ permanent delete, empty,
-  retention),  `/api/v1/starred`, `/api/v1/recent`, `/api/v1/search`, `/api/v1/storage`, sharing
-  (`/api/v1/nodes/:id/grants`, `/api/v1/nodes/:id/link`, `/api/v1/links/:token*`,
-  `/api/v1/shared-with-me`), admin (`/api/v1/admin/users`), comments
-  (`/api/v1/nodes/:id/comments`, `/api/v1/threads/:id*`), templates
-  (`/api/v1/nodes/templates`), OnlyOffice (`/api/v1/nodes/:id/onlyoffice/config|link`,
-  `/api/v1/onlyoffice/files/:id`, `/api/v1/onlyoffice/callback/:id`) and notifications +
-  UnifiedPush (`/api/v1/notifications*`, `/api/v1/push/register|unregister`), app passwords
-  (`/api/v1/tokens*`), OpenAPI (`/api/v1/openapi.json`, `/api/v1/docs`), WebDAV at `/dav/*`,
-  admin volumes (`/api/v1/admin/volumes*`) and drives/shared drives (`/api/v1/drives*`, members,
-  drive trash).
-  Cookie
-  sessions for the web, Bearer device sessions for the Android app. In-process hourly
-  maintenance sweep purges expired trash, expired upload staging and unreferenced blobs.
-- **Agent (`apps/agent`)** — standalone read-only HTTP directory server for agent volumes
-  (`DRIVEX_AGENT_ROOT`, `DRIVEX_AGENT_TOKEN`); see [apps/agent/README.md](apps/agent/README.md).
-- **Android** — native Kotlin + Jetpack Compose client (`apps/android`, `dev.xeroneon.drivex`):
-  instance-agnostic server setup, device bearer auth, My Drive grid/list + thumbnails,
-  in-app previews, SAF upload + share target, resumable foreground uploads with progress
-  notification, rename/move/trash/restore, Starred/Recent/Search views, copy, Details with
-  version history (open/restore/upload new version) and activity, Trash countdown + delete
-  forever/empty, storage overview, signed-in devices, Room offline cache.
-- **Contract** — `@drivex/contract` (zod schemas + JSON fixtures validated in tests, shared by
-  the TS clients and the Kotlin client — `ContractFixturesTest.kt`).
-- **Storage** — SQLite metadata + content-addressed blob store (`blobs/aa/bb/<sha256>`), atomic
-  temp→rename writes, sha256 dedupe, shared blobs across nodes.
-- **Deploy** — one Docker image (API + web) behind Caddy on one origin; `docker-compose.yml` and
-  `.env.example` included. Android build + release runbook: [docs/build-apk.md](docs/build-apk.md);
-  brand/logo rules: [docs/LOGO.md](docs/LOGO.md).
-
-## Layout
-
+docker compose up -d --build                       # build locally from this checkout
+# or use the published image: docker compose pull && docker compose up -d
 ```
-apps/
-  agent/     drivex-agent — read-only directory server for remote mounts
-  api/       Fastify API (/api/v1) — auth, nodes, uploads, content
-  web/       TanStack Start web app (SSR shell + file browser)
-  android/   Native Android client (Kotlin + Jetpack Compose)
-packages/
-  core/      pure logic: roles/action matrix, input validation, scrypt + token helpers
-  contract/  zod schemas, types, JSON fixtures for the /api/v1 surface
-  db/        SQLite schema (additive boot DDL) + repositories
-  ui/        design tokens (--dx-*)
-docs/        PLAN.md (architecture + milestone ladder)
+
+Open `http://localhost:3200` (or your `DRIVEX_PUBLIC_URL`). **The first account you create becomes
+the administrator.** Sign-up is then closed by default — add people from **Admin → Users & quotas →
+New user** (invite link or direct password) or enable open sign-up in **Admin → Server settings**.
+
+- **Prebuilt image:** `docker-compose.yml` defaults to `ghcr.io/xeroneon/drivex:latest`. Use
+  `docker compose pull && docker compose up -d` for the registry image, pin `DRIVEX_TAG=v1.16.0`,
+  or override `DRIVEX_IMAGE` for your own registry. `--build` builds locally from this checkout.
+- **Data:** everything durable lives in `./data` (`drivex.db`, `blobs/`, `tmp/`, `thumbs/`).
+  Back that directory up, or use the built-in backup/restore below.
+- **TLS / reverse proxy:** put Caddy, nginx, or a tunnel in front of host port `3200`. Send
+  `Host` and `X-Forwarded-Proto: https` and keep one origin for web, `/api/*` and `/dav/*`.
+- **Optional services** (all disabled by default; DriveX works without them):
+  - **OnlyOffice:** `docker compose --profile office up -d` plus the `DRIVEX_ONLYOFFICE_*` and
+    `DRIVEX_INTERNAL_URL` variables.
+  - **Self-hosted ntfy** for Android push: `docker compose --profile push up -d` and set
+    `NTFY_BASE_URL`.
+  - **SMTP** (`DRIVEX_SMTP_*`): enables forgot-password links, emailed invites and optional
+    notification emails. Without SMTP, admins reset passwords and copy invite links directly.
+  - **Ask DriveX:** set `DRIVEX_AI_BASE_URL` / `DRIVEX_AI_MODEL` (plus optional API key) to point
+    at any OpenAI-compatible chat endpoint, including local Ollama.
+
+**Full documentation:** [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) covers every configuration
+variable, reverse proxy/TLS, invites and password recovery, OnlyOffice, UnifiedPush, Ask DriveX,
+mounted volumes, backup/restore, upgrades, moving hosts, clients and troubleshooting. All
+environment variables are also documented in [.env.example](.env.example).
+
+### Backup, restore and export
+
+```bash
+# Consistent .tar.gz of the SQLite snapshot + blobs + thumbs (API may stay up)
+docker compose exec api node apps/api/dist/backup-cli.js --out /data/backups/drivex.tar.gz
+
+# Restore (stop the API first)
+docker compose stop api web
+docker compose run --rm --no-deps api \
+  node apps/api/dist/restore-cli.js /data/backups/drivex.tar.gz --data-dir /data --force
+docker compose start api web
 ```
+
+Admins can also download the same backup archive from **Admin → Backup & restore** in the web or
+Android app. Export individual files/folders with **Download as ZIP**, or pull larger trees over
+WebDAV/rclone.
 
 ## Development
 
-Requirements: Node >= 24, pnpm 9.
+Requirements: **Node ≥ 24** and **pnpm 9**. Android builds are separate (JDK 21 + Android SDK) and
+documented in [docs/build-apk.md](docs/build-apk.md).
 
 ```bash
 pnpm install
-pnpm build          # build packages + api + web (also generates web/src/routeTree.gen.ts)
+pnpm build          # build packages, API and web; generates the web route tree
 
-# terminal 1 — API on http://127.0.0.1:3201
+# Terminal 1 — API on http://127.0.0.1:3201
 cd apps/api && pnpm dev
 
-# terminal 2 — web on http://localhost:3200 (Vite proxies /api to the API)
+# Terminal 2 — web app on http://localhost:3200 (proxies /api to the API)
 cd apps/web && pnpm dev
 ```
 
-Checks: `pnpm check` (lint, typecheck, test, build).
+- Run all checks: `pnpm check` (lint, typecheck, tests, build).
+- Backend tests: `pnpm --filter @drivex/api test` (Vitest, isolated temporary data dirs).
+- Android unit tests: see [docs/build-apk.md](docs/build-apk.md).
+- Local dev data goes to `apps/api/.data` (override with `DRIVEX_DATA_DIR`). API env vars are
+  documented in [.env.example](.env.example); defaults work for local development.
 
-API env vars are documented in [.env.example](.env.example). Defaults are fine for local dev;
-data goes to `apps/api/.data` (or `DRIVEX_DATA_DIR`).
+## Project structure
 
-## Self-hosting
-
-```bash
-cp .env.example .env      # set DRIVEX_PUBLIC_URL to your public origin
-docker compose up -d --build
+```
+apps/
+  api/       Fastify 5 API (/api/v1) + WebDAV (/dav) + SQLite/blob storage
+  web/       TanStack Start + React 19 web app / PWA
+  android/   Native Kotlin + Jetpack Compose Android client
+  agent/     drivex-agent — read-only HTTP directory server for remote mounted volumes
+packages/
+  contract/  Shared zod schemas and API fixtures
+  core/      Pure domain logic, roles/permissions, validation and crypto helpers
+  db/        SQLite schema and repositories (better-sqlite3, WAL + FTS5)
+  ui/        Design tokens and shared UI styling
+docs/        Self-hosting guide, deployment notes, architecture/roadmap and client docs
 ```
 
-Then expose port `3200` through your reverse proxy / tunnel. The first account to sign up becomes
-the administrator; sign-up is locked afterwards by default (invite people from **Admin → Users &
-quotas**). Optional profiles: `docker compose --profile office up -d` for OnlyOffice editing and
-`--profile push` for a self-hosted ntfy server for Android notifications. Configure SMTP
-(`DRIVEX_SMTP_HOST`, `DRIVEX_SMTP_FROM`, …) to enable **Forgot password?**, emailed invites and
-optional notification emails; without it admins can reset passwords and copy invite links.
+## Documentation
 
-**Full guide:** [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) — configuration reference, reverse
-proxy/TLS, invites and password recovery, OnlyOffice, UnifiedPush/ntfy, Ask DriveX, mounted
-volumes, backup/restore, ZIP export, upgrades, moving to another host, PWA/iOS and Android
-clients, and troubleshooting.
+- [Self-hosting guide](docs/SELF-HOSTING.md) — deploy, configure, back up, restore and move hosts.
+- [Deployment notes](docs/DEPLOY.md) — reference deployment used by the maintainer.
+- [Building the Android APK](docs/build-apk.md) — toolchain, signing and release publishing.
+- [Architecture and roadmap](docs/PLAN.md) — design decisions and milestone history.
+- [Brand and logo rules](docs/LOGO.md) — icon/logo assets and usage.
+- [drivex-agent](apps/agent/README.md) — remote read-only volume agent.
 
-Quick backup/restore (inside the compose stack):
+## Known limits
 
-```bash
-docker compose exec api node apps/api/dist/backup-cli.js --out /data/backups/drivex.tar.gz
-# stop api+web, then restore:
-docker compose run --rm --no-deps api node apps/api/dist/restore-cli.js \
-  /data/backups/drivex.tar.gz --data-dir /data --force
-```
+- Designed for personal, family and small-team use: one API process with SQLite and local disk per
+  data directory; no object-storage backend or multi-node clustering.
+- Folder ZIP export is limited to 4 GiB per archive; use WebDAV/rclone or a data-directory copy for
+  larger exports.
+- Mounted volumes (local or agent) are read-only.
+- Android is distributed as a sideloaded/Obtainium APK (no app-store listing); iOS users use the PWA.
+- Email covers account lifecycle and optional notifications only; there is no webmail/digest view.
 
-**Optional OnlyOffice editing:** point DriveX at an OnlyOffice DocumentServer by setting
-`DRIVEX_ONLYOFFICE_PUBLIC_URL` (browser-facing editor origin, e.g. `https://office.example.com`),
-`DRIVEX_ONLYOFFICE_URL` (internal origin the API uses to fetch saved files, e.g.
-`http://onlyoffice:80` with the compose `office` profile), `DRIVEX_ONLYOFFICE_JWT_SECRET` (must
-match DocumentServer's JWT secret) and `DRIVEX_INTERNAL_URL` (origin DocumentServer uses to fetch
-`/api/v1/onlyoffice/*`, usually your public DriveX origin). Without these the editor endpoints
-return `503 onlyoffice_unavailable` and the rest of DriveX works normally.
+## Contributing
+
+Issues and pull requests are welcome on [Forgejo](https://git.xeroneon.dev/xeroneon/drivex) or the
+[GitHub mirror](https://github.com/xeroneon/drivex). Run `pnpm check` (and Android tests for client
+changes) before opening a PR. For security-sensitive reports, avoid pasting live credentials or
+user data into public issues.
 
 ## License
 
-AGPL-3.0 — see [LICENSE](LICENSE).
+DriveX is licensed under the **GNU Affero General Public License v3.0** — see [LICENSE](LICENSE).
