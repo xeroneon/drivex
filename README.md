@@ -5,7 +5,7 @@
 A self-hosted, open-source file drive with Google Drive's mental model — files live on your own
 server, managed through a native Android app and a fast modern web app.
 
-**Status: M8 complete · M9 UI polish shipped (second visual pass)** — M8 added admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload, Ask DriveX, Android offline write queue, and share-link comment visibility. M9 focuses on flow and finish: self-hosted Inter variable type, calmer surfaces/elevation, single page-level New menu, header-before-tabs hierarchy, refined mobile touch targets/wrapping/breadcrumbs, human-readable search chips, Ask example prompts, and matching Android navigation/empty-state polish. Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
+**Status: M8 complete · M9 UI polish shipped (second visual pass) · Android Local files tab (v1.15.0)** — M8 added admin audit & runtime settings, content-text search, rate limits, folder uploads, device sessions, TOTP two-factor auth, Google Takeout import, Android camera auto-upload, Ask DriveX, Android offline write queue, and share-link comment visibility. M9 focuses on flow and finish: self-hosted Inter variable type, calmer surfaces/elevation, single page-level New menu, header-before-tabs hierarchy, refined mobile touch targets/wrapping/breadcrumbs, human-readable search chips, Ask example prompts, and matching Android navigation/empty-state polish. Android v1.15.0 adds a Local files tab for browsing device storage. Web + API files core plus discovery, sharing, collaboration, remote access and server-wide storage:
 people/group grants with viewer/commenter/editor roles and inheritance, public links with
 password, expiry, download toggle and instant revoke, public `/s/:token` page, Shared with
 me, shared badges, admin users & quotas. M5 adds comments, OnlyOffice editing for docx/xlsx/pptx, templates,
@@ -20,7 +20,7 @@ fallback shell + install button when offered). Plus Starred, Recent, FTS search 
 operators (`type:`, `is:starred`, `owner:me`, `modified:`), copy, version history with
 restore + new-version upload, activity feed, trash retention countdown with delete-forever
 / empty-trash and an hourly purge + blob-GC sweep, storage overview. The native Android app
-(Kotlin/Compose, v1.14.0) ships the same surface: first-class login (autofill + eye-toggle
+(Kotlin/Compose, v1.15.0) ships the same surface: first-class login (autofill + eye-toggle
 password), browse/upload/preview/manage, sidebar navigation, Starred/Recent/Search, Shared
 with me, Share screen, comments, notifications + UnifiedPush, edit Office files in browser,
 app passwords/WebDAV info, admin users & quotas, Trash purge, details with
@@ -32,6 +32,8 @@ versions/activity, storage overview, offline folder cache.
 **M8 adds Android folder uploads:** DriveX → Upload → Folder opens Android's system folder picker, recreates the folder tree on the server via the API, copies files while the SAF grant is live, and queues them through the resumable uploader (empty folders included).
 
 **M8 adds Ask DriveX (configured live on Tower with OpenCode Go `deepseek-v4.1-flash` via `DRIVEX_AI_SESSION_ID`):** sidebar **Ask DriveX** and Android drawer screen ask questions grounded in excerpts from files you can access (name/content FTS over text, PDF and Office imports), then call your own OpenAI-compatible inference endpoint configured with `DRIVEX_AI_BASE_URL`, `DRIVEX_AI_MODEL`, optional `DRIVEX_AI_API_KEY` / `DRIVEX_AI_TIMEOUT_MS` (plus `DRIVEX_AI_SESSION_ID` for OpenCode Go’s `x-opencode-session` header); answers cite source files. Without config the page explains setup and `/api/v1/ai/ask` returns 503 `ai_unavailable`.
+
+**Android v1.15.0 adds Local files:** drawer → **Local files** browses the phone's own storage (internal storage and SD cards) in the same grid/list layout as My Drive, with breadcrumbs, sort, refresh, image thumbnails, local previews (image, text, audio, video), **Open with**, **Share**, **Copy path**, and **Upload to My Drive** through the resumable upload queue. Android 11+ asks for All files access the first time; Android 10 and below asks for storage read permission. No server changes.
 
 **M9 visual pass 2 (2026-12-26, web + Android v1.14.0):** with screenshot vision enabled, file-manager navigation moved out of in-page pill rows and into the sidebar/drawer (My Drive, drives, Recent, Starred, Shared with me, Trash; tools below), eliminating double navigation and mobile filter clipping. Grid cards use two-line names and compact metadata (short date for folders; date + size for files); list Size is right-aligned, headers are stronger, checkboxes visible, row menus dim until hover. Search hides the topbar search pill on the search page and filter chips toggle active filters (aria-pressed). Ask DriveX is a composer card with suggestions above Ask, spinner, inline model note, and richer answer card/citations. Shared drives merges create form and empty state into one card; breadcrumbs for global views are top-level; preview modal is opaque with a framed image. Android mirrors the drawer nav, simplifies card/list metadata, and moves Ask suggestions above the button.
 

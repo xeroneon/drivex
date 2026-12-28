@@ -142,6 +142,12 @@ fun DriveXDrawer(controller: DriveXController) {
                     )
                 }
                 DrawerItem(
+                    label = "Local files",
+                    selected = current == Screen.Local,
+                    onClick = { controller.drawerNavigate(Screen.Local) },
+                    icon = { tint -> DeviceGlyph(modifier = Modifier.size(20.dp), tint = tint) },
+                )
+                DrawerItem(
                     label = "Recent",
                     selected = current == Screen.Recent,
                     onClick = { controller.drawerNavigate(Screen.Recent) },

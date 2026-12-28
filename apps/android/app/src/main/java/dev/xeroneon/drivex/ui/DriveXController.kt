@@ -1371,6 +1371,27 @@ class DriveXController(private val app: DriveXApplication) {
         return uploads.enqueue(incoming, folderId)
     }
 
+    /** Copy a file picked in the Local files tab into app storage and queue it for My Drive. */
+    suspend fun uploadLocalFile(file: File): ApiResult<Int> {
+        val s = session ?: return ApiResult.Err("Not signed in.")
+        if (!file.isFile || !file.canRead()) return ApiResult.Err("Could not read that file.")
+        val folderId = s.rootId
+        val existing = mutableSetOf<String>()
+        existing.addAll(runCatching { repo.childrenOnce(folderId).map { it.name } }.getOrDefault(emptyList()))
+        existing.addAll(uploads.activeNames(folderId))
+        val dir = File(app.filesDir, "upload-src")
+        val raw = dev.xeroneon.drivex.upload.FileIntake.intakeFile(file, dir)
+            ?: return ApiResult.Err("Could not copy that file.")
+        val unique = Format.dedupeName(raw.name, existing)
+        val count = uploads.enqueue(listOf(raw.copy(name = unique)), folderId)
+        if (count > 0) {
+            showNotice("Uploading $unique to ${s.driveName}")
+            refreshFolder(folderId, showError = false)
+            refreshStorage()
+        }
+        return ApiResult.Ok(count)
+    }
+
     suspend fun drainInbox() {
         val s = session ?: return
         val waiting = inbox.peek()

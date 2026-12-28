@@ -43,6 +43,7 @@ import dev.xeroneon.drivex.ui.screens.DiscoveryMode
 import dev.xeroneon.drivex.ui.screens.DiscoveryScreen
 import dev.xeroneon.drivex.ui.screens.NodeDetailsScreen
 import dev.xeroneon.drivex.ui.screens.AdminScreen
+import dev.xeroneon.drivex.ui.screens.LocalFilesScreen
 import dev.xeroneon.drivex.ui.screens.CommentsScreen
 import dev.xeroneon.drivex.ui.screens.NotificationsScreen
 import dev.xeroneon.drivex.ui.screens.ShareScreen
@@ -152,6 +153,7 @@ fun DriveXApp(controller: DriveXController) {
                                 Screen.Search -> DiscoveryScreen(controller, DiscoveryMode.SEARCH)
                                 is Screen.Details -> NodeDetailsScreen(controller, screen.node)
                                 Screen.Shared -> SharedScreen(controller)
+                                Screen.Local -> LocalFilesScreen(controller)
                                 is Screen.Share -> ShareScreen(controller, screen.node)
                                 Screen.Admin -> AdminScreen(controller)
                                 is Screen.Comments -> CommentsScreen(controller, screen.nodeId, screen.name)

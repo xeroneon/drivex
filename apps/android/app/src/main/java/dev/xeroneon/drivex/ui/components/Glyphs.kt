@@ -411,6 +411,24 @@ fun ClockGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.text
     }
 }
 
+/** Phone/device outline for the Local files destination. */
+@Composable
+fun DeviceGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.textMuted) {
+    Canvas(modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(
+            tint,
+            topLeft = Offset(w * 0.24f, h * 0.08f),
+            size = Size(w * 0.52f, h * 0.84f),
+            cornerRadius = CornerRadius(w * 0.13f, w * 0.13f),
+            style = stroke,
+        )
+        drawCircle(tint, radius = w * 0.045f, center = Offset(w * 0.5f, h * 0.78f))
+    }
+}
+
 /** Copy / duplicate glyph (two overlapping rounded rectangles). */
 @Composable
 fun CopyGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.accentStrong) {

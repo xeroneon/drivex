@@ -2,4 +2,6 @@
 <paths>
     <cache-path name="previews" path="previews/" />
     <files-path name="outgoing" path="outgoing/" />
+    <!-- Local files explorer shares/opens picked files directly from device storage. -->
+    <root-path name="device" path="." />
 </paths>

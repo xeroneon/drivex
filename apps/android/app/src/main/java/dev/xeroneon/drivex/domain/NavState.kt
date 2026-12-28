@@ -14,6 +14,7 @@ sealed interface Screen {
     data object Search : Screen
     data class Details(val node: NodeSummary) : Screen
     data object Shared : Screen
+    data object Local : Screen
     data class Share(val node: NodeSummary) : Screen
     data object Admin : Screen
     data class Comments(val nodeId: String, val name: String) : Screen

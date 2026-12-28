@@ -21,6 +21,34 @@ data class IncomingUpload(
 
 /** Copies a content:// (SAF / share) file into app-private storage so uploads can resume. */
 object FileIntake {
+    /** Copies a plain File from device storage (Local files explorer) into app storage. */
+    suspend fun intakeFile(source: File, destDir: File): IncomingUpload? = withContext(Dispatchers.IO) {
+        if (!source.isFile || !source.canRead()) return@withContext null
+        val safeName = source.name.replace('/', '_').take(180).ifBlank { "file" }
+        destDir.mkdirs()
+        val id = UUID.randomUUID().toString()
+        val target = File(destDir, "$id-$safeName")
+        try {
+            source.inputStream().use { input ->
+                target.outputStream().use { sink -> input.copyTo(sink, 64 * 1024) }
+            }
+        } catch (_: Exception) {
+            target.delete()
+            return@withContext null
+        }
+        if (!target.exists()) return@withContext null
+        val mime = dev.xeroneon.drivex.domain.LocalBrowse.mimeFor(safeName)
+            ?: android.webkit.MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(dev.xeroneon.drivex.domain.Format.extensionOf(safeName))
+        IncomingUpload(
+            id = id,
+            localPath = target.absolutePath,
+            name = safeName,
+            mime = mime,
+            sizeBytes = target.length(),
+        )
+    }
+
     suspend fun intake(context: Context, uri: Uri, destDir: File): IncomingUpload? = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         var displayName: String? = null

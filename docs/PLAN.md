@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** (live at https://drive.xeroneon.dev on Tower; Android v1.14.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** (live at https://drive.xeroneon.dev on Tower; Android v1.15.0 on `xeroneon/drivex-releases`)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -547,6 +547,24 @@ screenshots for the record plus computed-layout/DOM measurements and contrast ma
   `69e7efc54cf0a1d8ad255430a0c0d06db833831fc43f09c5b3cd5064fe7d8819`, vc 11400, same cert,
   anonymous re-download verified. QA accounts `m9bui`, `jordan.m9b` and their rows removed.
   Remaining nits: preview tiny images could upscale more; folder item counts; list virtualization.
+
+- **Android Local files tab (2026-12-27, v1.15.0).** Drawer → **Local files**
+  (`Screen.Local`, `LocalFilesScreen.kt`) browses device storage with the My Drive look:
+  storage roots (internal storage + SD cards), breadcrumbs, grid/list toggle, name/modified/size
+  sort, refresh, folder-first ordering, file badges/image thumbnails, and per-item actions
+  (upload to My Drive, open with, share, copy path). `LocalPreviewScreen.kt` previews local
+  images, text/code, audio and video, with Upload/Open with/Share. `domain/LocalBrowse.kt`
+  holds pure listing/sort/breadcrumb/MIME helpers; `ui/LocalAccess.kt` handles permission
+  probing, storage roots and StatFs; `FileIntake.intakeFile` copies local files into the
+  existing resumable upload queue (`DriveXController.uploadLocalFile` → My Drive root).
+  Android 11+ uses `MANAGE_EXTERNAL_STORAGE` (All files access opened from app settings;
+  rechecked on ON_RESUME); Android 10- requests `READ_EXTERNAL_STORAGE` with
+  `requestLegacyExternalStorage`. FileProvider adds `<root-path>` so Share/Open with can
+  expose device files. No server/API/DB changes. Tests: Android JVM **43** (+6
+  `LocalBrowseTest`). Release **v1.15.0** release 205/asset 184 (`drivex-native-v1.15.0.apk`,
+  9,981,162 B, SHA-256 `f7b2dd3085bc8c4795f03dd5a001af2f94e407be6cc39d8a053aba2a3d876e27`,
+  vc 11500, same cert, anonymous re-download verified). Device QA still needed for the
+  All-files-access prompt, directory listing, previews and share/open intents.
 
 ---
 

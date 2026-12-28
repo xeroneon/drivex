@@ -27,6 +27,12 @@ object Format {
         DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US).withZone(ZoneId.systemDefault()).format(it)
     } ?: "—"
 
+    fun dateMillis(millis: Long): String =
+        if (millis <= 0) "—"
+        else DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochMilli(millis))
+
     fun dateTime(iso: String): String = parse(iso)?.let {
         DateTimeFormatter.ofPattern("MMM d, yyyy, h:mm a", Locale.US).withZone(ZoneId.systemDefault()).format(it)
     } ?: "—"
