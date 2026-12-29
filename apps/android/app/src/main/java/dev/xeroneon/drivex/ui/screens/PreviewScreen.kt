@@ -62,6 +62,7 @@ import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -164,7 +165,7 @@ fun PreviewScreen(controller: DriveXController, node: NodeSummary) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(title = node.name, onBack = { controller.back() }) {
@@ -198,7 +199,7 @@ fun PreviewScreen(controller: DriveXController, node: NodeSummary) {
                         bitmap = image!!.asImageBitmap(),
                         contentDescription = node.name,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp)),
                     )
                 }
                 PreviewKind.TEXT -> when {
@@ -207,9 +208,9 @@ fun PreviewScreen(controller: DriveXController, node: NodeSummary) {
                     text != null -> Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(0.dp))
                             .background(colors.card)
-                            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                            .border(1.dp, colors.border, RoundedCornerShape(0.dp))
                             .verticalScroll(rememberScrollState())
                             .padding(14.dp),
                     ) {
@@ -336,7 +337,7 @@ private fun VideoPreview(controller: DriveXController, node: NodeSummary) {
         modifier = Modifier
             .fillMaxWidth()
             .height(260.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(0.dp))
             .background(colors.surface),
     ) {
         AndroidView(

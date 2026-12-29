@@ -43,6 +43,7 @@ import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 /** In-app notification centre (M5): shares, comments, replies and new versions. */
@@ -101,7 +102,7 @@ fun NotificationsScreen(controller: DriveXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -151,7 +152,7 @@ fun NotificationsScreen(controller: DriveXController) {
             ) {
                 items(items.orEmpty(), key = { it.id }) { item ->
                     val isUnread = item.readAt == null
-                    val shape = RoundedCornerShape(14.dp)
+                    val shape = RoundedCornerShape(0.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

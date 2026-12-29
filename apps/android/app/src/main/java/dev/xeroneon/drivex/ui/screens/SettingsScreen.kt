@@ -58,7 +58,7 @@ import dev.xeroneon.drivex.ui.components.SettingsCard
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.components.StorageMeter
 import dev.xeroneon.drivex.ui.theme.LocalDx
-import dev.xeroneon.drivex.ui.theme.ThemeMode
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 @Composable
@@ -156,7 +156,7 @@ fun SettingsScreen(controller: DriveXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(title = "Settings", onMenu = { controller.openDrawer() })
@@ -604,26 +604,6 @@ fun SettingsScreen(controller: DriveXController) {
                     )
                     Spacer(Modifier.height(10.dp))
                     PillButton(label = "Users & quotas", onClick = { controller.openAdmin() }, primary = true)
-                }
-            }
-
-            SettingsCard {
-                Text("Appearance", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    ThemeMode.entries.forEach { mode ->
-                        val selected = controller.themeMode == mode
-                        PillButton(
-                            label = when (mode) {
-                                ThemeMode.SYSTEM -> "System"
-                                ThemeMode.LIGHT -> "Light"
-                                ThemeMode.DARK -> "Dark"
-                            },
-                            onClick = { controller.updateThemeMode(mode) },
-                            primary = selected,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
                 }
             }
 

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import dev.xeroneon.drivex.ui.DriveXApp
@@ -20,7 +21,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         app = application as DriveXApplication
         controller = DriveXController(app)
-        enableEdgeToEdge()
+        // Paper Signal is a fixed light paper field: dark system-bar icons on a transparent scrim.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         handleShareIntent(intent)
         registerUnifiedPush()
         setContent { DriveXApp(controller) }

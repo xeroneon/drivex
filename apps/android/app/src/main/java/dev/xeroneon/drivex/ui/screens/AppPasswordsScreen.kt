@@ -53,6 +53,7 @@ import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.SettingsCard
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 /** App passwords for WebDAV mounts and REST API scripts (M6). */
@@ -99,7 +100,7 @@ fun AppPasswordsScreen(controller: DriveXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -129,7 +130,7 @@ fun AppPasswordsScreen(controller: DriveXController) {
                     fontSize = 12.5.sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.inputBg, RoundedCornerShape(10.dp))
+                        .background(colors.inputBg, RoundedCornerShape(0.dp))
                         .padding(10.dp),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -340,8 +341,8 @@ fun AppPasswordsScreen(controller: DriveXController) {
                 fontSize = 12.5.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.inputBg, RoundedCornerShape(10.dp))
-                    .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                    .background(colors.inputBg, RoundedCornerShape(0.dp))
+                    .border(1.dp, colors.border, RoundedCornerShape(0.dp))
                     .padding(10.dp),
             )
         }

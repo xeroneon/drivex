@@ -41,7 +41,10 @@ import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.domain.Format
 import dev.xeroneon.drivex.domain.Screen
 import dev.xeroneon.drivex.ui.DriveXController
+import dev.xeroneon.drivex.ui.theme.DxCutSmall
+import dev.xeroneon.drivex.ui.theme.DxDisplay
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 
 /**
  * Sidebar navigation drawer mirroring the web app's sidebar: My Drive, Recent, Starred,
@@ -55,13 +58,14 @@ fun DriveXDrawer(controller: DriveXController) {
     val isAdmin = session.me.user.role == "admin"
 
     ModalDrawerSheet(
-        drawerContainerColor = colors.card,
+        drawerContainerColor = colors.bg,
         drawerContentColor = colors.text,
         modifier = Modifier.width(304.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .dxField(colors)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 10.dp),
@@ -76,16 +80,18 @@ fun DriveXDrawer(controller: DriveXController) {
                 Spacer(Modifier.width(9.dp))
                 Column {
                     Text(
-                        "DriveX",
+                        "DRIVEX",
                         color = colors.text,
-                        fontSize = 17.sp,
+                        fontFamily = DxDisplay,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.2).sp,
+                        letterSpacing = 1.1.sp,
                     )
                     Text(
-                        "your files, your server",
-                        color = colors.textSubtle,
-                        fontSize = 10.5.sp,
+                        "YOUR FILES, YOUR SERVER",
+                        color = colors.textMuted,
+                        fontSize = 9.sp,
+                        letterSpacing = 0.6.sp,
                     )
                 }
             }
@@ -224,13 +230,13 @@ private fun DrawerItem(
     badge: Int = 0,
 ) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(11.dp)
-    val contentColor = if (selected) colors.accentStrong else colors.textMuted
+    val shape = DxCutSmall
+    val contentColor = if (selected) colors.onAccent else colors.textMuted
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) colors.accentSoft else Color.Transparent)
+            .background(if (selected) colors.accent else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -239,9 +245,9 @@ private fun DrawerItem(
         Spacer(Modifier.width(12.dp))
         Text(
             label,
-            color = if (selected) colors.accentStrong else colors.text,
+            color = if (selected) colors.onAccent else colors.text,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -249,12 +255,13 @@ private fun DrawerItem(
         if (badge > 0) {
             Text(
                 if (badge > 99) "99+" else badge.toString(),
-                color = colors.onAccent,
-                fontSize = 10.sp,
+                color = if (selected) colors.accent else colors.onAccent,
+                fontFamily = dev.xeroneon.drivex.ui.theme.DxMono,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(colors.accentFill)
+                    .clip(RoundedCornerShape(0.dp))
+                    .background(if (selected) colors.onAccent else colors.accentFill)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }

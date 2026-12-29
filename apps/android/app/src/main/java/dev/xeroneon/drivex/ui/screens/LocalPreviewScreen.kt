@@ -56,6 +56,7 @@ import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,7 +163,7 @@ fun LocalPreviewScreen(controller: DriveXController, path: String, onBack: () ->
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(title = entry.name, onBack = onBack)
@@ -195,7 +196,7 @@ fun LocalPreviewScreen(controller: DriveXController, path: String, onBack: () ->
                             bitmap = image!!.asImageBitmap(),
                             contentDescription = entry.name,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp)),
                         )
                     }
                     PreviewKind.TEXT -> when {
@@ -204,9 +205,9 @@ fun LocalPreviewScreen(controller: DriveXController, path: String, onBack: () ->
                         text != null -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(0.dp))
                                 .background(colors.card)
-                                .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                                .border(1.dp, colors.border, RoundedCornerShape(0.dp))
                                 .verticalScroll(rememberScrollState())
                                 .padding(14.dp),
                         ) {
@@ -345,7 +346,7 @@ private fun LocalVideoPreview(path: String) {
         modifier = Modifier
             .fillMaxWidth()
             .height(260.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(0.dp))
             .background(colors.surface),
     ) {
         AndroidView(

@@ -66,6 +66,7 @@ import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.SheetAction
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -156,7 +157,7 @@ fun DiscoveryScreen(controller: DriveXController, mode: DiscoveryMode) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -382,7 +383,7 @@ private fun DiscoveryRow(
     val colors = LocalDx.current
     val context = LocalContext.current
     val visual = remember(node.kind, node.mime, node.name) { FileVisuals.of(node.kind, node.mime, node.name) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(0.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -394,7 +395,7 @@ private fun DiscoveryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)),
+            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(0.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (visual.thumbnail && visual.category != FileCategory.FOLDER) {
@@ -402,7 +403,7 @@ private fun DiscoveryRow(
                     model = ImageRequest.Builder(context).data(imageUrl).crossfade(true).build(),
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)),
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)),
                 )
             } else {
                 FileBadge(visual = visual, size = 40.dp)

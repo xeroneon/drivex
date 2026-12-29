@@ -50,6 +50,7 @@ import dev.xeroneon.drivex.ui.components.DxTextField
 import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 private val SHARE_ROLES = listOf("viewer" to "Viewer", "commenter" to "Commenter", "editor" to "Editor")
@@ -147,7 +148,7 @@ fun ShareScreen(controller: DriveXController, node: NodeSummary) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(title = "Share", onBack = { controller.back() })
@@ -423,7 +424,7 @@ private fun ToggleRow(label: String, checked: Boolean, onToggle: () -> Unit) {
     val colors = LocalDx.current
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(0.dp))
             .clickable(onClick = onToggle)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -441,7 +442,7 @@ private fun ToggleRow(label: String, checked: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()

@@ -106,7 +106,12 @@ import dev.xeroneon.drivex.ui.components.SheetAction
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.components.TextInputDialog
 import dev.xeroneon.drivex.ui.components.UploadGlyph
+import dev.xeroneon.drivex.ui.theme.DxCut
+import dev.xeroneon.drivex.ui.theme.DxCutSmall
+import dev.xeroneon.drivex.ui.theme.DxDisplay
+import dev.xeroneon.drivex.ui.theme.DxMono
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 private fun sortLabel(field: SortField): String = when (field) {
@@ -211,7 +216,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         // ── Top bar: back, breadcrumbs, trash, settings ─────────────────────
@@ -258,7 +263,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(DxCutSmall)
                             .combinedClickableSimple(enabled = !isLast) { controller.openFolder(crumb.id) }
                             .padding(horizontal = 6.dp, vertical = 6.dp),
                     )
@@ -518,7 +523,7 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
 
         // ── Upload status bar ───────────────────────────────────────────────
         if (uploadTasks.isNotEmpty()) {
-            val shape = RoundedCornerShape(16.dp)
+            val shape = RoundedCornerShape(0.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -830,7 +835,7 @@ private fun UploadTaskRow(
             LinearProgressIndicator(
                 progress = { if (task.status == TaskStatus.DONE) 1f else pct / 100f },
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).clip(RoundedCornerShape(999.dp)),
-                color = if (task.status == TaskStatus.DONE) colors.success else colors.accentStrong,
+                color = if (task.status == TaskStatus.DONE) colors.success else colors.accentFill,
                 trackColor = colors.surfaceHover,
             )
         }
@@ -848,12 +853,12 @@ private fun NodeCard(
     val colors = LocalDx.current
     val context = LocalContext.current
     val visual = remember(node.kind, node.mime, node.name) { FileVisuals.of(node.kind, node.mime, node.name) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = DxCut
     Column(
         modifier = Modifier
             .clip(shape)
-            .background(colors.card)
-            .border(1.dp, colors.border, shape)
+            .background(colors.surface)
+            .border(1.dp, colors.text, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(8.dp),
     ) {
@@ -861,7 +866,7 @@ private fun NodeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.3f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(0.dp))
                 .background(if (visual.category == FileCategory.FOLDER) colors.accentSoft else colors.surface),
             contentAlignment = Alignment.Center,
         ) {
@@ -888,7 +893,8 @@ private fun NodeCard(
         Text(
             (if (node.starred) "★ " else "") + (if (node.kind == "folder") " " else Format.bytes(node.sizeBytes ?: 0)),
             color = colors.textSubtle,
-            fontSize = 10.5.sp,
+            fontFamily = DxMono,
+            fontSize = 10.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
@@ -910,13 +916,13 @@ private fun NodeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(0.dp))
             .combinedClickable(onClick = onClick, onLongClick = onMore)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)),
+            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(0.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (visual.thumbnail) {
@@ -924,7 +930,7 @@ private fun NodeRow(
                     model = ImageRequest.Builder(context).data(imageUrl).crossfade(true).build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)),
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)),
                 )
             } else {
                 FileBadge(visual = visual, size = 40.dp)
@@ -943,7 +949,8 @@ private fun NodeRow(
                 (if (node.starred) "★ " else "") + (if (node.kind == "folder") Format.date(node.modifiedAt)
                 else "${Format.bytes(node.sizeBytes ?: 0)} · ${Format.date(node.modifiedAt)}"),
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontFamily = DxMono,
+                fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -956,4 +963,4 @@ private fun NodeRow(
 
 /** Simple clickable with a soft clip; used for crumbs and the upload bar. */
 fun Modifier.combinedClickableSimple(enabled: Boolean = true, onClick: () -> Unit): Modifier =
-    this.then(if (enabled) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick) else Modifier)
+    this.then(if (enabled) Modifier.clip(RoundedCornerShape(0.dp)).clickable(onClick = onClick) else Modifier)

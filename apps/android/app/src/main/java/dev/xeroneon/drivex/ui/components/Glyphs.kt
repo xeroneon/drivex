@@ -44,66 +44,86 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.domain.FileCategory
 import dev.xeroneon.drivex.domain.FileVisual
+import dev.xeroneon.drivex.ui.theme.DxCutSmall
+import dev.xeroneon.drivex.ui.theme.DxDisplay
+import dev.xeroneon.drivex.ui.theme.DxMono
 import dev.xeroneon.drivex.ui.theme.LocalDx
 
 /**
- * DriveX cloud mark: the rounded accent-gradient plate + white cloud from
- * docs/icon-concepts/generate.py (same geometry as the adaptive icon + web logo).
+ * The DriveX Paper Signal mark (same geometry as docs/icon-concepts/generate.py):
+ * warm paper, lime ink wedge, carbon-ink chamfered slab, paper sheet stack and a
+ * lime index tab. Same family as MailX Paper Signal.
  */
 @Composable
 fun LogoMark(size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) {
-        val s = this.size.width / 32f
-        val plate = Brush.linearGradient(
-            colors = listOf(Color(0xFFA5ABFB), Color(0xFF6366F1), Color(0xFF4F46E5)),
-            start = Offset(3f * s, 2f * s),
-            end = Offset(29f * s, 31f * s),
+    Canvas(modifier.size(size).clip(RoundedCornerShape(size * 0.2f))) {
+        val u = this.size.width / 108f
+        val k = 0.93f
+        fun g(x: Float, y: Float) = Offset((54f + (x - 54f) * k) * u, (54f + (y - 54f) * k) * u)
+        drawRect(Color(0xFFF0EFE8))
+        val wedge = Path().apply { moveTo(108f * u, 0f); lineTo(108f * u, 108f * u); lineTo(0f, 108f * u); close() }
+        drawPath(wedge, Color(0xFFC8FF14))
+        val slab = Path().apply {
+            val pts = listOf(40f to 26f, 68f to 26f, 82f to 40f, 82f to 68f, 68f to 82f, 40f to 82f, 26f to 68f, 26f to 40f)
+            val first = g(pts[0].first, pts[0].second)
+            moveTo(first.x, first.y)
+            for ((x, y) in pts.drop(1)) { val p = g(x, y); lineTo(p.x, p.y) }
+            close()
+        }
+        drawPath(slab, Color(0xFF0A0B09))
+        // Back sheet (outline)
+        val bs = g(45f, 35f)
+        drawRoundRect(
+            color = Color(0xFFFBFAF4).copy(alpha = 0.85f),
+            topLeft = bs,
+            size = Size(25f * k * u, 28f * k * u),
+            cornerRadius = CornerRadius(1.4f * k * u, 1.4f * k * u),
+            style = Stroke(width = 2.4f * k * u),
+        )
+        // Lime index tab with ink stroke
+        val tb = g(57f, 32f)
+        drawRoundRect(
+            color = Color(0xFFC8FF14),
+            topLeft = tb,
+            size = Size(10f * k * u, 8f * k * u),
+            cornerRadius = CornerRadius(1f * k * u, 1f * k * u),
         )
         drawRoundRect(
-            brush = plate,
-            topLeft = Offset(1f * s, 1f * s),
-            size = Size(30f * s, 30f * s),
-            cornerRadius = CornerRadius(9f * s, 9f * s),
+            color = Color(0xFF0A0B09),
+            topLeft = tb,
+            size = Size(10f * k * u, 8f * k * u),
+            cornerRadius = CornerRadius(1f * k * u, 1f * k * u),
+            style = Stroke(width = 1.2f * k * u),
         )
+        // Front sheet
+        val fs = g(39f, 41f)
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.28f),
-            topLeft = Offset(1.6f * s, 1.6f * s),
-            size = Size(28.8f * s, 28.8f * s),
-            cornerRadius = CornerRadius(8.4f * s, 8.4f * s),
-            style = Stroke(width = 1.2f * s),
+            color = Color(0xFFFBFAF4),
+            topLeft = fs,
+            size = Size(25f * k * u, 29f * k * u),
+            cornerRadius = CornerRadius(1.4f * k * u, 1.4f * k * u),
         )
-        val cloud = Brush.verticalGradient(
-            colors = listOf(Color.White, Color(0xFFE2E5FF)),
-            startY = 7f * s,
-            endY = 25f * s,
-        )
-        val k = 22f / 48f
-        fun x(v: Float) = (16f + (v - 54f) * k) * s
-        fun y(v: Float) = (16f + (v - 49.5f) * k) * s
-        drawRoundRect(
-            brush = cloud,
-            topLeft = Offset(x(30f), y(48f)),
-            size = Size(48f * k * s, 20f * k * s),
-            cornerRadius = CornerRadius(10f * k * s, 10f * k * s),
-        )
-        drawCircle(brush = cloud, radius = 15f * k * s, center = Offset(x(61f), y(46f)))
-        drawCircle(brush = cloud, radius = 10.5f * k * s, center = Offset(x(43.5f), y(51f)))
+        // Ink lines
+        val l1 = g(44f, 48f)
+        drawRect(Color(0xFF0A0B09), topLeft = l1, size = Size(15f * k * u, 2.4f * k * u))
+        val l2 = g(44f, 53f)
+        drawRect(Color(0xFF0A0B09).copy(alpha = 0.72f), topLeft = l2, size = Size(10f * k * u, 2.2f * k * u))
     }
 }
 
 fun categoryColor(category: FileCategory, dark: Boolean): Color = when (category) {
-    FileCategory.FOLDER -> if (dark) Color(0xFF818CF8) else Color(0xFF4F46E5)
-    FileCategory.IMAGE -> if (dark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    FileCategory.PDF -> if (dark) Color(0xFFF87171) else Color(0xFFDC2626)
-    FileCategory.DOC -> if (dark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    FileCategory.SHEET -> if (dark) Color(0xFF34D399) else Color(0xFF059669)
-    FileCategory.SLIDE -> if (dark) Color(0xFFFB923C) else Color(0xFFEA580C)
-    FileCategory.TEXT -> if (dark) Color(0xFFA5B4FC) else Color(0xFF4338CA)
-    FileCategory.CODE -> if (dark) Color(0xFFC084FC) else Color(0xFF7E22CE)
-    FileCategory.AUDIO -> if (dark) Color(0xFFF472B6) else Color(0xFFDB2777)
-    FileCategory.VIDEO -> if (dark) Color(0xFFFB7185) else Color(0xFFE11D48)
-    FileCategory.ARCHIVE -> if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)
-    FileCategory.OTHER -> if (dark) Color(0xFFA5A5B4) else Color(0xFF52525B)
+    FileCategory.FOLDER -> Color(0xFFC8FF14)
+    FileCategory.IMAGE -> Color(0xFFD9F2FB)
+    FileCategory.PDF -> Color(0xFFF7D9CF)
+    FileCategory.DOC -> Color(0xFFDDE4F8)
+    FileCategory.SHEET -> Color(0xFFDDF0D2)
+    FileCategory.SLIDE -> Color(0xFFF6E4C4)
+    FileCategory.TEXT -> Color(0xFFE6E3D7)
+    FileCategory.CODE -> Color(0xFFE5DBF7)
+    FileCategory.AUDIO -> Color(0xFFF7DCE7)
+    FileCategory.VIDEO -> Color(0xFFF7DDD0)
+    FileCategory.ARCHIVE -> Color(0xFFEDE3C9)
+    FileCategory.OTHER -> Color(0xFFE6E3D7)
 }
 
 @Composable
@@ -127,27 +147,27 @@ fun FolderGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.acc
     }
 }
 
-/** Category-tinted tile with a short badge (PDF, XLS, IMG, …). */
+/** Category-washed tile with an ink badge (PDF, XLS, IMG, …). */
 @Composable
 fun FileBadge(visual: FileVisual, size: Dp, modifier: Modifier = Modifier) {
-    val colors = LocalDx.current
-    val tint = categoryColor(visual.category, colors.dark)
-    val shape = RoundedCornerShape(size * 0.26f)
+    val wash = categoryColor(visual.category, false)
+    val shape = RoundedCornerShape(0.dp)
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(tint.copy(alpha = 0.15f))
-            .border(1.dp, tint.copy(alpha = 0.30f), shape),
+            .background(wash)
+            .border(1.dp, Color(0xFF0A0B09), shape),
         contentAlignment = Alignment.Center,
     ) {
         if (visual.category == FileCategory.FOLDER) {
-            FolderGlyph(modifier = Modifier.size(size * 0.56f), tint = tint)
+            FolderGlyph(modifier = Modifier.size(size * 0.56f), tint = Color(0xFF0A0B09))
         } else {
             Text(
                 text = visual.badge,
-                color = tint,
+                color = Color(0xFF0A0B09),
                 fontWeight = FontWeight.Bold,
+                fontFamily = DxMono,
                 fontSize = (size.value * 0.24f).sp,
                 letterSpacing = 0.2.sp,
                 maxLines = 1,
@@ -271,14 +291,16 @@ fun StorageMeter(used: Long, quota: Long, modifier: Modifier = Modifier) {
             Text(
                 text = "Storage",
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontFamily = DxMono,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = "${dev.xeroneon.drivex.domain.Format.bytes(used)} of ${dev.xeroneon.drivex.domain.Format.bytes(quota)}",
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontFamily = DxMono,
+                fontSize = 10.sp,
             )
         }
         Box(
@@ -286,15 +308,14 @@ fun StorageMeter(used: Long, quota: Long, modifier: Modifier = Modifier) {
                 .padding(top = 6.dp)
                 .fillMaxWidth()
                 .height(5.dp)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(0.dp))
                 .background(colors.surfaceHover),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .height(5.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF818CF8), Color(0xFF6366F1), Color(0xFF4F46E5)))),
+                    .background(colors.accentFill),
             )
         }
     }
@@ -310,15 +331,15 @@ fun PillButton(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(12.dp)
-    val bg = if (primary) colors.accentFill else colors.surfaceRaised
+    val shape = DxCutSmall
+    val bg = if (primary) colors.accentFill else colors.surface
     val fg = if (primary) colors.onAccent else colors.text
     Row(
         modifier = modifier
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = 0.45f))
             .then(
-                if (primary) Modifier else Modifier.border(1.dp, colors.borderStrong, shape),
+                if (primary) Modifier else Modifier.border(1.dp, colors.text, shape),
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -328,10 +349,12 @@ fun PillButton(
             leading()
         }
         Text(
-            text = label,
-            color = if (enabled) fg else fg.copy(alpha = 0.6f),
-            fontSize = 13.5.sp,
+            text = label.uppercase(),
+            color = if (enabled) fg else fg.copy(alpha = 0.55f),
+            fontFamily = DxMono,
+            fontSize = 9.5.sp,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
             maxLines = 1,
             modifier = if (leading != null) Modifier.padding(start = 6.dp) else Modifier,
         )
@@ -344,14 +367,21 @@ fun MonogramAvatar(name: String, size: Dp = 40.dp) {
         if (words.size >= 2) "${words.first().first()}${words.last().first()}".uppercase()
         else (words.firstOrNull()?.take(1) ?: "?").uppercase()
     }
+    val colors = LocalDx.current
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
-            .background(LocalDx.current.accentFill),
+            .clip(DxCutSmall)
+            .background(colors.accentFill),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.34f).sp)
+        Text(
+            initials,
+            color = colors.onAccent,
+            fontWeight = FontWeight.Bold,
+            fontFamily = DxDisplay,
+            fontSize = (size.value * 0.38f).sp,
+        )
     }
 }
 
@@ -360,12 +390,21 @@ fun MonogramAvatar(name: String, size: Dp = 40.dp) {
 fun StatusPill(text: String, tint: Color, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(tint.copy(alpha = 0.14f))
-            .border(1.dp, tint.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .clip(DxCutSmall)
+            .background(tint.copy(alpha = 0.12f))
+            .border(1.dp, tint.copy(alpha = 0.55f), DxCutSmall)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
     ) {
-        Text(text, color = tint, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text.uppercase(),
+            color = tint,
+            fontFamily = DxMono,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

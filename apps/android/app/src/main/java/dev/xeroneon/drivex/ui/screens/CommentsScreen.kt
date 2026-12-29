@@ -49,6 +49,7 @@ import dev.xeroneon.drivex.ui.components.LoadingBox
 import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 /** Comments (M5): threads, replies, resolve/reopen, delete — role-aware. */
@@ -90,7 +91,7 @@ fun CommentsScreen(controller: DriveXController, nodeId: String, nodeName: Strin
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -157,7 +158,7 @@ fun CommentsScreen(controller: DriveXController, nodeId: String, nodeName: Strin
                 }
                 items(threads.orEmpty(), key = { it.id }) { thread ->
                     val resolved = thread.resolvedAt != null
-                    val shape = RoundedCornerShape(14.dp)
+                    val shape = RoundedCornerShape(0.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -202,7 +203,7 @@ fun CommentsScreen(controller: DriveXController, nodeId: String, nodeName: Strin
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(start = 10.dp)
-                                    .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+                                    .border(1.dp, colors.border, RoundedCornerShape(0.dp))
                                     .padding(8.dp),
                             ) {
                                 Text(

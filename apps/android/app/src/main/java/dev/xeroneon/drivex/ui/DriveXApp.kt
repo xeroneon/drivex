@@ -8,9 +8,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -128,6 +130,10 @@ fun DriveXApp(controller: DriveXController) {
                 drawerContent = {
                     if (controller.bootState == BootState.Ready && controller.session != null) {
                         DriveXDrawer(controller)
+                    } else {
+                        // Keep the drawer's measured width stable while booting so Material3
+                        // keeps its closed anchor instead of snapping open when the drawer fills in.
+                        Box(Modifier.width(304.dp).fillMaxHeight().background(colors.bg))
                     }
                 },
             ) {
@@ -167,7 +173,7 @@ fun DriveXApp(controller: DriveXController) {
 
                 val notice = controller.notice
                 if (notice != null) {
-                    val pill = RoundedCornerShape(999.dp)
+                    val pill = RoundedCornerShape(0.dp)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

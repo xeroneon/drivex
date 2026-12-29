@@ -48,6 +48,7 @@ import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 @Composable
@@ -85,7 +86,7 @@ fun TrashScreen(controller: DriveXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -146,7 +147,7 @@ fun TrashScreen(controller: DriveXController) {
                     ) {
                         items(items.orEmpty(), key = { it.id }) { node ->
                             val visual = remember(node) { FileVisuals.of(node.kind, node.mime, node.name) }
-                            val shape = RoundedCornerShape(14.dp)
+                            val shape = RoundedCornerShape(0.dp)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()

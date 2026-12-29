@@ -98,6 +98,7 @@ import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.SheetAction
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -222,7 +223,7 @@ fun LocalFilesScreen(controller: DriveXController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.bg)
+                .dxField(colors)
                 .statusBarsPadding(),
         ) {
             DxTopBar(title = "Local files", onMenu = { controller.openDrawer() })
@@ -253,7 +254,7 @@ fun LocalFilesScreen(controller: DriveXController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.bg)
+                .dxField(colors)
                 .statusBarsPadding(),
         ) {
             DxTopBar(title = "Local files", onMenu = { controller.openDrawer() })
@@ -268,7 +269,7 @@ fun LocalFilesScreen(controller: DriveXController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.bg)
+                .dxField(colors)
                 .statusBarsPadding(),
         ) {
             // ── Top bar: up/menu + breadcrumbs ──────────────────────────────
@@ -312,7 +313,7 @@ fun LocalFilesScreen(controller: DriveXController) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(0.dp))
                                 .combinedClickableSimple(enabled = !isLast) { navigateTo(crumb.path) }
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                         )
@@ -593,7 +594,7 @@ private fun LocalCard(
     val visual = remember(entry.isDirectory, entry.name, mime) {
         FileVisuals.of(if (entry.isDirectory) "folder" else "file", mime, entry.name)
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .clip(shape)
@@ -606,7 +607,7 @@ private fun LocalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.3f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(0.dp))
                 .background(if (visual.category == FileCategory.FOLDER) colors.accentSoft else colors.surface),
             contentAlignment = Alignment.Center,
         ) {
@@ -658,13 +659,13 @@ private fun LocalRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(0.dp))
             .combinedClickable(onClick = onClick, onLongClick = onMore)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)),
+            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(0.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (visual.thumbnail) {
@@ -672,7 +673,7 @@ private fun LocalRow(
                     model = ImageRequest.Builder(context).data(File(entry.path)).crossfade(true).build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)),
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)),
                 )
             } else {
                 FileBadge(visual = visual, size = 40.dp)

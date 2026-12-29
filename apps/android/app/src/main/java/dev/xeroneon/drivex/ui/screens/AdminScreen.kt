@@ -59,6 +59,7 @@ import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.TextInputDialog
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 private fun quotaGb(bytes: Long): String = ShareRules.bytesToGbText(bytes)
@@ -150,7 +151,7 @@ fun AdminScreen(controller: DriveXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -247,7 +248,7 @@ fun AdminScreen(controller: DriveXController) {
                     item(key = "users-title") { AdminSectionTitle("Users & quotas") }
                     items(users.orEmpty(), key = { it.id }) { user ->
                         val isSelf = user.id == session.me.user.id
-                        val shape = RoundedCornerShape(14.dp)
+                        val shape = RoundedCornerShape(0.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -488,7 +489,7 @@ fun AdminScreen(controller: DriveXController) {
 @Composable
 private fun AdminBackupCard(busy: Boolean, onDownload: () -> Unit) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -670,7 +671,7 @@ private fun ServerSettingsCard(
     onToggleSignup: () -> Unit,
 ) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -724,7 +725,7 @@ private fun SettingLine(label: String, value: String, enabled: Boolean, onEdit: 
 @Composable
 private fun AuditRow(entry: AuditEntry) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()

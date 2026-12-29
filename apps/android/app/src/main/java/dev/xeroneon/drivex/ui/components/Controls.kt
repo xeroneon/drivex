@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardActions
 import dev.xeroneon.drivex.data.ApiResult
+import dev.xeroneon.drivex.ui.theme.DxCut
+import dev.xeroneon.drivex.ui.theme.DxCutSmall
 import dev.xeroneon.drivex.ui.theme.LocalDx
 import kotlinx.coroutines.launch
 
@@ -73,7 +75,7 @@ fun DxTextField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Next),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
         visualTransformation = visualTransformation,
-        shape = RoundedCornerShape(12.dp),
+        shape = DxCutSmall,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
@@ -109,7 +111,7 @@ fun DxDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceRaised,
-        shape = RoundedCornerShape(20.dp),
+        shape = DxCut,
         title = { Text(title, style = MaterialTheme.typography.titleLarge, color = colors.text) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content() } },
         confirmButton = {
@@ -240,7 +242,7 @@ fun ConfirmDialog(
 @Composable
 fun DangerButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = DxCutSmall
     Box(
         modifier = modifier
             .background(colors.dangerSoft, shape)
@@ -261,7 +263,7 @@ fun SheetAction(
     onClick: () -> Unit,
 ) {
     val colors = LocalDx.current
-    val rowShape = RoundedCornerShape(12.dp)
+    val rowShape = DxCutSmall
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -287,7 +289,7 @@ fun SheetAction(
 @Composable
 fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = DxCut
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -355,7 +357,7 @@ fun AutofillTextField(
     onView: ((android.widget.EditText) -> Unit)? = null,
 ) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = DxCutSmall
     var focused by remember { mutableStateOf(false) }
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)

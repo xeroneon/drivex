@@ -52,6 +52,7 @@ import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 @Composable
@@ -89,7 +90,7 @@ fun MoveScreen(controller: DriveXController, nodeIds: List<String>, sourceFolder
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -123,7 +124,7 @@ fun MoveScreen(controller: DriveXController, nodeIds: List<String>, sourceFolder
                     fontSize = if (isLast) 15.sp else 13.sp,
                     maxLines = 1,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(0.dp))
                         .clickable(enabled = !isLast) { pickerFolderId = crumb.id }
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                 )
@@ -158,7 +159,7 @@ fun MoveScreen(controller: DriveXController, nodeIds: List<String>, sourceFolder
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(0.dp))
                                 .clickable { pickerFolderId = child.id }
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,

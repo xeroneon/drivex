@@ -54,6 +54,7 @@ import dev.xeroneon.drivex.ui.components.MessageState
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 private fun roleLabel(role: String): String = when (role) {
@@ -95,7 +96,7 @@ fun SharedScreen(controller: DriveXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(
@@ -176,7 +177,7 @@ private fun SharedRow(
     val colors = LocalDx.current
     val context = LocalContext.current
     val visual = remember(item.kind, item.mime, item.name) { FileVisuals.of(item.kind, item.mime, item.name) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -199,7 +200,7 @@ private fun SharedRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)),
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(0.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (visual.thumbnail && visual.category != FileCategory.FOLDER) {
@@ -207,7 +208,7 @@ private fun SharedRow(
                         model = ImageRequest.Builder(context).data(imageUrl).crossfade(true).build(),
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(11.dp)),
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp)),
                     )
                 } else {
                     FileBadge(visual = visual, size = 40.dp)
@@ -255,7 +256,7 @@ private fun SharedRow(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(0.dp))
                     .clickable(onClick = onDetails)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )

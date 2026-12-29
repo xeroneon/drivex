@@ -47,6 +47,7 @@ import dev.xeroneon.drivex.ui.components.DxTopBar
 import dev.xeroneon.drivex.ui.components.FileBadge
 import dev.xeroneon.drivex.ui.components.PillButton
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
 private fun actionLabel(action: String): String = when (action) {
@@ -119,7 +120,7 @@ fun NodeDetailsScreen(controller: DriveXController, initial: NodeSummary) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .dxField(colors)
             .statusBarsPadding(),
     ) {
         DxTopBar(title = "Details", onBack = { controller.back() })
@@ -131,7 +132,7 @@ fun NodeDetailsScreen(controller: DriveXController, initial: NodeSummary) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val shape = RoundedCornerShape(16.dp)
+            val shape = RoundedCornerShape(0.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -332,7 +333,7 @@ private fun MetaRow(label: String, value: String) {
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     val colors = LocalDx.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
