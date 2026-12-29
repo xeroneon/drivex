@@ -19,7 +19,7 @@ DriveX is a complete personal/family file cloud: a web app and installable PWA, 
 Kotlin/Compose Android app, WebDAV and a documented REST API — backed by a single SQLite
 database and a content-addressed blob store on your own disk.
 
-**Current release:** v1.16.0 (Android client v1.17.0)
+**Current release:** v1.16.0 (Android client v1.18.0)
 
 ## Features
 

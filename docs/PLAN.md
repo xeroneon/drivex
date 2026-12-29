@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity shipped 2026-12-28 (Android v1.17.0)** · **Dark theme (Carbon) + appearance toggle built 2026-12-29** (live at https://drive.xeroneon.dev on Tower; Android v1.17.0 on `xeroneon/drivex-releases`, release 236/asset 211)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity shipped 2026-12-28 (Android v1.17.0)** · **Dark theme (Carbon) + appearance toggle shipped 2026-12-29 (Android v1.18.0)** (live at https://drive.xeroneon.dev on Tower; Android v1.17.0 on `xeroneon/drivex-releases`, release 236/asset 211)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -1336,5 +1336,12 @@ sheet-stack mark.
   explicit Paper/Carbon persist across reload and update `theme-color`; light theme computed
   values unchanged. Android: `assembleDebug` + `testDebugUnitTest` green, emulator (mailx-test
   API 34) Carbon drive/drawer/settings/Auth screenshots reviewed; wedge full lime, controls
-  readable, drawer/splash clean, Appearance equal-width buttons. Release/deploy not yet run
-  (v1.17.0 is current live; this will be v1.18.0).
+  readable, drawer/splash clean, Appearance equal-width buttons. Release APK v1.18.0
+  (versionCode 11800, 9,731,906 B, SHA-256
+  `c05bd5dc712de255cd20833e75d92bde8e4aee0ff48094cbfb2c99493d484a5d`, same cert) published
+  to `xeroneon/drivex-releases` as release **240**/asset **214**
+  (`drivex-native-v1.18.0.apk`, downloaded copy SHA-verified). Web live on Tower
+  (`drivex:local` rebuilt, api/web recreated with `api.env`/`web.env`; bundles
+  `paper-signal-BR1fXQHM.css` + `paper-signal-dark-DWJxFxxi.css` + `tokens-DmYQYpZH.css`
+  with `--dx-paper:#11120e`; pre-paint `drivex-theme` script present; `/api/v1/health` ok,
+  `/login` 200, `/api/v1/auth/me` 401).

@@ -121,4 +121,5 @@ for the brand rules and [DESIGN.md](../DESIGN.md) for the design system.
 | Tag | APK SHA-256 | Notes |
 |---|---|---|
 | `android-v1.17.0` | `00ae16ab3a0ebc253be862db0689bcbb263d69e39c64dd94e17bbb11a2641db7` | Paper Signal theme (web + Android, same family as MailX), new icon, drawer auto-open fix; 9,731,906 B, versionCode 11700; Forgejo release 236/asset 211 |
+| `android-v1.18.0` | `c05bd5dc712de255cd20833e75d92bde8e4aee0ff48094cbfb2c99493d484a5d` | Paper Signal Carbon (dark) theme + System/Paper/Carbon appearance toggle; 9,731,906 B, versionCode 11800; Forgejo release 240/asset 214 |
 
