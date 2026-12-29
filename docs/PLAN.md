@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity built 2026-12-28 (Android v1.17.0 APK ready)** (local/emulator verified; deploy + release publish pending)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity shipped 2026-12-28 (Android v1.17.0)** (live at https://drive.xeroneon.dev on Tower; Android v1.17.0 on `xeroneon/drivex-releases`, release 236/asset 211)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -1292,5 +1292,8 @@ sheet-stack mark.
   self-hosted fonts. Browser QA at 1440×1000 + 390×844 with seeded folders/files: auth,
   grid/list, mobile; computed Archivo body. Android compile + 43 JVM tests + emulator
   (mailx-test API 34) drive/drawer screenshots reviewed; system bars corrected. Release
-  APK v1.17.0 rebuilt with the Paper Signal icon/theme and verified locally (badging/cert/
-  SHA `00ae16ab…1db7`, 9,731,906 B); web deploy and release upload were not yet run.
+  APK v1.17.0 built with the Paper Signal icon/theme and verified (badging/cert/SHA
+  `00ae16ab…1db7`, 9,731,906 B), published to `xeroneon/drivex-releases` as release
+  236/asset 211 (`drivex-native-v1.17.0.apk`); downloaded copy SHA-verified. Web deployed
+  live on Tower (Paper Signal bundles `paper-signal-Cihs-sBd.css` + `tokens-CO9IkNlD.css`,
+  `/api/v1/health` ok, `/login` 200, `/auth/me` 401).
