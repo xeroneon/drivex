@@ -1,13 +1,19 @@
 /* DriveX service worker — offline shell + static asset cache. */
-const CACHE = 'drivex-shell-v3'
+const CACHE = 'drivex-shell-v5'
 const SHELL = [
   '/offline.html',
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
-  '/fonts/InterVariable.woff2',
+  '/fonts/archivo-var.woff2',
+  '/fonts/anton.woff2',
+  '/fonts/plex-mono-400.woff2',
+  '/fonts/plex-mono-500.woff2',
+  '/fonts/plex-mono-600.woff2',
 ]
 
 self.addEventListener('install', (event) => {

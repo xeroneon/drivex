@@ -13,7 +13,7 @@ export function SplashScreen({
   return (
     <div className="dx-splash" role="status" aria-live="polite">
       <div className="dx-splash-inner">
-        <Logo size={40} />
+        <Logo size={48} />
         {error ? (
           <>
             <p className="dx-splash-title">Cannot reach DriveX</p>

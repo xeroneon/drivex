@@ -10,31 +10,19 @@ export function Logo({ size = 28 }: { size?: number }) {
       className="dx-logo"
     >
       <defs>
-        <linearGradient id="dx-logo-gradient" x1="3" y1="2" x2="29" y2="31" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#a5abfb" />
-          <stop offset="0.55" stopColor="#6366f1" />
-          <stop offset="1" stopColor="#4f46e5" />
-        </linearGradient>
-        <linearGradient id="dx-logo-cloud" x1="16" y1="7" x2="16" y2="25" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ffffff" />
-          <stop offset="1" stopColor="#e2e5ff" />
-        </linearGradient>
+      <clipPath id="dx-logo-tile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z"/></clipPath>
       </defs>
-      <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#dx-logo-gradient)" />
-      <rect
-        x="1.6"
-        y="1.6"
-        width="28.8"
-        height="28.8"
-        rx="8.4"
-        stroke="rgba(255,255,255,0.28)"
-        strokeWidth="1.2"
-      />
-      {/* DriveX cloud mark — geometry shared with docs/icon-concepts/generate.py and the Android icon. */}
-      <g fill="url(#dx-logo-cloud)">
-        <rect x="5" y="15.3125" width="22" height="9.1667" rx="4.5833" />
-        <circle cx="19.2083" cy="14.3958" r="6.875" />
-        <circle cx="11.1875" cy="16.6875" r="4.8125" />
+      <g clipPath="url(#dx-logo-tile)">
+      <g transform="scale(0.2963)">
+      <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+      <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+      <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+      <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+      <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" strokeOpacity="0.85" strokeWidth="2.4"/>
+      <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" strokeWidth="1.2"/>
+      <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+      </g>
+      </g>
       </g>
     </svg>
   )

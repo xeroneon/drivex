@@ -4,6 +4,7 @@ import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanst
 import tokensCss from '@drivex/ui/tokens.css?url'
 import type * as React from 'react'
 import appCss from '~/styles/app.css?url'
+import paperSignalCss from '~/styles/paper-signal.css?url'
 import { PwaEffects } from '~/components/PwaInstall'
 
 export const Route = createRootRouteWithContext<{
@@ -13,8 +14,7 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      { name: 'theme-color', content: '#09090d', media: '(prefers-color-scheme: dark)' },
-      { name: 'theme-color', content: '#f4f5f9', media: '(prefers-color-scheme: light)' },
+      { name: 'theme-color', content: '#f0efe8' },
       { title: 'DriveX' },
       { name: 'description', content: 'Your own private file drive.' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
@@ -22,10 +22,15 @@ export const Route = createRootRouteWithContext<{
       { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
     ],
     links: [
-      { rel: 'preload', href: '/fonts/InterVariable.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+      { rel: 'preload', href: '/fonts/archivo-var.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+      { rel: 'preload', href: '/fonts/anton.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
+      { rel: 'preload', href: '/fonts/plex-mono-500.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: tokensCss },
       { rel: 'stylesheet', href: appCss },
+      { rel: 'stylesheet', href: paperSignalCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+      { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
     ],

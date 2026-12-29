@@ -25,7 +25,7 @@ export function initPwa(): void {
     notify()
   })
   if ('serviceWorker' in navigator) {
-    void navigator.serviceWorker.register('/sw.js?v=2').catch(() => {
+    void navigator.serviceWorker.register('/sw.js?v=4').catch(() => {
       // PWA support is best-effort; the app works without it.
     })
   }

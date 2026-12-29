@@ -168,7 +168,7 @@ export function AuthScreen() {
     <div className="dx-auth">
       <div className="dx-auth-shell">
         <div className="dx-auth-brand">
-          <Logo size={42} />
+          <Logo size={48} />
           <span className="dx-auth-wordmark">DriveX</span>
         </div>
 
