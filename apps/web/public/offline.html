@@ -6,36 +6,113 @@
     <meta name="theme-color" content="#f0efe8" />
     <title>Offline — DriveX</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var p = localStorage.getItem('drivex-theme')
+          if (p !== 'light' && p !== 'dark' && p !== 'system') p = 'system'
+          var d = p === 'dark' || (p === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.dataset.theme = d ? 'dark' : 'light'
+          document.documentElement.style.colorScheme = d ? 'dark' : 'light'
+          var m = document.querySelector('meta[name="theme-color"]')
+          if (m) m.setAttribute('content', d ? '#11120e' : '#f0efe8')
+        } catch (e) {}
+      })()
+    </script>
+    <style>
+      :root {
+        --paper: #f0efe8;
+        --ink: #0a0b09;
+        --muted: rgba(10, 11, 9, 0.7);
+        --card-border: rgba(255, 255, 255, 0.82);
+        --card-bg: linear-gradient(145deg, rgba(251, 250, 244, 0.9), rgba(251, 250, 244, 0.6));
+        --card-shadow: 0 34px 70px rgba(10, 11, 9, 0.28);
+        --btn-bg: #0a0b09;
+        --btn-fg: #c8ff14;
+      }
+      :root[data-theme='dark'] {
+        --paper: #11120e;
+        --ink: #f2f0e7;
+        --muted: rgba(242, 240, 231, 0.78);
+        --card-border: rgba(242, 240, 231, 0.18);
+        --card-bg: linear-gradient(145deg, rgba(27, 30, 23, 0.94), rgba(19, 21, 16, 0.88));
+        --card-shadow: 0 34px 70px rgba(0, 0, 0, 0.55);
+        --btn-bg: #c8ff14;
+        --btn-fg: #0a0b09;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: 'Archivo', 'Helvetica Neue', Arial, system-ui, sans-serif;
+        box-sizing: border-box;
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        padding: 30px 28px 26px;
+        border: 1px solid var(--card-border);
+        border-radius: 22px;
+        background: var(--card-bg);
+        text-align: center;
+        box-shadow: var(--card-shadow);
+      }
+      h1 {
+        font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+        font-size: 28px;
+        font-weight: 900;
+        letter-spacing: -0.04em;
+        text-transform: uppercase;
+        margin: 18px 0 8px;
+      }
+      p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.55;
+        margin: 0 0 20px;
+      }
+      button {
+        padding: 10px 18px;
+        border-radius: 0;
+        border: 1px solid var(--btn-bg);
+        background: var(--btn-bg);
+        color: var(--btn-fg);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
   </head>
-  <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f0efe8;color:#0a0b09;font-family:'Archivo','Helvetica Neue',Arial,system-ui,sans-serif;box-sizing:border-box">
-    <div style="max-width:420px;width:100%;padding:30px 28px 26px;border-radius:3px;border:1px solid rgba(255,255,255,.82);border-radius:22px;background:linear-gradient(145deg,rgba(251,250,244,.9),rgba(251,250,244,.6));text-align:center;box-shadow:0 34px 70px rgba(10,11,9,.28)">
+  <body>
+    <div class="card">
       <svg width="56" height="56" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="display:inline-block">
         <defs>
-          <clipPath id="offlineTile"><rect width="32" height="32" rx="6" /></clipPath>
+          <clipPath id="offlineTile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z" /></clipPath>
         </defs>
         <g clip-path="url(#offlineTile)">
-          <rect width="32" height="32" fill="#f0efe8" />
-          <g stroke="#ffffff" stroke-opacity=".08" stroke-width=".6">
-            <path d="M4.5 0V32M9 0V32M13.5 0V32M18 0V32M22.5 0V32M27 0V32" />
-            <path d="M0 4.5H32M0 9H32M0 13.5H32M0 18H32M0 22.5H32M0 27H32" />
+          <g transform="scale(0.2963)">
+            <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8" />
+            <path d="M108,0 V108 H0 Z" fill="#C8FF14" />
+            <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+              <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09" />
+              <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4" />
+              <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2" />
+              <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4" />
+            </g>
           </g>
-          <rect x="7.25" y="5.5" width="14.5" height="16.5" rx=".7" fill="none" stroke="#fbfaf4" stroke-opacity=".55" stroke-width="1.3" />
-          <rect x="12.75" y="6.25" width="6" height="4.5" rx=".6" fill="#c8ff14" />
-          <rect x="10.5" y="9.5" width="15" height="17" rx=".8" fill="#fbfaf4" />
         </g>
-        <rect x=".6" y=".6" width="30.8" height="30.8" rx="5.5" fill="none" stroke="#fbfaf4" stroke-opacity=".22" stroke-width="1" />
       </svg>
-      <h1 style="font-family:'Archivo','Helvetica Neue',Arial,sans-serif;font-size:28px;font-weight:900;letter-spacing:-.04em;text-transform:uppercase;margin:18px 0 8px">You&apos;re offline</h1>
-      <p style="color:rgba(10,11,9,.7);font-size:14px;line-height:1.55;margin:0 0 20px">
+      <h1>You&apos;re offline</h1>
+      <p>
         DriveX can&apos;t reach your server right now. Your files are safe on the server — reconnect and try again.
       </p>
-      <button
-        type="button"
-        onclick="window.location.reload()"
-        style="padding:10px 18px;border-radius:2px;border:1px solid #0a0b09;background:#0a0b09;color:#c8ff14;font-size:14px;font-weight:600;cursor:pointer"
-      >
-        Try again
-      </button>
+      <button type="button" onclick="window.location.reload()">Try again</button>
     </div>
   </body>
 </html>

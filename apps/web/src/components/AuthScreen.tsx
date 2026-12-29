@@ -12,6 +12,7 @@ import {
 } from '~/lib/api'
 import { AUTH_QUERY_KEY, useMe } from '~/hooks/useAuth'
 import { Logo } from './Logo'
+import { ThemeToggle } from './ThemeToggle'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 type Mode = 'login' | 'signup' | 'forgot'
@@ -166,6 +167,7 @@ export function AuthScreen() {
 
   return (
     <div className="dx-auth">
+      <ThemeToggle className="dx-auth-theme" />
       <div className="dx-auth-shell">
         <div className="dx-auth-brand">
           <Logo size={48} />

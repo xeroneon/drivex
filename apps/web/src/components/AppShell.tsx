@@ -8,6 +8,9 @@ import { NotificationsBell } from './NotificationsBell'
 import { InstallAppButton } from './PwaInstall'
 import { ShellContext, type FolderActions } from './ShellContext'
 import { StorageModal } from './StorageModal'
+import { ThemeToggle } from './ThemeToggle'
+import { useToast } from './Toast'
+import type { ThemePref } from '~/lib/theme'
 import { UploadTray } from './UploadTray'
 import {
   ChevronRightIcon,
@@ -35,6 +38,7 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
     rootDrive ? [{ id: rootDrive.rootNodeId, name: rootDrive.name }] : [],
   )
   const logout = useLogout()
+  const toast = useToast()
   const user = me.user
   const closeNav = () => setNavOpen(false)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -289,6 +293,17 @@ export function AppShell({ me, children }: { me: MeData; children: ReactNode }) 
             </nav>
             <div className="dx-topbar-right">
               <NotificationsBell />
+              <ThemeToggle
+                onChange={(pref: ThemePref) =>
+                  toast(
+                    pref === 'system'
+                      ? 'Appearance · System'
+                      : pref === 'dark'
+                        ? 'Appearance · Carbon'
+                        : 'Appearance · Paper',
+                  )
+                }
+              />
               {!onSearch ? (
                 <Link
                   to="/search"

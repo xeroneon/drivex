@@ -2241,3 +2241,77 @@ select.dx-select {
     opacity: 0.2;
   }
 }
+
+/* ── Theme switch (System / Paper / Carbon) ──────────────────────────────── */
+
+.dx-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--dx-border-strong);
+  border-radius: 0;
+  background: var(--dx-input-bg);
+}
+
+.dx-theme-seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dx-text-muted);
+  font-family: var(--dx-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dx-fast) var(--dx-ease),
+    color var(--dx-fast) var(--dx-ease);
+}
+
+.dx-theme-seg svg {
+  flex: none;
+  color: currentColor;
+}
+
+.dx-theme-seg:hover {
+  color: var(--dx-ink);
+}
+
+.dx-theme-seg.is-active,
+.dx-theme-seg.is-active:hover {
+  background: var(--dx-ink);
+  color: var(--dx-paper-hi);
+}
+
+.dx-auth-theme {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 5;
+}
+
+@media (max-width: 760px) {
+  .dx-theme-toggle {
+    height: 34px;
+  }
+
+  .dx-theme-seg {
+    height: 28px;
+    padding: 0 7px;
+  }
+
+  .dx-theme-seg .dx-theme-seg-label {
+    display: none;
+  }
+}

@@ -5,7 +5,9 @@ import tokensCss from '@drivex/ui/tokens.css?url'
 import type * as React from 'react'
 import appCss from '~/styles/app.css?url'
 import paperSignalCss from '~/styles/paper-signal.css?url'
+import paperSignalDarkCss from '~/styles/paper-signal-dark.css?url'
 import { PwaEffects } from '~/components/PwaInstall'
+import { initThemeScript } from '~/lib/theme'
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -28,6 +30,7 @@ export const Route = createRootRouteWithContext<{
       { rel: 'stylesheet', href: tokensCss },
       { rel: 'stylesheet', href: appCss },
       { rel: 'stylesheet', href: paperSignalCss },
+      { rel: 'stylesheet', href: paperSignalDarkCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
       { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
       { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
@@ -48,9 +51,10 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: initThemeScript }} />
       </head>
       <body>
         <PwaEffects />

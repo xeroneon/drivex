@@ -1,5 +1,5 @@
 /* DriveX service worker — offline shell + static asset cache. */
-const CACHE = 'drivex-shell-v5'
+const CACHE = 'drivex-shell-v6'
 const SHELL = [
   '/offline.html',
   '/manifest.webmanifest',
