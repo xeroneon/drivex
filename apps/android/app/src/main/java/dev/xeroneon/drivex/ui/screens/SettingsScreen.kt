@@ -58,6 +58,7 @@ import dev.xeroneon.drivex.ui.components.SettingsCard
 import dev.xeroneon.drivex.ui.components.StatusPill
 import dev.xeroneon.drivex.ui.components.StorageMeter
 import dev.xeroneon.drivex.ui.theme.LocalDx
+import dev.xeroneon.drivex.ui.theme.ThemeMode
 import dev.xeroneon.drivex.ui.theme.dxField
 import kotlinx.coroutines.launch
 
@@ -575,6 +576,32 @@ fun SettingsScreen(controller: DriveXController) {
                                     twoFactorBusy = false
                                 }
                             },
+                        )
+                    }
+                }
+            }
+
+            SettingsCard {
+                Text("Appearance", color = colors.textMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "System follows your device. Paper is the warm light theme; Carbon is the dark carbon-paper theme with the same acid-lime signal.",
+                    color = colors.textSubtle,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        ThemeMode.SYSTEM to "System",
+                        ThemeMode.LIGHT to "Paper",
+                        ThemeMode.DARK to "Carbon",
+                    ).forEach { (mode, label) ->
+                        PillButton(
+                            label = label,
+                            onClick = { controller.updateThemeMode(mode) },
+                            primary = controller.themeMode == mode,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }

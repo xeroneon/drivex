@@ -608,7 +608,7 @@ private fun LocalCard(
                 .fillMaxWidth()
                 .aspectRatio(1.3f)
                 .clip(RoundedCornerShape(0.dp))
-                .background(if (visual.category == FileCategory.FOLDER) colors.accentSoft else colors.surface),
+                .background(if (visual.category == FileCategory.FOLDER && !colors.dark) colors.accentSoft else colors.surface),
             contentAlignment = Alignment.Center,
         ) {
             if (visual.thumbnail) {

@@ -2,6 +2,7 @@ package dev.xeroneon.drivex.ui
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import dev.xeroneon.drivex.DriveXApplication
 import dev.xeroneon.drivex.domain.Screen
 import dev.xeroneon.drivex.ui.components.DriveXDrawer
@@ -61,6 +63,15 @@ fun DriveXApp(controller: DriveXController) {
     DriveXTheme(mode = controller.themeMode) {
         val colors = LocalDx.current
         val context = LocalContext.current
+        val activity = context as? ComponentActivity
+        LaunchedEffect(colors.dark) {
+            activity?.let { act ->
+                WindowCompat.getInsetsController(act.window, act.window.decorView).apply {
+                    isAppearanceLightStatusBars = !colors.dark
+                    isAppearanceLightNavigationBars = !colors.dark
+                }
+            }
+        }
         val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         val drawerState = rememberDrawerState(DrawerValue.Closed)
 

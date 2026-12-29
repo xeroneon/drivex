@@ -65,7 +65,7 @@ fun DriveXDrawer(controller: DriveXController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .dxField(colors)
+                .dxField(colors, wedge = !colors.dark)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 10.dp),

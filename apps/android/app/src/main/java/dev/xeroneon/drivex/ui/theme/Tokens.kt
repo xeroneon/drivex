@@ -4,6 +4,8 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,7 +58,7 @@ val DxLime = Color(0xFFC8FF14)
 val DxCut = CutCornerShape(topStart = 0.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 14.dp)
 val DxCutSmall = CutCornerShape(topStart = 0.dp, topEnd = 9.dp, bottomEnd = 0.dp, bottomStart = 9.dp)
 
-val DxBlueLine = DxColors(
+val DxPaperSignal = DxColors(
     dark = false,
     bg = DxPaper,
     surface = DxPaperHi,
@@ -82,10 +84,39 @@ val DxBlueLine = DxColors(
     overlay = Color(0x700A0B09),
 )
 
-val DxDark = DxBlueLine
-val DxLight = DxBlueLine
+/** Paper Signal — Carbon (dark): warm carbon paper, paper ink, full lime signal. */
+val DxCarbon = DxColors(
+    dark = true,
+    bg = Color(0xFF11120E),
+    surface = Color(0xFF1A1C16),
+    surfaceRaised = Color(0xFF20231B),
+    surfaceHover = Color(0xFF22251C),
+    card = Color(0xFF1A1C16),
+    border = Color(0x29F2F0E7),
+    borderStrong = Color(0x57F2F0E7),
+    borderFocus = DxLime,
+    text = Color(0xFFF2F0E7),
+    textMuted = Color(0xC7F2F0E7),
+    textSubtle = Color(0xA3F2F0E7),
+    accent = DxLime,
+    accentStrong = DxLime,
+    accentSoft = Color(0x29C8FF14),
+    accentFill = DxLime,
+    onAccent = DxInk,
+    danger = Color(0xFFFF8A7D),
+    dangerSoft = Color(0x29FF6A3D),
+    success = Color(0xFFB9F06A),
+    warning = Color(0xFFFFC857),
+    inputBg = Color(0xFF191B15),
+    overlay = Color(0xA6000000),
+)
 
-val LocalDx = staticCompositionLocalOf { DxBlueLine }
+// Legacy aliases kept for existing call sites.
+val DxBlueLine = DxPaperSignal
+val DxDark = DxCarbon
+val DxLight = DxPaperSignal
+
+val LocalDx = staticCompositionLocalOf { DxPaperSignal }
 
 enum class ThemeMode(val pref: String) {
     SYSTEM("system"),
@@ -118,9 +149,33 @@ val DxMono = FontFamily(
 
 @Composable
 fun DriveXTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    // Paper Signal is one fixed scheme; `mode` is accepted for call-site compatibility.
-    val colors = DxBlueLine
-    val scheme = lightColorScheme(
+    val dark = when (mode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val colors = if (dark) DxCarbon else DxPaperSignal
+    val scheme = if (dark) darkColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.accentSoft,
+        onPrimaryContainer = colors.text,
+        background = colors.bg,
+        onBackground = colors.text,
+        surface = colors.surface,
+        onSurface = colors.text,
+        surfaceVariant = colors.surfaceRaised,
+        onSurfaceVariant = colors.textMuted,
+        outline = colors.borderStrong,
+        outlineVariant = colors.border,
+        error = colors.danger,
+        onError = Color(0xFF0A0B09),
+        surfaceContainer = colors.surface,
+        surfaceContainerLow = colors.surface,
+        surfaceContainerLowest = colors.bg,
+        surfaceContainerHigh = colors.surfaceRaised,
+        surfaceContainerHighest = colors.surfaceHover,
+    ) else lightColorScheme(
         primary = colors.accent,
         onPrimary = colors.onAccent,
         primaryContainer = colors.accentSoft,

@@ -111,7 +111,20 @@ fun LogoMark(size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-fun categoryColor(category: FileCategory, dark: Boolean): Color = when (category) {
+fun categoryColor(category: FileCategory, dark: Boolean): Color = if (dark) when (category) {
+    FileCategory.FOLDER -> Color(0xFFC8FF14)
+    FileCategory.IMAGE -> Color(0xFF263C45)
+    FileCategory.PDF -> Color(0xFF4A2A22)
+    FileCategory.DOC -> Color(0xFF2A314A)
+    FileCategory.SHEET -> Color(0xFF2A3D25)
+    FileCategory.SLIDE -> Color(0xFF4A3E24)
+    FileCategory.TEXT -> Color(0xFF2E3028)
+    FileCategory.CODE -> Color(0xFF3A2D4A)
+    FileCategory.AUDIO -> Color(0xFF472B37)
+    FileCategory.VIDEO -> Color(0xFF4A3226)
+    FileCategory.ARCHIVE -> Color(0xFF443A24)
+    FileCategory.OTHER -> Color(0xFF2A2C25)
+} else when (category) {
     FileCategory.FOLDER -> Color(0xFFC8FF14)
     FileCategory.IMAGE -> Color(0xFFD9F2FB)
     FileCategory.PDF -> Color(0xFFF7D9CF)
@@ -150,22 +163,27 @@ fun FolderGlyph(modifier: Modifier = Modifier, tint: Color = LocalDx.current.acc
 /** Category-washed tile with an ink badge (PDF, XLS, IMG, …). */
 @Composable
 fun FileBadge(visual: FileVisual, size: Dp, modifier: Modifier = Modifier) {
-    val wash = categoryColor(visual.category, false)
+    val colors = LocalDx.current
+    val dark = colors.dark
+    val wash = categoryColor(visual.category, dark)
+    val isFolder = visual.category == FileCategory.FOLDER
+    val fg = if (!dark || isFolder) Color(0xFF0A0B09) else colors.text
+    val borderColor = if (!dark || isFolder) Color(0xFF0A0B09) else colors.borderStrong
     val shape = RoundedCornerShape(0.dp)
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
             .background(wash)
-            .border(1.dp, Color(0xFF0A0B09), shape),
+            .border(1.dp, borderColor, shape),
         contentAlignment = Alignment.Center,
     ) {
-        if (visual.category == FileCategory.FOLDER) {
+        if (isFolder) {
             FolderGlyph(modifier = Modifier.size(size * 0.56f), tint = Color(0xFF0A0B09))
         } else {
             Text(
                 text = visual.badge,
-                color = Color(0xFF0A0B09),
+                color = fg,
                 fontWeight = FontWeight.Bold,
                 fontFamily = DxMono,
                 fontSize = (size.value * 0.24f).sp,

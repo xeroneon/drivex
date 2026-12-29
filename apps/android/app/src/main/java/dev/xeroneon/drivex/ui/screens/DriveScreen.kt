@@ -340,7 +340,12 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             }
             Spacer(Modifier.weight(1f))
             Box {
-                TextButton(onClick = { sortMenu = true }) {
+                TextButton(
+                    onClick = { sortMenu = true },
+                    modifier = Modifier
+                        .clip(DxCutSmall)
+                        .background(if (colors.dark) colors.surface else Color.Transparent),
+                ) {
                     Text(
                         sortLabel(sortField),
                         color = colors.textMuted,
@@ -387,14 +392,22 @@ fun DriveScreen(controller: DriveXController, folderId: String) {
             }
             IconButton(
                 onClick = { gridMode = !gridMode },
-                modifier = Modifier.semantics {
-                    contentDescription = if (gridMode) "Switch to list view" else "Switch to grid view"
-                },
+                modifier = Modifier
+                    .clip(DxCutSmall)
+                    .background(if (colors.dark) colors.surface else Color.Transparent)
+                    .semantics {
+                        contentDescription = if (gridMode) "Switch to list view" else "Switch to grid view"
+                    },
             ) {
-                if (gridMode) GridGlyph(tint = colors.textMuted) else ListGlyph(tint = colors.textMuted)
+                if (gridMode) GridGlyph(tint = if (colors.dark) colors.text else colors.textMuted) else ListGlyph(tint = if (colors.dark) colors.text else colors.textMuted)
             }
-            IconButton(onClick = { scope.launch { controller.refreshFolder(folderId) } }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = colors.textMuted)
+            IconButton(
+                onClick = { scope.launch { controller.refreshFolder(folderId) } },
+                modifier = Modifier
+                    .clip(DxCutSmall)
+                    .background(if (colors.dark) colors.surface else Color.Transparent),
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = if (colors.dark) colors.text else colors.textMuted)
             }
         }
 
@@ -867,7 +880,7 @@ private fun NodeCard(
                 .fillMaxWidth()
                 .aspectRatio(1.3f)
                 .clip(RoundedCornerShape(0.dp))
-                .background(if (visual.category == FileCategory.FOLDER) colors.accentSoft else colors.surface),
+                .background(if (visual.category == FileCategory.FOLDER && !colors.dark) colors.accentSoft else colors.surface),
             contentAlignment = Alignment.Center,
         ) {
             if (visual.thumbnail) {

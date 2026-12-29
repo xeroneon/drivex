@@ -535,7 +535,7 @@ fun SplashBox(label: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .dxField(colors)
+            .dxField(colors, wedge = !colors.dark)
             .statusBarsPadding()
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
