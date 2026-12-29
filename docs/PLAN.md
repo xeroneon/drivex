@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity shipped 2026-12-28 (Android v1.17.0)** (live at https://drive.xeroneon.dev on Tower; Android v1.17.0 on `xeroneon/drivex-releases`, release 236/asset 211)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity shipped 2026-12-28 (Android v1.17.0)** · **Dark theme (Carbon) + appearance toggle built 2026-12-29** (live at https://drive.xeroneon.dev on Tower; Android v1.17.0 on `xeroneon/drivex-releases`, release 236/asset 211)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -1297,3 +1297,44 @@ sheet-stack mark.
   236/asset 211 (`drivex-native-v1.17.0.apk`); downloaded copy SHA-verified. Web deployed
   live on Tower (Paper Signal bundles `paper-signal-Cihs-sBd.css` + `tokens-CO9IkNlD.css`,
   `/api/v1/health` ok, `/login` 200, `/auth/me` 401).
+
+
+---
+
+## 15. Paper Signal dark theme — Carbon + appearance toggle (2026-12-29)
+
+- **Direction:** Carbon is Paper Signal's night shift — warm carbon paper `#11120E` (never
+  blue-grey), carbon sheets `#1A1C16` / hover `#22251C`, warm paper ink `#F2F0E7` (muted 78%,
+  subtle 64%), alert `#FF6A3D`. The corner **lime wedge keeps full-strength `#C8FF14` in dark**
+  (user requirement — never dimmed). Active sidebar, primary buttons and filter tabs invert to
+  lime slabs with `#0A0B09` ink; selected cards/rows use lime hairline + lime-tinted plate.
+  Grain switches to soft-light; shadows deepen to black; cards keep a warm 1px border; file
+  glyphs use dark category washes; folders stay lime plates with ink glyph.
+- **Toggle UX:** System (default) / Paper / Carbon. Web: `lib/theme.ts` external store
+  (localStorage `drivex-theme`, `prefers-color-scheme` when System, `storage` events across
+  tabs, updates `<html data-theme>`, `color-scheme` and `theme-color`), pre-paint inline script
+  in `__root.tsx` (no flash, `suppressHydrationWarning`), `ThemeToggle` (Auto icon / Paper /
+  Carbon) in the AppShell topbar with toast confirmation and on the login screen. Controls
+  that can overlap the lime wedge sit on opaque dark plates (topbar, search, secondary
+  buttons, filter tabs, theme switch, all icon buttons) so warm text never sits on lime.
+  `paper-signal-dark.css` holds component overrides after `paper-signal.css`; tokens.css has
+  the `:root[data-theme="dark"]` Carbon block. Offline pages are theme-aware. SW cache v6
+  (`sw.js?v=5`). No dedicated web Settings page exists; topbar/login toggle covers the choice.
+- **Android:** `ui/theme/Tokens.kt` splits `DxPaperSignal` and `DxCarbon`; `DriveXTheme(mode)`
+  resolves `ThemeMode.SYSTEM` with `isSystemInDarkTheme()`, emits light/dark Material schemes
+  and `LocalDx`; `DriveXApp` sets status/nav bar icon appearance per resolved theme.
+  `dxField` keeps the full lime wedge but in dark clips it below the top bar/actions (and
+  drawer/splash suppress it so centered text and the lime active drawer row don't collide with
+  lime). `Glyphs.kt` dark category washes + ink badges; `DriveScreen` sort/grid/refresh
+  controls get dark plates; folder thumbnails use dark surface in Carbon; Settings →
+  Appearance card restored with equal-width System / Paper / Carbon buttons
+  (`controller.updateThemeMode`, persisted in `AppPrefs`).
+- **Verified:** `pnpm check` EXIT 0; TS tests all green (core 35, contract 33, db 18, web 12,
+  api 102 — 200 total); browser QA: Carbon grid/list/mobile/auth, contrast audit (auth 0 failures, drive
+  grid/list no real failures after row-head/skip-link fixes; auth labels 9.5:1 muted / 6.9:1
+  subtle, lime↔ink 16.7:1), System auto resolves dark from `prefers-color-scheme` on load,
+  explicit Paper/Carbon persist across reload and update `theme-color`; light theme computed
+  values unchanged. Android: `assembleDebug` + `testDebugUnitTest` green, emulator (mailx-test
+  API 34) Carbon drive/drawer/settings/Auth screenshots reviewed; wedge full lime, controls
+  readable, drawer/splash clean, Appearance equal-width buttons. Release/deploy not yet run
+  (v1.17.0 is current live; this will be v1.18.0).

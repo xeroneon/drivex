@@ -54,7 +54,7 @@ database and a content-addressed blob store on your own disk.
 
 ### Clients
 - **Web/PWA** (TanStack Start + React 19): installable progressive web app with offline shell.
-  Both clients wear the **Paper Signal** graphic-realism design system (same family as MailX) — see [docs/DESIGN.md](docs/DESIGN.md).
+  Both clients wear the **Paper Signal** graphic-realism design system (same family as MailX), with **Paper** (light) and **Carbon** (dark) themes plus a System option — toggle in the web topbar/login or Android **Settings → Appearance**. See [docs/DESIGN.md](docs/DESIGN.md).
 - **Android** (Kotlin + Jetpack Compose): native client with an instance-agnostic server setup,
   offline folder cache and queued writes, camera auto-upload, local device file browser/folder
   uploads, share target, uploads with progress notifications, previews, sharing, comments,
