@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="860" viewBox="0 0 1440 860" fill="none">
+  <defs>
+    <clipPath id="heroClip"><path d="M24,0 h60 a24,24 0 0 1 24,24 v60 a24,24 0 0 1 -24,24 h-60 a24,24 0 0 1 -24,-24 v-60 a24,24 0 0 1 24,-24 z"/></clipPath>
+    <clipPath id="circleClip"><circle cx="118" cy="118" r="118"/></clipPath>
+    <clipPath id="roundClip"><rect width="236" height="236" rx="44"/></clipPath>
+  </defs>
+  <rect width="1440" height="860" fill="#E7E4D8"/>
+  <text x="48" y="62" font-family="'Archivo', sans-serif" font-size="42" font-weight="900" letter-spacing="-1.5" fill="#0A0B09">DRIVEX — PAPER SIGNAL</text>
+  <text x="48" y="92" font-family="'IBM Plex Mono', monospace" font-size="13" fill="rgba(10,11,9,.65)">GRAPHIC REALISM · WARM PAPER · CARBON-INK CHAMFERED SLAB · LIME INDEX TAB</text>
+
+<g transform="translate(64 126) scale(2.185)"><g clip-path="url(#heroClip)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g></g>
+<text x="64" y="392" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">HERO TILE · 108 SAFE CIRCLE r=33</text>
+<g transform="translate(344 126)"><g clip-path="url(#circleClip)"><g transform="scale(2.185)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g></g></g>
+<text x="344" y="392" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">CIRCLE MASK</text>
+<g transform="translate(624 126)"><g clip-path="url(#roundClip)"><g transform="scale(2.185)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g></g></g>
+<text x="624" y="392" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">ROUNDED MASK</text>
+<text x="928" y="150" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">LADDER 96 / 72 / 54 / 40 / 32 / 24</text>
+<g transform="translate(928 168) scale(0.88889)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g>
+<g transform="translate(1036 168) scale(0.66667)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g>
+<g transform="translate(1120 168) scale(0.50000)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g>
+<g transform="translate(1186 168) scale(0.37037)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g>
+<g transform="translate(1238 168) scale(0.29630)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g>
+<g transform="translate(1282 168) scale(0.22222)">  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g></g>
+<text x="928" y="314" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">WEB MARK 64 / 40 / 24 / 16</text>
+<svg x="928" y="334" width="64" height="64" viewBox="0 0 32 32">  <defs>
+    <clipPath id="w-tile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z"/></clipPath>
+  </defs>
+  <g clip-path="url(#w-tile)">
+    <g transform="scale(0.2963)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+  </g>
+    </g>
+  </g></svg>
+<svg x="1010" y="334" width="40" height="40" viewBox="0 0 32 32">  <defs>
+    <clipPath id="w-tile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z"/></clipPath>
+  </defs>
+  <g clip-path="url(#w-tile)">
+    <g transform="scale(0.2963)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+  </g>
+    </g>
+  </g></svg>
+<svg x="1070" y="334" width="24" height="24" viewBox="0 0 32 32">  <defs>
+    <clipPath id="w-tile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z"/></clipPath>
+  </defs>
+  <g clip-path="url(#w-tile)">
+    <g transform="scale(0.2963)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+  </g>
+    </g>
+  </g></svg>
+<svg x="1112" y="334" width="16" height="16" viewBox="0 0 32 32">  <defs>
+    <clipPath id="w-tile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z"/></clipPath>
+  </defs>
+  <g clip-path="url(#w-tile)">
+    <g transform="scale(0.2963)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+  </g>
+    </g>
+  </g></svg>
+<text x="64" y="470" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">MONOCHROME (THEMED ICON LAYER)</text>
+<g transform="translate(64 492)"><rect width="200" height="150" rx="8" fill="#24263A"/><g transform="translate(46 21) scale(0.93)">    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="none" stroke="#FFFFFF" stroke-width="2.6"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#FFFFFF"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FFFFFF" stroke-width="2.4"/></g></g>
+<g transform="translate(284 492)"><rect width="200" height="150" rx="8" fill="#FBFAF4"/><g transform="translate(46 21) scale(0.93)">    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="none" stroke="#0A0B09" stroke-width="2.6"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#0A0B09" stroke-width="2.2"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#0A0B09"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#0A0B09" stroke-width="2.4"/></g></g>
+<text x="560" y="470" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">STATUS-BAR ICON 24dp</text>
+<g transform="translate(560 492)"><rect width="420" height="58" rx="10" fill="#0A0B09"/><g transform="translate(378 17)"><path d="M7.7,6.8 h6.6 a0.9,0.9 0 0 1 0.9,0.9 v7.8 a0.9,0.9 0 0 1 -0.9,0.9 h-6.6 a0.9,0.9 0 0 1 -0.9,-0.9 v-7.8 a0.9,0.9 0 0 1 0.9,-0.9 z" fill="none" stroke="#FFFFFF" stroke-width="1.3" opacity="0.8"/><path d="M11.7,6 h3.6 a0.5,0.5 0 0 1 0.5,0.5 v2.6 a0.5,0.5 0 0 1 -0.5,0.5 h-3.6 a0.5,0.5 0 0 1 -0.5,-0.5 v-2.6 a0.5,0.5 0 0 1 0.5,-0.5 z" fill="#FFFFFF"/><path d="M10.3,8.2 h7.2 a0.9,0.9 0 0 1 0.9,0.9 v8.6 a0.9,0.9 0 0 1 -0.9,0.9 h-7.2 a0.9,0.9 0 0 1 -0.9,-0.9 v-8.6 a0.9,0.9 0 0 1 0.9,-0.9 z" fill="#FFFFFF"/></g><text x="18" y="36" font-family="monospace" font-size="14" fill="#C8FF14">9:41</text></g>
+<g transform="translate(560 560)"><rect width="420" height="58" rx="10" fill="#FBFAF4"/><g transform="translate(378 17)"><path d="M7.7,6.8 h6.6 a0.9,0.9 0 0 1 0.9,0.9 v7.8 a0.9,0.9 0 0 1 -0.9,0.9 h-6.6 a0.9,0.9 0 0 1 -0.9,-0.9 v-7.8 a0.9,0.9 0 0 1 0.9,-0.9 z" fill="none" stroke="#0A0B09" stroke-width="1.3" opacity="0.8"/><path d="M11.7,6 h3.6 a0.5,0.5 0 0 1 0.5,0.5 v2.6 a0.5,0.5 0 0 1 -0.5,0.5 h-3.6 a0.5,0.5 0 0 1 -0.5,-0.5 v-2.6 a0.5,0.5 0 0 1 0.5,-0.5 z" fill="#0A0B09"/><path d="M10.3,8.2 h7.2 a0.9,0.9 0 0 1 0.9,0.9 v8.6 a0.9,0.9 0 0 1 -0.9,0.9 h-7.2 a0.9,0.9 0 0 1 -0.9,-0.9 v-8.6 a0.9,0.9 0 0 1 0.9,-0.9 z" fill="#0A0B09"/></g><text x="18" y="36" font-family="monospace" font-size="14" fill="#0A0B09">9:41</text></g>
+<text x="64" y="700" font-family="monospace" font-size="12" fill="rgba(10,11,9,.62)">PALETTE</text>
+<rect x="64" y="720" width="120" height="64" rx="4" fill="#F0EFE8" stroke="#0A0B09" stroke-opacity=".35"/>
+<text x="64" y="806" font-family="monospace" font-size="11" fill="#0A0B09">PAPER #F0EFE8</text>
+<rect x="214" y="720" width="120" height="64" rx="4" fill="#FBFAF4" stroke="#0A0B09" stroke-opacity=".35"/>
+<text x="214" y="806" font-family="monospace" font-size="11" fill="#0A0B09">PAPER HI #FBFAF4</text>
+<rect x="364" y="720" width="120" height="64" rx="4" fill="#0A0B09" stroke="#0A0B09" stroke-opacity=".35"/>
+<text x="364" y="806" font-family="monospace" font-size="11" fill="#0A0B09">INK #0A0B09</text>
+<rect x="514" y="720" width="120" height="64" rx="4" fill="#C8FF14" stroke="#0A0B09" stroke-opacity=".35"/>
+<text x="514" y="806" font-family="monospace" font-size="11" fill="#0A0B09">LIME #C8FF14</text>
+<text x="64" y="846" font-family="monospace" font-size="11" fill="rgba(10,11,9,.62)">ONE GEOMETRY SOURCE: docs/icon-concepts/generate.py → WEB FAVICON/PWA, ANDROID ADAPTIVE + STATUS, COMPOSE LogoMark.</text>
+</svg>

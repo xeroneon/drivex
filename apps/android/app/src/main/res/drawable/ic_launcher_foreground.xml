@@ -1,40 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DriveX launcher icon foreground: the cloud mark on the 108dp adaptive grid.
-     All ink sits inside the 66dp safe circle (centre 54,54 r=33). -->
+<!-- DriveX adaptive-icon foreground: carbon-ink chamfered slab with paper sheets
+     and lime index tab. Scaled x0.93 about the centre; inside safe circle r=33. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="54" android:startY="30"
-                android:endX="54" android:endY="72"
-                android:startColor="#FFFFFFFF"
-                android:endColor="#FFE2E5FF" />
-        </aapt:attr>
-    </path>
-    <path android:pathData="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="54" android:startY="30"
-                android:endX="54" android:endY="72"
-                android:startColor="#FFFFFFFF"
-                android:endColor="#FFE2E5FF" />
-        </aapt:attr>
-    </path>
-    <path android:pathData="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="54" android:startY="30"
-                android:endX="54" android:endY="72"
-                android:startColor="#FFFFFFFF"
-                android:endColor="#FFE2E5FF" />
-        </aapt:attr>
-    </path>
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.93" android:scaleY="0.93">
+        <path android:pathData="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" android:fillColor="#FF0A0B09"/>
+        <path android:pathData="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" android:fillColor="#00000000" android:strokeColor="#D8FBFAF4" android:strokeWidth="2.4"/>
+        <path android:pathData="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" android:fillColor="#FFC8FF14" android:strokeColor="#FF0A0B09" android:strokeWidth="1.2"/>
+        <path android:pathData="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" android:fillColor="#FFFBFAF4"/>
+        <path android:pathData="M44,48 H59 V50.4 H44 Z" android:fillColor="#F20A0B09"/>
+        <path android:pathData="M44,53 H54 V55.2 H44 Z" android:fillColor="#B20A0B09"/>
+    </group>
 </vector>

@@ -1,18 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
   <defs>
-    <linearGradient id="plate" x1="3" y1="2" x2="29" y2="31" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A5ABFB"/>
-      <stop offset=".55" stop-color="#6366F1"/>
-      <stop offset="1" stop-color="#4F46E5"/>
-    </linearGradient>
-    <linearGradient id="cloudFill" x1="16" y1="7" x2="16" y2="25" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#E2E5FF"/>
-    </linearGradient>
+    <clipPath id="w-tile"><path d="M6,0 h20 a6,6 0 0 1 6,6 v20 a6,6 0 0 1 -6,6 h-20 a6,6 0 0 1 -6,-6 v-20 a6,6 0 0 1 6,-6 z"/></clipPath>
   </defs>
-  <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#plate)"/>
-  <rect x="1.6" y="1.6" width="28.8" height="28.8" rx="8.4" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
-  <path d="M9.58,15.31 h12.83 a4.58,4.58 0 0 1 4.58,4.58 v0 a4.58,4.58 0 0 1 -4.58,4.58 h-12.83 a4.58,4.58 0 0 1 -4.58,-4.58 v0 a4.58,4.58 0 0 1 4.58,-4.58 z" fill="url(#cloudFill)"/>
-  <path d="M12.33,14.4 a6.88,6.88 0 1 0 13.75,0 a6.88,6.88 0 1 0 -13.75,0 z" fill="url(#cloudFill)"/>
-  <path d="M6.38,16.69 a4.81,4.81 0 1 0 9.62,0 a4.81,4.81 0 1 0 -9.62,0 z" fill="url(#cloudFill)"/>
+  <g clip-path="url(#w-tile)">
+    <g transform="scale(0.2963)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+  </g>
+    </g>
+  </g>
 </svg>

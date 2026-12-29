@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108" fill="none">
+  <defs>
+    <clipPath id="tile"><path d="M24,0 h60 a24,24 0 0 1 24,24 v60 a24,24 0 0 1 -24,24 h-60 a24,24 0 0 1 -24,-24 v-60 a24,24 0 0 1 24,-24 z"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g>
+  </g>
+</svg>

@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DriveX themed-icon layer: single-colour cloud silhouette (the launcher tints it). -->
+<!-- DriveX monochrome layer: slab + sheet stack outline + filled tab (single alpha mask). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M40,48 h28 a10,10 0 0 1 10,10 v0 a10,10 0 0 1 -10,10 h-28 a10,10 0 0 1 -10,-10 v0 a10,10 0 0 1 10,-10 z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M46,46 a15,15 0 1 0 30,0 a15,15 0 1 0 -30,0 z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M33,51 a10.5,10.5 0 1 0 21,0 a10.5,10.5 0 1 0 -21,0 z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.93" android:scaleY="0.93">
+        <path android:pathData="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6"/>
+        <path android:pathData="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"/>
+        <path android:pathData="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" android:fillColor="#FFFFFFFF"/>
+        <path android:pathData="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4"/>
+    </group>
 </vector>

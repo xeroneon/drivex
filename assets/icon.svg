@@ -1,22 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 108 108" fill="none">
   <defs>
-    <linearGradient id="plate" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A5ABFB"/>
-      <stop offset=".55" stop-color="#6366F1"/>
-      <stop offset="1" stop-color="#4F46E5"/>
-    </linearGradient>
-    <linearGradient id="cloudFill" x1="32" y1="14" x2="32" y2="50" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#E2E5FF"/>
-    </linearGradient>
+    <clipPath id="tile"><path d="M24,0 h60 a24,24 0 0 1 24,24 v60 a24,24 0 0 1 -24,24 h-60 a24,24 0 0 1 -24,-24 v-60 a24,24 0 0 1 24,-24 z"/></clipPath>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#plate)"/>
-  <rect x="3.2" y="3.2" width="57.6" height="57.6" rx="16.8" stroke="rgba(255,255,255,0.28)" stroke-width="2.4"/>
-  <g transform="scale(2) translate(0 0)">
-    <g transform="translate(0 0)">
-  <path d="M9.58,15.31 h12.83 a4.58,4.58 0 0 1 4.58,4.58 v0 a4.58,4.58 0 0 1 -4.58,4.58 h-12.83 a4.58,4.58 0 0 1 -4.58,-4.58 v0 a4.58,4.58 0 0 1 4.58,-4.58 z" fill="url(#cloudFill)"/>
-  <path d="M12.33,14.4 a6.88,6.88 0 1 0 13.75,0 a6.88,6.88 0 1 0 -13.75,0 z" fill="url(#cloudFill)"/>
-  <path d="M6.38,16.69 a4.81,4.81 0 1 0 9.62,0 a4.81,4.81 0 1 0 -9.62,0 z" fill="url(#cloudFill)"/>
-    </g>
+  <g clip-path="url(#tile)">
+  <path d="M0,0 H108 V108 H0 Z" fill="#F0EFE8"/>
+  <path d="M108,0 V108 H0 Z" fill="#C8FF14"/>
+  <g transform="translate(54 54) scale(0.93) translate(-54 -54)">
+    <path d="M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z" fill="#0A0B09"/>
+    <path d="M46.4,35 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v25.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-25.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="none" stroke="#FBFAF4" stroke-opacity="0.85" stroke-width="2.4"/>
+    <path d="M58,32 h8 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-8 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z" fill="#C8FF14" stroke="#0A0B09" stroke-width="1.2"/>
+    <path d="M40.4,41 h22.2 a1.4,1.4 0 0 1 1.4,1.4 v26.2 a1.4,1.4 0 0 1 -1.4,1.4 h-22.2 a1.4,1.4 0 0 1 -1.4,-1.4 v-26.2 a1.4,1.4 0 0 1 1.4,-1.4 z" fill="#FBFAF4"/>
+    <path d="M44,48 H59 V50.4 H44 Z" fill="#0A0B09" fill-opacity="0.95"/>
+    <path d="M44,53 H54 V55.2 H44 Z" fill="#0A0B09" fill-opacity="0.7"/>
+  </g>
   </g>
 </svg>
