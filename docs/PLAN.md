@@ -1,6 +1,6 @@
 # DriveX — Initial Logic & Architecture Plan
 
-**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** (live at https://drive.xeroneon.dev on Tower; Android v1.15.0 on `xeroneon/drivex-releases`)
+**Status:** v0.2 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-25** · **M6 shipped 2026-12-25** · **M7 shipped 2026-12-26** · **M8.1 shipped 2026-12-26** · **M8.2 shipped 2026-12-26** · **M8.3 shipped 2026-12-26** · **M8.4 shipped 2026-12-26** · **M8.5 shipped 2026-12-26** · **M8.6 shipped 2026-12-26** · **M8.7 shipped 2026-12-26** · **M8.8–M8.10 shipped 2026-12-26 — M8 COMPLETE** · **M9 UI polish shipped 2026-12-26, visual pass 2** · **Android Local files tab v1.15.0 shipped 2026-12-27** · **Paper Signal visual identity built 2026-12-28 (Android v1.17.0 APK ready)** (local/emulator verified; deploy + release publish pending)
 **Date:** 2026-12-25
 **Working name:** DriveX (project dir `~/.t3/projects/drivex`)
 
@@ -1241,3 +1241,56 @@ Goal: anyone can host DriveX without hand-editing SQLite or relying on xeroneon 
   reset-password dialog + invite link copy + backup card, context-menu ZIP export; Android
   generic first-run server URL, forgot-password screen, Settings change-password, Admin
   new-user/invite + reset-password + backup download, folder ZIP export.
+
+
+---
+
+## 14. Paper Signal visual identity (shipped 2026-12-28)
+
+Design process: same two-pass approach as the MailX Paper Signal redesign. A first pass
+proposed an original “Blue Line” cyanotype direction; the user redirected to reuse the
+**MailX Paper Signal** theme family directly, so DriveX now shares the graphic-realism
+vocabulary (warm paper, carbon ink, acid lime, die-cut slabs, frosted glass) with its own
+sheet-stack mark.
+
+- **Concept — Paper Signal (Graphic Realism, same family as MailX):** warm paper `#F0EFE8`
+  with `#FBFAF4` sheets, carbon ink `#0A0B09`, acid lime `#C8FF14` wedge/seals, alert
+  `#FF5A1F`; lime ink wedge bleeding off the top-right, paper grain overlay, die-cut
+  zero-radius controls, ink slabs with lime text, frosted-glass auth/modals/empty states.
+  Fixed single light scheme; theme picker remains removed.
+- **Type:** Archivo 100–900 (900 italic-free display uppercase titles, UI 400–700),
+  Anton numerals (storage hero), Plex Mono 400/500/600 metadata and mono uppercase buttons/
+  labels. Self-hosted woff2 on web + OFL licenses (Archivo, Anton, Plex Mono), TTFs in
+  Android `res/font` (archivo, anton, plex_mono_*).
+- **Web:** new `apps/web/src/styles/paper-signal.css` (Archivo/Anton/Plex Mono fonts, paper
+  body + lime wedge + grain, mono uppercase sidebar/meta, ink active nav slab with lime
+  rule, paper-hi cards with ink borders and offset shadows, lime folder/glyph washes, ink/
+  lime buttons, segmented filter tabs, frosted-glass auth/modals/empty states, restyled
+  Ask/Developers/Admin/Public/Notifications/Comments/OnlyOffice, mobile rules). Utility
+  classes `.dx-btn-primary`, `.dx-chip-btn`, `.dx-filter-tab` etc follow MailX Paper Signal
+  (ink slabs, lime text/hover). `__root.tsx` loads `paper-signal.css` after `app.css`,
+  preloads Archivo/Anton/Plex Mono, theme-color `#f0efe8`. New `Logo.tsx` mark; offline pages/
+  manifest/sw cache `drivex-shell-v5` (`sw.js?v=4`). Fixed list-row thumbnail sizing and
+  mobile list columns.
+- **Icon:** `docs/icon-concepts/generate.py` rewritten for Paper Signal — paper plate
+  `#F0EFE8`, lime wedge `M108,0 V108 H0 Z`, carbon-ink chamfered slab (0.93 scale), paper-hi
+  back sheet outline `(45,35,25×28)`, lime index tab `(57,32,10×8, ink outline)` and front
+  sheet `(39,41,25×29)` with ink bars (dropped in web mark); raster safe-circle QA max
+  radius 29.11 ≤ 33. Regenerates assets/icon.svg, favicon SVG + 16/32 PNGs, opaque PWA
+  192/512/maskable/apple-touch, Android adaptive layers, 24dp status icon, colors.xml
+  (`#FFF0EFE8`), master + concept sheet `docs/icon-concepts/paper-signal/`.
+- **Android:** `ui/theme/Tokens.kt` Paper Signal palette + `DxCut`/`DxCutSmall` chamfers,
+  `DxFont`/`DxDisplay` Archivo, `DxNumber` Anton, `DxMono` Plex Mono; light color scheme
+  with dark ink on paper and lime on ink; Settings theme picker gone. `Blueprint.kt`
+  `dxField` now paints paper + lime wedge on every root. `Glyphs.kt`: Paper Signal
+  `LogoMark`, category washes with ink glyphs, cut-corner `PillButton`/`StatusPill`/
+  `MonogramAvatar`, `FileBadge` ink tiles; drawer active row is an ink slab with lime text/
+  icon; `MainActivity` light transparent system bars (dark icons). All UI radii mapped to
+  square/chamfer. **Fixed drawer auto-opening on launch** (Material3 anchor bug when
+  `drawerContent` was empty during boot) with a 304dp boot placeholder.
+- **Verification:** `pnpm check` green; built web CSS includes the Paper Signal sheet and
+  self-hosted fonts. Browser QA at 1440×1000 + 390×844 with seeded folders/files: auth,
+  grid/list, mobile; computed Archivo body. Android compile + 43 JVM tests + emulator
+  (mailx-test API 34) drive/drawer screenshots reviewed; system bars corrected. Release
+  APK v1.17.0 rebuilt with the Paper Signal icon/theme and verified locally (badging/cert/
+  SHA `00ae16ab…1db7`, 9,731,906 B); web deploy and release upload were not yet run.

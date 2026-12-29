@@ -1,52 +1,65 @@
-# DriveX brand — cloud mark rules
+# DriveX brand — Paper Signal
 
-The DriveX mark is a single white cloud on the accent-gradient rounded plate. One
-geometry source (`docs/icon-concepts/generate.py`, 108-unit adaptive-icon space) produces
-every asset, so the web logo, favicon, launcher icon, themed icon and status-bar glyph
-cannot drift.
+The DriveX mark is **Paper Signal**: a carbon-ink chamfered slab carrying a paper sheet
+stack with an acid-lime index tab, sitting on warm paper with a diagonal lime ink wedge.
+It is the DriveX sibling of the MailX Paper Signal mark (same slab, wedge, palette and
+paper material language, with a files glyph instead of an envelope). One geometry source
+(`docs/icon-concepts/generate.py`, 108-unit adaptive space) produces every asset, so the
+web mark, favicons, PWA icons, launcher icon, themed monochrome icon, status-bar glyph and
+repo icon cannot drift.
 
 ## The mark
 
-- **Plate:** rounded square, inset 1/32 on the web mark (rx 9/32); full-bleed on the
-  Android adaptive background. Gradient from the Design tokens: `#A5ABFB → #6366F1 → #4F46E5`
-  (tokens.css accent ramp, 135°), plus a soft top-left radial glow (`#FFFFFF` 20% → 0).
-- **Glyph:** one cloud silhouette — rounded base pill (x 30, y 48, 48×20, r 10 on the
-  108 grid) plus two circles (big lobe at 61,46 r 15; left lobe at 43.5,51 r 10.5). Fill is
-  a subtle white→`#E2E5FF` vertical gradient on the plate; solid white when used as a mask.
-- **Web tile scale:** the cloud spans 22/32 units (69% of the plate) centred at (16,16) —
-  matching what a launcher mask shows of a 108 canvas (centre 72 units).
-- **Safe circle:** adaptive-icon ink stays inside the 66dp safe circle (centre 54,54,
-  r 33); measured cloud max radius is 25.62.
-- **Monochrome layer:** the same three shapes as a single-colour white silhouette
-  (`ic_launcher_monochrome.xml`); the launcher tints it, so no gradients/alpha there.
-- **Status-bar / notification icon:** `ic_stat_drivex.xml`, 24dp solid-white alpha mask
-  (same 3 shapes at 0.4 scale, ~2.4dp inset, no partial alpha). The system tints it.
-- **No other colours, no letter monogram, no paper/folder-grid clichés.** Don't place the
-  glyph off-centre or recompose the cloud lobes by hand — edit `generate.py` and re-run.
+- **Paper:** `#F0EFE8` full-bleed background (web tile `rx 6` on 32; full-bleed PWA /
+  apple-touch and Android adaptive layers).
+- **Lime ink wedge:** lower-right half — `M108,0 V108 H0 Z` (diagonal x+y=108 through the
+  icon centre); it peeks through the slab chamfers.
+- **Slab:** 56×56 carbon-ink `#0A0B09` octagon with 13-unit chamfers on all four corners —
+  `M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z`; the whole glyph group is scaled ×0.93
+  about (54,54) so it breathes inside the Android mask (slab core radius ≈ 29.1).
+- **Back sheet:** paper-hi `#FBFAF4` outline rounded rect `(45, 35, 25×28, rx 1.4)`,
+  stroke 2.4, opacity 0.85.
+- **Lime index tab:** lime `#C8FF14` rounded rect `(57, 32, 10×8, rx 1)` with a 1.2 ink
+  outline, drawn behind the front sheet so it protrudes above the top edge.
+- **Front sheet:** solid paper-hi rounded rect `(39, 41, 25×29, rx 1.4)`.
+- **Ink bars (master/adaptive only):** carbon ink bars `(44, 48, 15×2.4)` and
+  `(44, 53, 10×2.2)` on the front sheet — omitted from the ≤32px web mark so favicon sizes
+  stay crisp.
+- **Safe circle:** 66dp safe circle (centre 54,54 r 33); generator 6× raster QA measures
+  **29.11** max radius.
 
 ## Assets produced (re-run `python3 docs/icon-concepts/generate.py`)
 
 | Asset | Path |
 |---|---|
-| Geometry generator + preview sheet | `docs/icon-concepts/generate.py`, `cloud-logo-preview.png`, `cloud-logo-master.svg` |
+| Geometry generator + master | `docs/icon-concepts/generate.py`, `paper-signal-logo-master.svg`, `drivex-icon-512.png` |
+| Concept sheet | `docs/icon-concepts/paper-signal/drivex-paper-signal-sheet.svg/.png` |
+| Repo/README icon | `assets/icon.svg` (64px rounded master) |
 | Web logo (React, 32 viewBox) | `apps/web/src/components/Logo.tsx` |
-| Favicon | `apps/web/public/favicon.svg` |
-| Repo/README icon | `assets/icon.svg` |
+| Web favicon | `apps/web/public/favicon.svg`, `favicon-16x16.png`, `favicon-32x32.png` |
+| Web PWA / iOS icons | `apps/web/public/icons/icon-192.png`, `icon-512.png`, `maskable-512.png`, `apple-touch-icon.png` (opaque full-bleed) |
 | Android adaptive icon | `apps/android/app/src/main/res/drawable/ic_launcher_{background,foreground,monochrome}.xml` + `mipmap-anydpi-v26/ic_launcher{,_round}.xml` |
 | Android status-bar icon | `apps/android/app/src/main/res/drawable/ic_stat_drivex.xml` |
+| Android fallback colour | `values/colors.xml` `ic_launcher_background = #FFF0EFE8`, `drivex_window = #FFF0EFE8` |
+| In-app Compose mark | `apps/android/app/src/main/java/dev/xeroneon/drivex/ui/components/Glyphs.kt` `LogoMark` |
 
 ## Android icon rules (applied)
 
-- 108×108 adaptive viewport, full-bleed gradient background vector, foreground glyph
-  inside the 66dp safe circle, monochrome layer wired in both mipmap XMLs.
-- `values/colors.xml` holds only the `ic_launcher_background` fallback colour and the
-  dark window background (`#09090D`).
-- `values/themes.xml` uses `Theme.DriveX` (window/status/nav bars = `drivex_window`).
-- Status-bar icon is a separate 24dp mask (never reuse the colored launcher foreground).
-- Palette comes from DriveX tokens — no AOSP blue.
+- 108×108 adaptive viewport; background vector is full-bleed paper + lime wedge; foreground
+  vector carries the ink slab/sheets/tab/ink bars in a `<group>` scaled 0.93 about (54,54);
+  monochrome layer is slab + sheet outlines + filled tab (single alpha mask) wired in both
+  mipmap XMLs.
+- `values/themes.xml` uses `Theme.DriveX` (window/status/nav bars = paper via
+  `drivex_window`); `MainActivity` uses light transparent system bars (dark icons).
+- Status-bar icon is a separate 24dp mask (outlined back sheet, filled tab + front sheet).
+- Palette comes from Paper Signal tokens — no indigo, no blue.
 
-## Chat preview (status-bar mockup centring)
+## Web notes
 
-`cloud-logo-preview.png` includes the status-bar/notification mockups; the glyph is drawn
-at the same centre as the tinted circle (24-unit icon at 1:1 inside a 40-unit circle, both
-centred), matching how Android 12+ renders `setSmallIcon` in the shade header.
+- `apps/web/src/routes/__root.tsx` links SVG + 32/16 PNG favicons, manifest,
+  apple-touch-icon and loads `styles/paper-signal.css` after `app.css`; preloads Archivo,
+  Anton and Plex Mono; theme-color `#f0efe8`.
+- Manifest colours are `#f0efe8`; `sw.js` cache is `drivex-shell-v5` (precaches the new
+  fonts + favicons), registered as `sw.js?v=4`.
+- `public/offline.html` and the `/offline` route use the Paper Signal palette and the new
+  mark.

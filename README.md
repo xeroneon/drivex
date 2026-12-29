@@ -19,7 +19,7 @@ DriveX is a complete personal/family file cloud: a web app and installable PWA, 
 Kotlin/Compose Android app, WebDAV and a documented REST API — backed by a single SQLite
 database and a content-addressed blob store on your own disk.
 
-**Current release:** v1.16.0 (Android client v1.16.0)
+**Current release:** v1.16.0 (Android client v1.17.0)
 
 ## Features
 
@@ -54,6 +54,7 @@ database and a content-addressed blob store on your own disk.
 
 ### Clients
 - **Web/PWA** (TanStack Start + React 19): installable progressive web app with offline shell.
+  Both clients wear the **Paper Signal** graphic-realism design system (same family as MailX) — see [docs/DESIGN.md](docs/DESIGN.md).
 - **Android** (Kotlin + Jetpack Compose): native client with an instance-agnostic server setup,
   offline folder cache and queued writes, camera auto-upload, local device file browser/folder
   uploads, share target, uploads with progress notifications, previews, sharing, comments,
@@ -164,6 +165,7 @@ docs/        Self-hosting guide, deployment notes, architecture/roadmap and clie
 - [Deployment notes](docs/DEPLOY.md) — reference deployment used by the maintainer.
 - [Building the Android APK](docs/build-apk.md) — toolchain, signing and release publishing.
 - [Architecture and roadmap](docs/PLAN.md) — design decisions and milestone history.
+- [Design system](docs/DESIGN.md) — Paper Signal palette, type, layout and motifs.
 - [Brand and logo rules](docs/LOGO.md) — icon/logo assets and usage.
 - [drivex-agent](apps/agent/README.md) — remote read-only volume agent.
 
