@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -602,6 +603,24 @@ fun SettingsScreen(controller: DriveXController) {
                             onClick = { controller.updateThemeMode(mode) },
                             primary = controller.themeMode == mode,
                             modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Material You accent", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Use your wallpaper colour for the lime accent; paper and ink stay Paper Signal.",
+                                color = colors.textSubtle, fontSize = 12.sp, lineHeight = 17.sp,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        PillButton(
+                            label = if (controller.dynamicAccent) "On" else "Off",
+                            onClick = { controller.updateDynamicAccent(!controller.dynamicAccent) },
+                            primary = controller.dynamicAccent,
                         )
                     }
                 }

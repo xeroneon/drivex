@@ -1,17 +1,24 @@
 package dev.xeroneon.drivex.ui.theme
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -19,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.drivex.R
+import kotlin.math.pow
 
 @Immutable
 data class DxColors(
@@ -52,7 +60,13 @@ val DxPaper = Color(0xFFF0EFE8)
 val DxPaperHi = Color(0xFFFBFAF4)
 val DxPaperDim = Color(0xFFE6E3D7)
 val DxInk = Color(0xFF0A0B09)
-val DxLime = Color(0xFFC8FF14)
+val DxLimeDefault = Color(0xFFC8FF14)
+private val DxLimeState = mutableStateOf(DxLimeDefault)
+/** Signal lime, or the Material You wallpaper accent when the switch is on. */
+val DxLime: Color get() = DxLimeState.value
+internal fun setDxAccent(color: Color) {
+    if (DxLimeState.value != color) DxLimeState.value = color
+}
 
 /** Die-cut chamfer used on slabs, tickets and form cards. */
 val DxCut = CutCornerShape(topStart = 0.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 14.dp)
@@ -147,14 +161,56 @@ val DxMono = FontFamily(
     Font(R.font.plex_mono_semibold, FontWeight.SemiBold),
 )
 
+private fun materialYouAccent(context: Context): Color {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return DxLimeDefault
+    val seed = dynamicLightColorScheme(context).primary
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(
+        android.graphics.Color.rgb(
+            (seed.red * 255f).toInt().coerceIn(0, 255),
+            (seed.green * 255f).toInt().coerceIn(0, 255),
+            (seed.blue * 255f).toInt().coerceIn(0, 255),
+        ),
+        hsv,
+    )
+    val hue = hsv[0]
+    val sat = hsv[1].coerceIn(0.55f, 0.90f)
+    val base = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat * 100f, 96f)))
+    fun lum(c: Color): Float {
+        fun ch(v: Float): Float = if (v <= 0.03928f) v / 12.92f else ((v + 0.055f) / 1.055f).pow(2.4f)
+        return 0.2126f * ch(c.red) + 0.7152f * ch(c.green) + 0.0722f * ch(c.blue)
+    }
+    var accent = base
+    var mix = 0f
+    while (lum(accent) < 0.30f && mix < 1f) {
+        mix = (mix + 0.04f).coerceAtMost(1f)
+        accent = Color(
+            base.red + (DxPaperHi.red - base.red) * mix,
+            base.green + (DxPaperHi.green - base.green) * mix,
+            base.blue + (DxPaperHi.blue - base.blue) * mix,
+            1f,
+        )
+    }
+    return accent
+}
+
 @Composable
-fun DriveXTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+fun DriveXTheme(mode: ThemeMode, dynamicAccent: Boolean = true, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val colors = if (dark) DxCarbon else DxPaperSignal
+    val context = LocalContext.current
+    val accent = remember(dynamicAccent) {
+        if (dynamicAccent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) materialYouAccent(context) else DxLimeDefault
+    }
+    SideEffect { setDxAccent(accent) }
+    val colors = if (dark) {
+        DxCarbon.copy(borderFocus = accent, accent = accent, accentStrong = accent, accentSoft = accent.copy(alpha = 0.16f), accentFill = accent, onAccent = DxInk)
+    } else {
+        DxPaperSignal.copy(accentSoft = accent, onAccent = accent)
+    }
     val scheme = if (dark) darkColorScheme(
         primary = colors.accent,
         onPrimary = colors.onAccent,

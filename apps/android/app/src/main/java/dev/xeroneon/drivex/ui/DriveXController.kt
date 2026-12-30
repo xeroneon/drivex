@@ -118,6 +118,8 @@ class DriveXController(private val app: DriveXApplication) {
         private set
     var themeMode by mutableStateOf(ThemeMode.fromPref(prefs.themeMode()))
         private set
+    var dynamicAccent by mutableStateOf(prefs.dynamicAccent())
+        private set
     var cameraUploadEnabled by mutableStateOf(prefs.cameraUploadEnabled())
         private set
     var pendingOfflineCount by mutableStateOf(offlineQueue.list().size)
@@ -525,6 +527,11 @@ class DriveXController(private val app: DriveXApplication) {
     fun updateThemeMode(mode: ThemeMode) {
         themeMode = mode
         prefs.saveThemeMode(mode.pref)
+    }
+
+    fun updateDynamicAccent(enabled: Boolean) {
+        dynamicAccent = enabled
+        prefs.saveDynamicAccent(enabled)
     }
 
     // ── Session helpers ──────────────────────────────────────────────────────

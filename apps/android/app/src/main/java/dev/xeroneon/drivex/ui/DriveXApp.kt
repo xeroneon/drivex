@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun DriveXApp(controller: DriveXController) {
     LaunchedEffect(Unit) { controller.start() }
-    DriveXTheme(mode = controller.themeMode) {
+    DriveXTheme(mode = controller.themeMode, dynamicAccent = controller.dynamicAccent) {
         val colors = LocalDx.current
         val context = LocalContext.current
         val activity = context as? ComponentActivity

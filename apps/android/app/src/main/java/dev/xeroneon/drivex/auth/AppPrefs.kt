@@ -30,6 +30,12 @@ class AppPrefs(context: Context) {
         prefs.edit().putString(KEY_THEME, mode).apply()
     }
 
+    fun dynamicAccent(): Boolean = prefs.getBoolean(KEY_DYNAMIC_ACCENT, true)
+
+    fun saveDynamicAccent(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DYNAMIC_ACCENT, enabled).apply()
+    }
+
     fun sessionJson(): String? = prefs.getString(KEY_SESSION, null)?.takeIf { it.isNotBlank() }
 
     fun saveSessionJson(json: String) {
@@ -79,6 +85,7 @@ class AppPrefs(context: Context) {
         const val KEY_ORIGIN = "server_origin"
         const val KEY_EMAIL = "account_email"
         const val KEY_THEME = "theme_mode"
+        const val KEY_DYNAMIC_ACCENT = "dynamic_accent"
         const val KEY_SESSION = "session_snapshot"
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
         const val KEY_PUSH_ENDPOINT = "push_endpoint"
